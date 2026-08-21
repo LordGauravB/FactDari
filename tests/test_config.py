@@ -65,13 +65,13 @@ class TestUIConfig:
         assert config.UI_CONFIG['window_height'] > 0
 
     def test_colors_are_hex(self):
-        """Test that color values are valid hex codes."""
+        """Every widget colour is a hex value drawn from a semantic role."""
         import config
-        color_keys = ['bg_color', 'text_color', 'green_color', 'blue_color',
-                      'red_color', 'yellow_color', 'gray_color']
+        color_keys = ['ground', 'surface', 'surface_sunken', 'ink', 'ink_muted',
+                      'rule', 'accent', 'success', 'warning', 'danger']
         for key in color_keys:
             color = config.UI_CONFIG[key]
-            assert color.startswith('#') or color in ('white', 'black')
+            assert color.startswith('#'), f"{key} = {color!r} is not hex"
 
     def test_font_family_exists(self):
         """Test that font family is defined."""
@@ -448,3 +448,53 @@ class TestSetupLogging:
         logger = config.setup_logging('test_with_handlers')
         # Should have at least one handler (console)
         assert len(logger.handlers) >= 1
+
+
+class TestDesignTokenWiring:
+    """The widget must draw every colour and font from design_tokens."""
+
+    def test_ui_config_colours_come_from_dark_tokens(self):
+        import config
+        import design_tokens as dt
+        for role in ('ground', 'surface', 'surface_sunken', 'ink', 'ink_muted',
+                     'rule', 'accent', 'success', 'warning', 'danger'):
+            assert config.UI_CONFIG[role] == dt.DARK[role], f"{role} mismatch"
+
+    def test_widget_is_flat(self):
+        import config
+        assert config.UI_CONFIG['corner_radius'] == 0
+
+    def test_widget_font_family_is_segoe_ui(self):
+        import config
+        import design_tokens as dt
+        assert config.UI_CONFIG['font_family'] == dt.FONTS['widget']['ui']
+        assert config.UI_CONFIG['font_family_mono'] == dt.FONTS['widget']['mono']
+
+    def test_stats_role_uses_mono_and_others_use_ui(self):
+        """Figures use Consolas; the other four roles use Segoe UI."""
+        import config
+        import design_tokens as dt
+        assert config.get_font('stats')[0] == dt.FONTS['widget']['mono']
+        for role in ('title', 'normal', 'small', 'large'):
+            assert config.get_font(role)[0] == dt.FONTS['widget']['ui']
+
+    def test_font_sizes_come_from_widget_type(self):
+        import config
+        import design_tokens as dt
+        assert config.get_font('title')[1] == dt.WIDGET_TYPE['title']
+        assert config.get_font('normal')[1] == dt.WIDGET_TYPE['normal']
+        assert config.get_font('small')[1] == dt.WIDGET_TYPE['small']
+        assert config.get_font('large')[1] == dt.WIDGET_TYPE['large']
+        assert config.get_font('stats')[1] == dt.WIDGET_TYPE['stats']
+
+    def test_unknown_font_role_falls_back_to_normal(self):
+        import config
+        assert config.get_font('nonsense') == config.get_font('normal')
+
+    def test_old_appearance_keys_are_gone(self):
+        import config
+        for dead in ('bg_color', 'text_color', 'green_color', 'blue_color',
+                     'red_color', 'yellow_color', 'gray_color', 'status_color',
+                     'listbox_bg_color', 'title_bg_color',
+                     'brand_fact_color', 'brand_dari_color'):
+            assert dead not in config.UI_CONFIG, f"{dead} should have been renamed"

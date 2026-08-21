@@ -232,7 +232,7 @@ def test_award_for_elapsed_awards_expected_xp(monkeypatch):
     app.status_label = MagicMock()
     app.clear_status_after_delay = MagicMock()
     app.update_level_progress = MagicMock()
-    app.GREEN_COLOR = "#00ff00"
+    app.SUCCESS = "#00ff00"
     app.gamify.increment_counter.return_value = 7
     app.gamify.unlock_achievements_if_needed.return_value = []
 
@@ -515,7 +515,7 @@ def test_display_current_fact_handles_empty_list():
     app.all_facts = []
     app.stop_speaking = MagicMock()
     app.fact_label = MagicMock()
-    app.NORMAL_FONT = ("Trebuchet MS", 10)
+    app.NORMAL_FONT = ("Segoe UI", 10)
     app.white_star_icon = object()
     app.easy_icon = object()
     app.star_button = MagicMock()
@@ -523,14 +523,14 @@ def test_display_current_fact_handles_empty_list():
     app.prev_button = MagicMock()
     app.next_button = MagicMock()
     app.single_card_label = MagicMock()
-    app.GRAY_COLOR = "#888888"
-    app.BLUE_COLOR = "#0000ff"
+    app.INK_MUTED = "#888888"
+    app.ACCENT = "#0000ff"
 
     app.display_current_fact()
 
     assert app.current_fact_id is None
-    app.prev_button.config.assert_called_with(state="disabled", bg=app.GRAY_COLOR)
-    app.next_button.config.assert_called_with(state="disabled", bg=app.GRAY_COLOR)
+    app.prev_button.config.assert_called_with(state="disabled", bg=app.INK_MUTED)
+    app.next_button.config.assert_called_with(state="disabled", bg=app.INK_MUTED)
 
 
 def test_fetch_query_passes_params(monkeypatch):
@@ -667,7 +667,7 @@ def test_display_current_fact_single_fact_shows_warning_label():
     app.answer_revealed = True
     app.stop_speaking = MagicMock()
     app.fact_label = MagicMock()
-    app.NORMAL_FONT = ("Trebuchet MS", 10)
+    app.NORMAL_FONT = ("Segoe UI", 10)
     app.white_star_icon = object()
     app.gold_star_icon = object()
     app.easy_icon = object()
@@ -677,10 +677,10 @@ def test_display_current_fact_single_fact_shows_warning_label():
     app.prev_button = MagicMock()
     app.next_button = MagicMock()
     app.single_card_label = MagicMock()
-    app.GRAY_COLOR = "#888888"
-    app.BLUE_COLOR = "#0000ff"
+    app.INK_MUTED = "#888888"
+    app.ACCENT = "#0000ff"
     app.status_label = MagicMock()
-    app.STATUS_COLOR = "#111111"
+    app.WARNING = "#111111"
     app.clear_status_after_delay = MagicMock()
     app.adjust_font_size = MagicMock(return_value=10)
     app.track_fact_view = MagicMock()
@@ -688,8 +688,8 @@ def test_display_current_fact_single_fact_shows_warning_label():
     app.display_current_fact()
 
     app.single_card_label.pack.assert_called_once()
-    app.prev_button.config.assert_called_with(state="disabled", bg=app.GRAY_COLOR)
-    app.next_button.config.assert_called_with(state="disabled", bg=app.GRAY_COLOR)
+    app.prev_button.config.assert_called_with(state="disabled", bg=app.INK_MUTED)
+    app.next_button.config.assert_called_with(state="disabled", bg=app.INK_MUTED)
     app.track_fact_view.assert_called_once_with(1)
 
 
@@ -720,7 +720,7 @@ def test_show_home_page_resets_state_and_calls_session_end():
     app.slogan_label = MagicMock()
     app.start_button = MagicMock()
     app.status_label = MagicMock()
-    app.STATUS_COLOR = "#222222"
+    app.WARNING = "#222222"
     app.is_home_page = False
     app.answer_revealed = True
     app.current_question_id = 12
@@ -925,3 +925,65 @@ def test_generate_questions_logs_usage_on_transport_failure(monkeypatch):
 
     app._log_ai_usage.assert_called_once()
     assert app._log_ai_usage.call_args.kwargs["status"] == "FAILED"
+
+
+# --- design token wiring -----------------------------------------------------
+
+def test_widget_colour_attributes_are_semantic():
+    """Appearance-based names are gone; roles resolve from tokens."""
+    import design_tokens as dt
+    app = make_app()
+    factdari.FactDariApp._init_theme(app)
+
+    assert app.GROUND == dt.DARK['ground']
+    assert app.INK == dt.DARK['ink']
+    assert app.SURFACE == dt.DARK['surface']
+    assert app.SURFACE_SUNKEN == dt.DARK['surface_sunken']
+    assert app.INK_MUTED == dt.DARK['ink_muted']
+    assert app.RULE == dt.DARK['rule']
+    assert app.ACCENT == dt.DARK['accent']
+    assert app.SUCCESS == dt.DARK['success']
+    assert app.WARNING == dt.DARK['warning']
+    assert app.DANGER == dt.DARK['danger']
+
+
+def test_old_appearance_colour_attributes_are_removed():
+    app = make_app()
+    factdari.FactDariApp._init_theme(app)
+    for dead in ('BG_COLOR', 'TEXT_COLOR', 'GREEN_COLOR', 'BLUE_COLOR',
+                 'RED_COLOR', 'YELLOW_COLOR', 'GRAY_COLOR', 'STATUS_COLOR',
+                 'LISTBOX_BG_COLOR', 'TITLE_BG_COLOR',
+                 'BRAND_FACT_COLOR', 'BRAND_DARI_COLOR'):
+        assert not hasattr(app, dead), f"{dead} should have been renamed"
+
+
+def test_no_literal_hex_colours_in_factdari():
+    """Every colour must resolve through a token."""
+    import io
+    import os
+    import re
+    path = os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))),
+                        'factdari.py')
+    source = io.open(path, encoding='utf-8').read()
+    literals = re.findall(r'#[0-9a-fA-F]{6}\b', source)
+    assert literals == [], f"literal hex colours found: {sorted(set(literals))}"
+
+
+def test_factdari_only_reads_config_keys_that_exist():
+    """Guards against config.py and factdari.py drifting apart.
+
+    The suite builds FactDariApp with __new__, so __init__ never runs and a
+    missing UI_CONFIG key would otherwise only surface when the widget is
+    launched by hand.
+    """
+    import io
+    import os
+    import re
+    import config
+    path = os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))),
+                        'factdari.py')
+    source = io.open(path, encoding='utf-8').read()
+    referenced = set(re.findall(r"UI_CONFIG\[['\"]([a-z_]+)['\"]\]", source))
+    referenced |= set(re.findall(r"UI_CONFIG\.get\(['\"]([a-z_]+)['\"]", source))
+    missing = sorted(k for k in referenced if k not in config.UI_CONFIG)
+    assert missing == [], f"factdari.py reads UI_CONFIG keys that no longer exist: {missing}"

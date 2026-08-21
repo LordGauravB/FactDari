@@ -1,5 +1,7 @@
 # config.py
 import os
+
+import design_tokens
 import logging
 from logging.handlers import RotatingFileHandler
 
@@ -106,7 +108,7 @@ UI_CONFIG = {
     'popup_achievements_size': os.environ.get('FACTDARI_POPUP_ACHIEVEMENTS_SIZE', "518x480"),
     'popup_confirm_size': "360x180",
     'popup_rename_size': "420x200",
-    'corner_radius': 15,
+    'corner_radius': 0,   # Swiss: flat, separation by rules not radii
     'window_opacity_default': _get_float_env('FACTDARI_WINDOW_OPACITY_DEFAULT', '0.9'),
     'window_opacity_focus': _get_float_env('FACTDARI_WINDOW_OPACITY_FOCUS', '1.0'),
     'window_opacity_blur': _get_float_env('FACTDARI_WINDOW_OPACITY_BLUR', '0.7'),
@@ -115,28 +117,27 @@ UI_CONFIG = {
     'ui_update_initial_delay_ms': int(os.environ.get('FACTDARI_UI_UPDATE_INITIAL_DELAY_MS', '250')),
     'ui_update_interval_ms': int(os.environ.get('FACTDARI_UI_UPDATE_INTERVAL_MS', '100')),
     
-    # Colors
-    'bg_color': "#1e1e1e",
-    'title_bg_color': "#000000",
-    'listbox_bg_color': "#2a2a2a",
-    'text_color': "white",
-    'green_color': "#4CAF50",
-    'blue_color': "#2196F3",
-    'red_color': "#F44336",
-    'yellow_color': "#FFC107",
-    'gray_color': "#607D8B",
-    'status_color': "#b66d20",
-    # Brand colors (for desktop widget branding)
-    'brand_fact_color': os.environ.get('FACTDARI_BRAND_FACT_COLOR', "#34d399"),
-    'brand_dari_color': os.environ.get('FACTDARI_BRAND_DARI_COLOR', "#38bdf8"),
+    # Colors - semantic roles from design_tokens.DARK (the widget is dark-only).
+    # Env overrides are kept so a colour can be tuned without a code change.
+    'ground': os.environ.get('FACTDARI_COLOR_GROUND', design_tokens.DARK['ground']),
+    'surface': os.environ.get('FACTDARI_COLOR_SURFACE', design_tokens.DARK['surface']),
+    'surface_sunken': os.environ.get('FACTDARI_COLOR_SURFACE_SUNKEN', design_tokens.DARK['surface_sunken']),
+    'ink': os.environ.get('FACTDARI_COLOR_INK', design_tokens.DARK['ink']),
+    'ink_muted': os.environ.get('FACTDARI_COLOR_INK_MUTED', design_tokens.DARK['ink_muted']),
+    'rule': os.environ.get('FACTDARI_COLOR_RULE', design_tokens.DARK['rule']),
+    'accent': os.environ.get('FACTDARI_COLOR_ACCENT', design_tokens.DARK['accent']),
+    'success': os.environ.get('FACTDARI_COLOR_SUCCESS', design_tokens.DARK['success']),
+    'warning': os.environ.get('FACTDARI_COLOR_WARNING', design_tokens.DARK['warning']),
+    'danger': os.environ.get('FACTDARI_COLOR_DANGER', design_tokens.DARK['danger']),
     
-    # Fonts
-    'font_family': "Trebuchet MS",
-    'title_font_size': 14,
-    'normal_font_size': 10,
-    'small_font_size': 8,
-    'large_font_size': 16,
-    'stats_font_size': 9
+    # Fonts - tkinter can only use locally installed faces.
+    'font_family': design_tokens.FONTS['widget']['ui'],
+    'font_family_mono': design_tokens.FONTS['widget']['mono'],
+    'title_font_size': design_tokens.WIDGET_TYPE['title'],
+    'normal_font_size': design_tokens.WIDGET_TYPE['normal'],
+    'small_font_size': design_tokens.WIDGET_TYPE['small'],
+    'large_font_size': design_tokens.WIDGET_TYPE['large'],
+    'stats_font_size': design_tokens.WIDGET_TYPE['stats'],
 }
 
 
@@ -194,19 +195,25 @@ def get_connection_string():
     return "".join(parts)
 
 def get_font(font_type):
-    """Get font tuple based on predefined settings"""
+    """Get font tuple based on predefined settings.
+
+    The 'stats' role carries counts, levels and timings, so it uses the
+    monospace family for tabular figures. Everything else uses the UI family.
+    """
+    ui = UI_CONFIG['font_family']
+    mono = UI_CONFIG['font_family_mono']
     if font_type == 'title':
-        return (UI_CONFIG['font_family'], UI_CONFIG['title_font_size'], 'bold')
+        return (ui, UI_CONFIG['title_font_size'], 'bold')
     elif font_type == 'normal':
-        return (UI_CONFIG['font_family'], UI_CONFIG['normal_font_size'])
+        return (ui, UI_CONFIG['normal_font_size'])
     elif font_type == 'small':
-        return (UI_CONFIG['font_family'], UI_CONFIG['small_font_size'])
+        return (ui, UI_CONFIG['small_font_size'])
     elif font_type == 'large':
-        return (UI_CONFIG['font_family'], UI_CONFIG['large_font_size'], 'bold')
+        return (ui, UI_CONFIG['large_font_size'], 'bold')
     elif font_type == 'stats':
-        return (UI_CONFIG['font_family'], UI_CONFIG['stats_font_size'])
+        return (mono, UI_CONFIG['stats_font_size'])
     else:
-        return (UI_CONFIG['font_family'], UI_CONFIG['normal_font_size'])
+        return (ui, UI_CONFIG['normal_font_size'])
 
 def get_openrouter_api_key():
     """Fetch OpenRouter API key from environment."""

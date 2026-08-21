@@ -27,7 +27,7 @@ def tk_root():
 @pytest.mark.ui
 def test_create_label_smoke(tk_root):
     app = factdari.FactDariApp.__new__(factdari.FactDariApp)
-    app.BG_COLOR = "#111111"
+    app.GROUND = "#111111"
     label = app.create_label(tk_root, "Hello", fg="white")
     assert label.cget("text") == "Hello"
     assert label.cget("fg") == "white"
