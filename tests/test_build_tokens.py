@@ -1,85 +1,120 @@
-"""The generated tokens.css must never drift from design_tokens.py."""
+"""The generated artifacts must never drift from tokens.json."""
 import io
 import os
 
-import design_tokens as dt
-from scripts import build_tokens
+import pytest
+
+from scripts import build_tokens as bt
 
 REPO_ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 TOKENS_CSS = os.path.join(REPO_ROOT, "static", "css", "tokens.css")
+TOKENS_PY = os.path.join(REPO_ROOT, "tokens_generated.py")
+
+TOKENS = bt.load_tokens()
+
+
+def _read(path):
+    return io.open(path, encoding="utf-8").read()
 
 
 def test_committed_tokens_css_matches_generator():
-    """Regenerate and compare. Fails if tokens.css is stale."""
-    on_disk = io.open(TOKENS_CSS, encoding="utf-8").read()
-    assert on_disk == build_tokens.render_css(), (
+    assert _read(TOKENS_CSS) == bt.render_css(), (
         "static/css/tokens.css is stale. Run: python scripts/build_tokens.py"
     )
 
 
+def test_committed_tokens_py_matches_generator():
+    assert _read(TOKENS_PY) == bt.render_python(), (
+        "tokens_generated.py is stale. Run: python scripts/build_tokens.py"
+    )
+
+
+@pytest.mark.parametrize("path", [TOKENS_CSS, TOKENS_PY])
+def test_generated_files_are_marked_do_not_edit(path):
+    assert "DO NOT EDIT" in _read(path)
+
+
 def test_light_palette_is_defined_on_bare_root():
-    """Light must be the un-stamped default, not hidden behind a media query."""
-    css = build_tokens.render_css()
-    bare_root = css.split("@media")[0]
-    for token, value in dt.LIGHT.items():
-        assert f"--{token.replace('_', '-')}: {value};" in bare_root
+    css = bt.render_css()
+    bare = css.split(":root {", 1)[1].split("}", 1)[0]
+    for name, value in TOKENS["palette"]["light"].items():
+        assert f"--{name.replace('_', '-')}: {value};" in bare
 
 
 def test_dark_overrides_exist_for_both_system_and_explicit():
-    css = build_tokens.render_css()
-    assert "@media (prefers-color-scheme: dark)" in css
+    css = bt.render_css()
+    assert '@media (prefers-color-scheme: dark)' in css
     assert ':root:not([data-theme="light"])' in css
     assert ':root[data-theme="dark"]' in css
+    assert ':root[data-theme="light"]' in css
 
 
-def test_every_dark_token_is_overridden_by_the_explicit_stamp():
-    css = build_tokens.render_css()
-    dark_section = css.split(':root[data-theme="dark"]')[1]
-    for token, value in dt.DARK.items():
-        assert f"--{token.replace('_', '-')}: {value};" in dark_section
+@pytest.mark.parametrize("token", sorted(TOKENS["palette"]["dark"]))
+def test_every_dark_token_is_overridden_by_the_explicit_stamp(token):
+    css = bt.render_css()
+    block = css.split(':root[data-theme="dark"] {', 1)[1].split("}", 1)[0]
+    value = TOKENS["palette"]["dark"][token]
+    assert f"--{token.replace('_', '-')}: {value};" in block
 
 
 def test_system_dark_block_carries_the_full_dark_palette():
-    """A partial override would leave one theme's text on the other's ground."""
-    css = build_tokens.render_css()
-    media_block = css.split("@media (prefers-color-scheme: dark)")[1].split("}")[0]
-    for token, value in dt.DARK.items():
-        assert f"--{token.replace('_', '-')}: {value};" in media_block
+    css = bt.render_css()
+    block = css.split(':root:not([data-theme="light"]) {', 1)[1].split("}", 1)[0]
+    for name, value in TOKENS["palette"]["dark"].items():
+        assert f"--{name.replace('_', '-')}: {value};" in block, (
+            f"partial override: {name} missing from the system-dark block"
+        )
 
 
 def test_categorical_ramps_are_emitted():
-    css = build_tokens.render_css()
-    for i, colour in enumerate(dt.CATEGORICAL_LIGHT, start=1):
+    css = bt.render_css()
+    for i, colour in enumerate(TOKENS["categorical"]["light"], start=1):
         assert f"--cat-{i}: {colour};" in css
-    for i, colour in enumerate(dt.CATEGORICAL_DARK, start=1):
+    for i, colour in enumerate(TOKENS["categorical"]["dark"], start=1):
         assert f"--cat-{i}: {colour};" in css
 
 
 def test_radius_and_shadow_are_flat():
-    css = build_tokens.render_css()
+    css = bt.render_css()
     assert "--radius: 0;" in css
     assert "--shadow: none;" in css
 
 
 def test_type_scale_is_emitted():
-    css = build_tokens.render_css()
-    for role, spec in dt.TYPE_SCALE.items():
+    css = bt.render_css()
+    for role, spec in TOKENS["type_scale"].items():
         assert f"--fs-{role}: {spec['size']}px;" in css
         assert f"--lh-{role}: {spec['line_height']};" in css
         assert f"--fw-{role}: {spec['weight']};" in css
 
 
 def test_font_families_are_emitted():
-    css = build_tokens.render_css()
-    assert "--font-ui:" in css
-    assert "--font-mono:" in css
+    css = bt.render_css()
+    assert f"--font-ui: {TOKENS['fonts']['dashboard']['ui']};" in css
+    assert f"--font-mono: {TOKENS['fonts']['dashboard']['mono']};" in css
 
 
-def test_generated_file_is_marked_do_not_edit():
-    assert "DO NOT EDIT" in build_tokens.render_css()
+def test_reduced_motion_flattens_the_transition():
+    css = bt.render_css()
+    assert "@media (prefers-reduced-motion: reduce)" in css
+    tail = css.split("@media (prefers-reduced-motion: reduce)", 1)[1]
+    assert "--transition: none;" in tail
 
 
-def test_write_css_reports_no_change_when_current(tmp_path):
-    target = tmp_path / "tokens.css"
-    assert build_tokens.write_css(str(target)) is True
-    assert build_tokens.write_css(str(target)) is False
+def test_generated_python_exposes_the_expected_names():
+    import tokens_generated as tg
+    assert tg.DARK == TOKENS["palette"]["dark"]
+    assert tg.LIGHT == TOKENS["palette"]["light"]
+    assert tg.CATEGORICAL_DARK == TOKENS["categorical"]["dark"]
+    assert tg.CATEGORICAL_LIGHT == TOKENS["categorical"]["light"]
+    assert tg.WIDGET_TYPE == TOKENS["widget_type"]
+    assert tg.FONTS == TOKENS["fonts"]
+    assert tg.SPACING == TOKENS["spacing"]
+    assert tg.TYPE_SCALE == TOKENS["type_scale"]
+
+
+def test_write_if_changed_reports_no_change_when_current(tmp_path):
+    target = tmp_path / "out.txt"
+    assert bt.write_if_changed(str(target), "hello") is True
+    assert bt.write_if_changed(str(target), "hello") is False
+    assert bt.write_if_changed(str(target), "goodbye") is True

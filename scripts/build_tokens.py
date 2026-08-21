@@ -23,7 +23,6 @@ import sys
 sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 
 import json  # noqa: E402
-import design_tokens as dt  # noqa: E402
 
 REPO_ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 TOKENS_JSON = os.path.join(REPO_ROOT, "tokens.json")
@@ -62,12 +61,20 @@ def contrast_ratio(hex_a, hex_b):
     return (lighter + 0.05) / (darker + 0.05)
 
 
-HEADER = """/* GENERATED FILE - DO NOT EDIT BY HAND.
- * Source: design_tokens.py
+CSS_HEADER = """/* GENERATED FILE - DO NOT EDIT BY HAND.
+ * Source: tokens.json
  * Regenerate: python scripts/build_tokens.py
  * Guarded by: tests/test_build_tokens.py
  */
 """
+
+PY_HEADER = '''"""GENERATED FILE - DO NOT EDIT BY HAND.
+
+Source: tokens.json
+Regenerate: python scripts/build_tokens.py
+Guarded by: tests/test_build_tokens.py
+"""
+'''
 
 
 def _css_name(token):
@@ -80,15 +87,15 @@ def _palette_block(palette, categorical, indent="  "):
     return "\n".join(lines)
 
 
-def _static_block(indent="  "):
+def _static_block(tokens, indent="  "):
     """Values that do not change between themes: fonts, density, type scale."""
     lines = [
-        f"{indent}--font-ui: {dt.FONTS['dashboard']['ui']};",
-        f"{indent}--font-mono: {dt.FONTS['dashboard']['mono']};",
+        f"{indent}--font-ui: {tokens['fonts']['dashboard']['ui']};",
+        f"{indent}--font-mono: {tokens['fonts']['dashboard']['mono']};",
     ]
-    for key, value in dt.SPACING.items():
+    for key, value in tokens["spacing"].items():
         lines.append(f"{indent}--{_css_name(key)}: {value};")
-    for role, spec in dt.TYPE_SCALE.items():
+    for role, spec in tokens["type_scale"].items():
         lines.append(f"{indent}--fs-{role}: {spec['size']}px;")
         lines.append(f"{indent}--lh-{role}: {spec['line_height']};")
         lines.append(f"{indent}--fw-{role}: {spec['weight']};")
@@ -96,14 +103,17 @@ def _static_block(indent="  "):
     return "\n".join(lines)
 
 
-def render_css():
+def render_css(tokens=None):
     """Return the full tokens.css text."""
-    light = _palette_block(dt.LIGHT, dt.CATEGORICAL_LIGHT)
-    dark = _palette_block(dt.DARK, dt.CATEGORICAL_DARK)
-    dark_indented = _palette_block(dt.DARK, dt.CATEGORICAL_DARK, indent="    ")
-    static = _static_block()
+    tokens = tokens or load_tokens()
+    light = _palette_block(tokens["palette"]["light"], tokens["categorical"]["light"])
+    dark = _palette_block(tokens["palette"]["dark"], tokens["categorical"]["dark"])
+    dark_indented = _palette_block(
+        tokens["palette"]["dark"], tokens["categorical"]["dark"], indent="    "
+    )
+    static = _static_block(tokens)
     return (
-        f"{HEADER}\n"
+        f"{CSS_HEADER}\n"
         "/* Light is the base state: it applies when the root carries no\n"
         " * data-theme stamp and the OS is not in dark mode. */\n"
         ":root {\n"
@@ -137,25 +147,48 @@ def render_css():
     )
 
 
-def write_css(path):
-    """Write tokens.css. Returns True if the file changed."""
-    new = render_css()
+def render_python(tokens=None):
+    """Return the full tokens_generated.py text."""
+    tokens = tokens or load_tokens()
+    parts = [PY_HEADER]
+    for name, value in (
+        ("LIGHT", tokens["palette"]["light"]),
+        ("DARK", tokens["palette"]["dark"]),
+        ("CATEGORICAL_LIGHT", tokens["categorical"]["light"]),
+        ("CATEGORICAL_DARK", tokens["categorical"]["dark"]),
+        ("TYPE_SCALE", tokens["type_scale"]),
+        ("WIDGET_TYPE", tokens["widget_type"]),
+        ("FONTS", tokens["fonts"]),
+        ("SPACING", tokens["spacing"]),
+    ):
+        parts.append(f"{name} = {json.dumps(value, indent=4)}\n")
+    return "\n".join(parts)
+
+
+def write_if_changed(path, text):
+    """Write text to path. Returns True if the file changed."""
     old = None
     if os.path.exists(path):
         old = io.open(path, encoding="utf-8").read()
-    if old == new:
+    if old == text:
         return False
     parent = os.path.dirname(path)
     if parent:
         os.makedirs(parent, exist_ok=True)
-    io.open(path, "w", encoding="utf-8", newline="").write(new)
+    io.open(path, "w", encoding="utf-8", newline="").write(text)
     return True
 
 
+def main():
+    tokens = load_tokens()
+    targets = [
+        (os.path.join(REPO_ROOT, "static", "css", "tokens.css"), render_css(tokens)),
+        (os.path.join(REPO_ROOT, "tokens_generated.py"), render_python(tokens)),
+    ]
+    for path, text in targets:
+        changed = write_if_changed(path, text)
+        print(f"{'wrote' if changed else 'unchanged'}: {path}")
+
+
 if __name__ == "__main__":
-    target = os.path.join(
-        os.path.dirname(os.path.dirname(os.path.abspath(__file__))),
-        "static", "css", "tokens.css",
-    )
-    changed = write_css(target)
-    print(f"{'wrote' if changed else 'unchanged'}: {target}")
+    main()
