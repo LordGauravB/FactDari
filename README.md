@@ -336,6 +336,36 @@ Edit `config.py` to customize:
 - `FACTDARI_XP_FAVORITE` (default: `1`), `FACTDARI_XP_KNOWN` (default: `10`), `FACTDARI_XP_ADD` (default: `2`), `FACTDARI_XP_EDIT` (default: `1`), `FACTDARI_XP_DELETE` (default: `0`)
 - `FACTDARI_XP_DAILY_CHECKIN` (default: `2`): XP on daily streak check-in
 
+### Design system
+
+The interface is generated from a single source of truth, `design_tokens.py`,
+which defines both palettes, the type scale, density values and the
+categorical chart ramps. The direction is Swiss minimalism with data-dense
+tuning: flat surfaces, separation by 1px rules, one accent colour.
+
+After changing `design_tokens.py`, regenerate the dashboard stylesheet:
+
+```bash
+python scripts/build_tokens.py
+```
+
+`tests/test_build_tokens.py` fails if you forget, so the CSS can never drift
+from the Python source. Four further tests keep the system honest: no literal
+colours anywhere, text contrast at 4.5:1, chart fills at 3:1, and no shadows
+or non-zero radii.
+
+The dashboard opens light and offers a System / Light / Dark toggle; the
+desktop widget is dark, since it floats above other windows. Both read the
+same tokens.
+
+The UI/UX guidance skill used to design the system is **not tracked in git**
+(`.claude/` is gitignored). To reinstall it:
+
+```bash
+git clone --depth 1 https://github.com/nextlevelbuilder/ui-ux-pro-max-skill /tmp/uiux
+cp -r /tmp/uiux/.claude/skills/ui-ux-pro-max .claude/skills/
+```
+
 ### AI Configuration
 - `FACTDARI_OPENROUTER_API_KEY` or `OPENROUTER_API_KEY`: Your OpenRouter API key (required for AI explanations and question generation)
 - The AI feature uses the DeepSeek V4 Pro model (`deepseek/deepseek-v4-pro`) via OpenRouter
