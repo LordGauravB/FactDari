@@ -1,0 +1,333 @@
+# FactDari UI/UX Rebuild — Design Specification
+
+**Date:** 2026-08-21
+**Status:** Approved, ready for implementation planning
+**Supersedes:** `2026-08-21-factdari-design-system-design.md` (the Swiss-minimal token system on `feat/design-system`)
+
+---
+
+## 1. Purpose
+
+Rebuild the FactDari analytics dashboard and desktop widget from scratch against a single new design system. This is a total replacement of the visual language, information architecture, component set and token pipeline — not a refinement of the existing one.
+
+### Why
+
+The current dashboard was built by accumulation. A live audit of the running app found:
+
+| Defect | Measurement |
+|---|---|
+| Information overload | 7 tabs, 56 sections, 35 charts, 17 tables |
+| Fold consumed by chrome | Level bar + 11 stat cards = ~500px before content, on every tab; tab bar pushed below the fold |
+| Own chart rules violated | Console logs `10 series exceeds the 6-colour cap` — 10 times |
+| Colour collisions | Category Distribution renders 16 pie slices; Technology and DIY receive the identical blue |
+| Low data-ink ratio | 30-day heatmap draws 720 cells to show 2 values |
+| Tables clip mid-sentence | 4 tables cut rows inside a fixed-height container |
+| Broken heading hierarchy | 58 `h3`, zero `h2`, one `h1` |
+| Unnamed charts | 35 `<canvas>` elements, none with `aria-label` or `role` |
+| Landmark pollution | 0 `<main>`; 56 `<header>` elements |
+| Mobile unusable | Tab strip overflows 674px into 468px with no scroll affordance; heatmap overflows viewport |
+| Emoji as icons | 🔥⭐✅📖✏️🗑️➕👁📊 in stat cards; 🥇🥈🥉 inside table cells |
+| Semantic colour misuse | Refresh button inherits the success green |
+
+### Decisions taken
+
+| Decision | Choice |
+|---|---|
+| Scope of visual change | Total blank slate — style, palette, type and token architecture all reconsidered |
+| Surfaces | Dashboard **and** tkinter widget, against one shared token source |
+| Jobs the dashboard serves | All four: daily check-in, long-term progress, data exploration, AI cost |
+| Metric curation | Free rein to cut and merge |
+| Shell | Left sidebar |
+| Visual direction | Precision Console, borrowing warmth for achievement surfaces |
+| Token source of truth | Neutral `tokens.json`, generating both CSS and Python |
+
+---
+
+## 2. Information architecture
+
+Four views, matching the four jobs. **56 sections become 21.**
+
+| View | Sections |
+|---|---|
+| Today | 5 |
+| Progress | 6 |
+| Explore | 5 |
+| AI | 5 |
+| **Total** | **21** |
+
+If a merged panel proves to be carrying two distinct questions during implementation — most likely the Explore timing panel, or AI's combined operation-and-category panel — it may split, landing the final count nearer 23. Splitting for clarity is permitted; re-adding a cut metric is not, without revisiting this spec.
+
+### 2.1 Today — the check-in
+
+| New section | Replaces |
+|---|---|
+| KPI strip: streak, reviewed today, known, level + XP | Level progress bar; 11 persistent stat cards |
+| Review activity, 14 days | Reviews Per Day (last 30 days) |
+| Due for refresh | Due for Refresh (Top 10) |
+| Categories viewed today | Categories Viewed Today |
+| **Unified activity feed** | Last 50 Card Reviews; Recent Session Actions; Recent Achievements; Recent Question Activity |
+
+The KPI strip appears **only here**, not on every view.
+
+### 2.2 Progress — am I learning?
+
+| New section | Replaces |
+|---|---|
+| **Knowledge over time** with 7d / 30d / 6m / all selector | Knowledge Progress; Facts Known Over Time; Daily Learning Progress; Monthly Progress Overview |
+| **Category mastery table** — facts, known, %, reviews, favourites, question coverage — plus sorted top-N bar | Category Distribution; Favorite Categories; Known Categories; Category Completion Rate; Category Reviews; Questions by Category; Question Coverage by Category |
+| **Rhythm heatmap**, day × hour, lifetime | Weekly Review Pattern; Peak Review Hours; Peak Productivity Hours; Review Activity Heatmap |
+| Learning velocity | Learning Velocity |
+| Facts added | Facts Added Timeline |
+| Achievements | Recent Achievements; achievement grid |
+
+The category merge eliminates the 16-slice pie. The heatmap merge fixes the 720-cells-2-values problem by aggregating over lifetime rather than 30 days.
+
+### 2.3 Explore — dig into it
+
+| New section | Replaces |
+|---|---|
+| **Unified facts table** — search, sort, filter by category / status / coverage | Most Reviewed Facts; Least Reviewed Facts; Favorite Facts Random 10; Known Facts Random 10; Most Questioned Facts; Most Explained Facts |
+| **Sessions table** — efficiency and timeout as columns | Recent Sessions; Session Efficiency Analysis; Session Timeout Analysis |
+| Timing panel | Session Duration Distribution; Review Time Per Fact; Daily Session Duration Trend; Average Review Time by Category; Reading Time Distribution; Question Reading Time; AI Explanation Reading Time |
+| Actions breakdown | Action Breakdown; Session Actions |
+| Questions over time, series toggle | Questions Generated Over Time; Questions Shown Over Time |
+| Recently refreshed | Becomes a filter on the facts table |
+
+"Random 10" is deliberately removed. A random sample is not analysis; a searchable, sortable table does everything those six previews did without clipping rows.
+
+### 2.4 AI — cost and usage
+
+| New section | Replaces |
+|---|---|
+| KPI strip: cost, tokens, calls, avg latency | *(new)* |
+| Cost over time, token toggle | AI Cost Over Time; AI Usage Trend; Token Usage Distribution |
+| By operation and category | AI Usage by Operation Type; AI Usage by Category; Question Gen by Category |
+| Latency and provider | API Latency Distribution; AI Provider Comparison |
+| Recent AI usage log | *(kept as-is)* |
+| AI explanation reading time | Folded into the Explore timing panel |
+
+### 2.5 Invariants preserved
+
+- **Deleted-fact policy split.** Aggregate KPIs continue to include rows where `FactID IS NULL`. Ranking and audit tables continue to filter them out. The Recent AI Usage Log keeps `COALESCE(f.Content, ai.FactContentSnapshot, 'Deleted Fact')`.
+- **Profile scoping.** Every query filters by the active `ProfileID`.
+- **`dbo.LondonNow()`** for all datetimes; no `GETDATE()`, no Python `date.today()` for streak comparisons.
+- **Naive ISO datetimes** from Flask via `NaiveDatetimeJSONProvider`.
+- **UK formats** — `DD-MM-YYYY` and `DD-MM-YYYY HH:MM:SS`, via `_to_uk_date_label` / `formatDate` / `formatDateTime`.
+- **Level 100 gating** and the counter allowlist in `gamification.py` are untouched.
+- **Question refresh lifecycle** — countdown 50, regenerate, reset — untouched.
+- **OpenRouter cost** continues to come from `usage.cost` via `_actual_cost_from_usage()`.
+
+---
+
+## 3. Token system
+
+### 3.1 Pipeline
+
+```
+tokens.json ──┬──> static/css/tokens.css      (CSS custom properties)
+              └──> tokens_generated.py         (flat dict, read by config.py)
+```
+
+`scripts/build_tokens.py` becomes the generator. A test fails if generated artifacts drift from `tokens.json`. Generated files carry a DO-NOT-EDIT marker.
+
+### 3.2 Palette
+
+**Dark**
+
+| Token | Value |
+|---|---|
+| `bg` | `#0A0C10` |
+| `surface` | `#10141A` |
+| `surface_sunken` | `#070910` |
+| `border` | `#2B323E` |
+| `border_strong` | `#39424F` |
+| `text` | `#E4E8EE` |
+| `text_secondary` | `#9BA5B4` |
+| `text_muted` | `#7D8695` |
+| `accent` | `#4C8DFF` |
+| `success` | `#3FB950` |
+| `warning` | `#D29922` |
+| `danger` | `#F85149` |
+
+**Light**
+
+| Token | Value |
+|---|---|
+| `bg` / `surface` | `#FFFFFF` |
+| `surface_sunken` | `#F7F8FA` |
+| `border` | `#D5DAE2` |
+| `border_strong` | `#AEB6C2` |
+| `text` | `#14171C` |
+| `text_secondary` | `#545C69` |
+| `text_muted` | `#666E7B` |
+| `accent` | `#1B5FD9` |
+| `success` | `#177D33` |
+| `warning` | `#8A5A00` |
+| `danger` | `#CF222E` |
+
+**Verified:** worst text pair across all three surfaces is **5.03:1 dark** and **4.84:1 light**. Both clear the 4.5:1 requirement.
+
+### 3.3 Chart ramp
+
+Capped at six, ordered so luminance alternates.
+
+- **Dark:** `#4C8DFF` `#7EE787` `#C08A2E` `#F5A9C8` `#A371F7` `#56D4DD`
+- **Light:** `#1B5FD9` `#4A9E5C` `#7A4E00` `#C4547F` `#6B34B8` `#12839E`
+
+**Verified:** worst fill contrast **3.31:1** (requirement 3:1). Worst *adjacent* pair **1.65:1 dark / 1.69:1 light**, up from 1.01 in the first draft — adjacent series stay distinguishable in greyscale and under colour vision deficiency.
+
+**Known limitation:** the worst *non-adjacent* pair (index 3 vs 5, pink vs cyan) is 1.03:1 and could read alike in greyscale. Accepted trade — a luminance-monotonic ramp would cost hue variety. Mitigated by the six-colour cap, series ordering, and the rule that colour never carries meaning alone.
+
+### 3.4 Hairlines
+
+Precision Console has no shadows and no card fills, so the 1px rule is the only separation mechanism. Borders are tuned to **1.43:1 dark and 1.40:1 light** against their surface, up from 1.17:1.
+
+### 3.5 Type and density
+
+- **Archivo** for UI text; **IBM Plex Mono** for all numerals, using tabular figures so digits do not jitter on refresh and columns align.
+- Both are already self-hosted in `static/fonts/`. No new network dependency; the offline-safety work carries forward.
+- Type scale: `11 / 12 / 13 / 15 / 19 / 25`.
+- Spacing scale: `4 / 8 / 12 / 16 / 24 / 32`.
+- Radius: `0`. Shadows: none.
+- Density: dashboard tier — 8–12px padding.
+
+### 3.6 Widget
+
+`config.py` reads `tokens_generated.py` in place of `design_tokens.py`. The widget stays dark-first — it is a frameless always-on-top overlay where a light theme would glare — but draws from the same verified palette.
+
+---
+
+## 4. Components
+
+### 4.1 Inventory
+
+`AppShell` · `SidebarNav` · `PageHeader` · `KpiStrip` / `KpiCell` · `Panel` · `DataTable` · `ActivityFeed` · `ChartFrame` · `RangeSelector` · `Badge` · `EmptyState` · `Icon`
+
+All 26 sections are instances of `Panel` — title, optional note, expand affordance, body slot.
+
+### 4.2 Icons
+
+A generated Lucide SVG sprite, referenced as `<svg><use href="#icon-flame">`. Decorative icons carry `aria-hidden="true"`; icon-only buttons carry `aria-label`. This removes every emoji from stat cards and table cells. Medal emoji become a rank column with a numeral, which also retires the medal-contrast tuning.
+
+### 4.3 Chart rules
+
+- **Maximum 6 series.** Beyond that: sorted horizontal bar with direct labels, or top-5 plus "Other". Enforced by test, not a console warning.
+- **Pie/donut only at ≤5 slices.** Category Distribution becomes a sorted bar.
+- **Every canvas** carries `role="img"` and an `aria-label` summarising the data, plus a visually-hidden table fallback.
+- **No rotated axis labels.** Thin ticks instead.
+- **Empty states** rather than empty grids.
+- Chart.js reads CSS custom properties at paint via `token()`, and re-reads on theme change.
+- Chart bar radius stays 0.
+
+### 4.4 DataTable
+
+- Rows wrap or truncate with ellipsis and a `title` attribute — never sliced mid-line by a fixed-height container.
+- Sticky header; `aria-sort`; headers sortable by keyboard via Enter/Space.
+- Search and category filter; pagination beyond 50 rows.
+- Own `overflow-x` container so the page never scrolls horizontally.
+- Zebra banding via `surface_sunken`, necessary because there are no card fills.
+
+### 4.5 Accessibility contract
+
+- One `h1`; `h2` per view; `h3` per panel. No `h3` without an ancestor `h2`.
+- Exactly one `<main>`. `<nav aria-label="Sections">`. Panel headers are `<div>`, not `<header>`.
+- Visible focus ring — 2px accent with offset — on every interactive element.
+- Touch targets ≥ 44 × 44px with ≥ 8px spacing.
+- No information conveyed by colour alone.
+
+### 4.6 Achievement surfaces
+
+The one place the otherwise instrument-like shell warms up. Achievement, XP and level-unlock states use `warning` amber as their accent instead of the blue `accent`, and unlocked achievement tiles use `surface_sunken` as a fill — the only fill in the system. Everything else about them (radius 0, no shadow, 1px rules) is unchanged, so the warmth reads as semantic rather than decorative. Rank in tables is a numeral in a rank column, never a medal.
+
+### 4.7 Motion
+
+Subtle tier. 150–200ms on hover and state change. No entrance animation on charts — it delays data for decoration. View switches are instant, replacing the current fadeIn. `prefers-reduced-motion: reduce` drops all durations to 0ms.
+
+### 4.8 Responsive
+
+Breakpoints 375 / 768 / 1024 / 1440.
+
+- Sidebar becomes a 4-item bottom bar below 900px (within the ≤5 bottom-nav limit).
+- KPI strip 4-up → 2-up.
+- Panels 2-up → 1-up.
+- Tables scroll inside their own container.
+- No horizontal page scroll at any breakpoint.
+
+---
+
+## 5. Technical architecture
+
+### 5.1 Backend
+
+`/api/chart-data` is replaced by per-view endpoints:
+
+| Endpoint | Serves |
+|---|---|
+| `/api/today` | Today view |
+| `/api/progress?range=` | Progress view |
+| `/api/explore/facts?search=&category=&sort=&page=` | Facts table |
+| `/api/explore/sessions` | Sessions table |
+| `/api/ai?range=` | AI view |
+
+Search, sort and pagination execute **in SQL**. CSRF and Flask-Limiter behaviour is unchanged; the limiter stays disabled in tests via the autouse fixture.
+
+### 5.2 Frontend
+
+```
+static/css/   tokens.css (generated) · base.css · components.css
+static/js/    app.js · api.js · charts.js · table.js
+              views/{today,progress,explore,ai}.js
+```
+
+Replaces the single 4,120-line `analytics.js` and 2,439-line `analytics.css`.
+
+### 5.3 Testing
+
+**Re-pointed at the new source (52 tests, rules retained):**
+
+| File | Count | Disposition |
+|---|---|---|
+| `test_design_tokens.py` | 10 | Re-point at `tokens.json`; every rule still applies |
+| `test_build_tokens.py` | 11 | Re-point at the new generator |
+| `test_dashboard_css.py` | 11 | Unchanged in intent — no literal colours, no shadows, no radius |
+| `test_dashboard_js.py` | 11 | Re-point at the new modules |
+| `test_dashboard_assets.py` | 9 | Near-untouched — font resolution, cache-busting, `format()` keyword |
+
+**Rewritten:** `test_analytics.py` (32) against the new endpoints.
+**Token references updated:** `test_config.py` (66), `test_factdari.py` (58).
+
+**New tests, each pinning a measured defect:**
+
+- Chart series cap is a test failure, not a console warning
+- No `h3` without an ancestor `h2`
+- Every `<canvas>` has an accessible name
+- Exactly one `<main>`; no `<header>` inside panels
+- No emoji in template or JS source
+
+**Known gap:** responsive checks (no horizontal scroll at 375/768/1024/1440) cannot run in pytest without a browser. They will be verified manually via the chrome-devtools MCP with measurements reported, and will not enter the automated suite unless a Node dependency is committed.
+
+### 5.4 Sequencing
+
+Six phases on a new branch off `feat/design-system`, each independently verifiable:
+
+1. **Tokens** — `tokens.json`, generator, re-pointed token tests
+2. **Shell** — AppShell, SidebarNav, PageHeader, theme, base + component CSS
+3. **Today** — KPI strip, activity feed, `/api/today`
+4. **Progress** — knowledge-over-time, category mastery, rhythm heatmap, achievements
+5. **Explore** — facts table, sessions table, timing panel
+6. **AI** — cost view, usage log; then the widget restyle via `config.py`
+
+Old routes continue serving until the final phase.
+
+### 5.5 Scale
+
+Approximately 2,000 lines of template, 4,100 of JS and 2,400 of CSS replaced, plus 52 tests re-pointed and the widget's colour references moved. Several sessions of work.
+
+---
+
+## 6. Out of scope
+
+- Command palette (⌘K). The sidebar shell can accept it later.
+- Any change to the review algorithm, XP curve, streak rules or question lifecycle.
+- Exposing the Flask app beyond local use.
+- Light theme for the desktop widget.

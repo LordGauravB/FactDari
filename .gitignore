@@ -34,3 +34,5 @@ build/
 # Database dumps/backups
 *.bak
 *.sql*~
+
+.superpowers/
