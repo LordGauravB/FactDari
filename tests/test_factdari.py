@@ -931,20 +931,20 @@ def test_generate_questions_logs_usage_on_transport_failure(monkeypatch):
 
 def test_widget_colour_attributes_are_semantic():
     """Appearance-based names are gone; roles resolve from tokens."""
-    import design_tokens as dt
+    import tokens_generated as tg
     app = make_app()
     factdari.FactDariApp._init_theme(app)
 
-    assert app.GROUND == dt.DARK['ground']
-    assert app.INK == dt.DARK['ink']
-    assert app.SURFACE == dt.DARK['surface']
-    assert app.SURFACE_SUNKEN == dt.DARK['surface_sunken']
-    assert app.INK_MUTED == dt.DARK['ink_muted']
-    assert app.RULE == dt.DARK['rule']
-    assert app.ACCENT == dt.DARK['accent']
-    assert app.SUCCESS == dt.DARK['success']
-    assert app.WARNING == dt.DARK['warning']
-    assert app.DANGER == dt.DARK['danger']
+    assert app.GROUND == tg.DARK['bg']
+    assert app.INK == tg.DARK['text']
+    assert app.SURFACE == tg.DARK['surface']
+    assert app.SURFACE_SUNKEN == tg.DARK['surface_sunken']
+    assert app.INK_MUTED == tg.DARK['text_muted']
+    assert app.RULE == tg.DARK['border']
+    assert app.ACCENT == tg.DARK['accent']
+    assert app.SUCCESS == tg.DARK['success']
+    assert app.WARNING == tg.DARK['warning']
+    assert app.DANGER == tg.DARK['danger']
 
 
 def test_old_appearance_colour_attributes_are_removed():

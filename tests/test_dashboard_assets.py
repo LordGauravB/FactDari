@@ -55,12 +55,12 @@ def test_no_orphan_font_files():
 
 
 def test_font_families_match_the_design_tokens():
-    import design_tokens as dt
+    import tokens_generated as tg
     css = _read(FONTS_CSS)
     assert "'Archivo'" in css
     assert "'IBM Plex Mono'" in css
-    assert "Archivo" in dt.FONTS["dashboard"]["ui"]
-    assert "IBM Plex Mono" in dt.FONTS["dashboard"]["mono"]
+    assert "Archivo" in tg.FONTS["dashboard"]["ui"]
+    assert "IBM Plex Mono" in tg.FONTS["dashboard"]["mono"]
 
 
 def test_asset_links_are_cache_busted():

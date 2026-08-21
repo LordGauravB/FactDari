@@ -1,7 +1,7 @@
 # config.py
 import os
 
-import design_tokens
+import tokens_generated
 import logging
 from logging.handlers import RotatingFileHandler
 
@@ -117,27 +117,29 @@ UI_CONFIG = {
     'ui_update_initial_delay_ms': int(os.environ.get('FACTDARI_UI_UPDATE_INITIAL_DELAY_MS', '250')),
     'ui_update_interval_ms': int(os.environ.get('FACTDARI_UI_UPDATE_INTERVAL_MS', '100')),
     
-    # Colors - semantic roles from design_tokens.DARK (the widget is dark-only).
+    # Colors - semantic roles from tokens_generated.DARK (the widget is dark-only).
+    # The UI_CONFIG key names are deliberately stable: factdari.py reads
+    # UI_CONFIG['ground'], ['ink'], ['rule'] and friends directly.
     # Env overrides are kept so a colour can be tuned without a code change.
-    'ground': os.environ.get('FACTDARI_COLOR_GROUND', design_tokens.DARK['ground']),
-    'surface': os.environ.get('FACTDARI_COLOR_SURFACE', design_tokens.DARK['surface']),
-    'surface_sunken': os.environ.get('FACTDARI_COLOR_SURFACE_SUNKEN', design_tokens.DARK['surface_sunken']),
-    'ink': os.environ.get('FACTDARI_COLOR_INK', design_tokens.DARK['ink']),
-    'ink_muted': os.environ.get('FACTDARI_COLOR_INK_MUTED', design_tokens.DARK['ink_muted']),
-    'rule': os.environ.get('FACTDARI_COLOR_RULE', design_tokens.DARK['rule']),
-    'accent': os.environ.get('FACTDARI_COLOR_ACCENT', design_tokens.DARK['accent']),
-    'success': os.environ.get('FACTDARI_COLOR_SUCCESS', design_tokens.DARK['success']),
-    'warning': os.environ.get('FACTDARI_COLOR_WARNING', design_tokens.DARK['warning']),
-    'danger': os.environ.get('FACTDARI_COLOR_DANGER', design_tokens.DARK['danger']),
-    
+    'ground': os.environ.get('FACTDARI_COLOR_GROUND', tokens_generated.DARK['bg']),
+    'surface': os.environ.get('FACTDARI_COLOR_SURFACE', tokens_generated.DARK['surface']),
+    'surface_sunken': os.environ.get('FACTDARI_COLOR_SURFACE_SUNKEN', tokens_generated.DARK['surface_sunken']),
+    'ink': os.environ.get('FACTDARI_COLOR_INK', tokens_generated.DARK['text']),
+    'ink_muted': os.environ.get('FACTDARI_COLOR_INK_MUTED', tokens_generated.DARK['text_muted']),
+    'rule': os.environ.get('FACTDARI_COLOR_RULE', tokens_generated.DARK['border']),
+    'accent': os.environ.get('FACTDARI_COLOR_ACCENT', tokens_generated.DARK['accent']),
+    'success': os.environ.get('FACTDARI_COLOR_SUCCESS', tokens_generated.DARK['success']),
+    'warning': os.environ.get('FACTDARI_COLOR_WARNING', tokens_generated.DARK['warning']),
+    'danger': os.environ.get('FACTDARI_COLOR_DANGER', tokens_generated.DARK['danger']),
+
     # Fonts - tkinter can only use locally installed faces.
-    'font_family': design_tokens.FONTS['widget']['ui'],
-    'font_family_mono': design_tokens.FONTS['widget']['mono'],
-    'title_font_size': design_tokens.WIDGET_TYPE['title'],
-    'normal_font_size': design_tokens.WIDGET_TYPE['normal'],
-    'small_font_size': design_tokens.WIDGET_TYPE['small'],
-    'large_font_size': design_tokens.WIDGET_TYPE['large'],
-    'stats_font_size': design_tokens.WIDGET_TYPE['stats'],
+    'font_family': tokens_generated.FONTS['widget']['ui'],
+    'font_family_mono': tokens_generated.FONTS['widget']['mono'],
+    'title_font_size': tokens_generated.WIDGET_TYPE['title'],
+    'normal_font_size': tokens_generated.WIDGET_TYPE['normal'],
+    'small_font_size': tokens_generated.WIDGET_TYPE['small'],
+    'large_font_size': tokens_generated.WIDGET_TYPE['large'],
+    'stats_font_size': tokens_generated.WIDGET_TYPE['stats'],
 }
 
 

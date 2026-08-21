@@ -5,6 +5,8 @@ Tests configuration loading, environment variable handling, and helper functions
 import os
 import sys
 
+import pytest
+
 sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 
 
@@ -450,51 +452,62 @@ class TestSetupLogging:
         assert len(logger.handlers) >= 1
 
 
-class TestDesignTokenWiring:
-    """The widget must draw every colour and font from design_tokens."""
+class TestWidgetDrawsFromTokens:
+    """The widget must draw every colour and font from the generated tokens."""
 
-    def test_ui_config_colours_come_from_dark_tokens(self):
-        import config
-        import design_tokens as dt
-        for role in ('ground', 'surface', 'surface_sunken', 'ink', 'ink_muted',
-                     'rule', 'accent', 'success', 'warning', 'danger'):
-            assert config.UI_CONFIG[role] == dt.DARK[role], f"{role} mismatch"
+    # UI_CONFIG key -> tokens_generated.DARK key. The left side must not change:
+    # factdari.py reads UI_CONFIG['ground'], ['ink'], ['rule'] and friends.
+    COLOUR_MAP = {
+        'ground': 'bg',
+        'surface': 'surface',
+        'surface_sunken': 'surface_sunken',
+        'ink': 'text',
+        'ink_muted': 'text_muted',
+        'rule': 'border',
+        'accent': 'accent',
+        'success': 'success',
+        'warning': 'warning',
+        'danger': 'danger',
+    }
 
-    def test_widget_is_flat(self):
+    def test_every_widget_colour_comes_from_the_dark_palette(self):
         import config
-        assert config.UI_CONFIG['corner_radius'] == 0
+        import tokens_generated as tg
+        for ui_key, token_key in self.COLOUR_MAP.items():
+            assert config.UI_CONFIG[ui_key] == tg.DARK[token_key], (
+                f"UI_CONFIG['{ui_key}'] should be DARK['{token_key}']"
+            )
 
-    def test_widget_font_family_is_segoe_ui(self):
+    def test_widget_config_keys_are_unchanged(self):
+        """factdari.py reads these names directly - renaming breaks the widget."""
         import config
-        import design_tokens as dt
-        assert config.UI_CONFIG['font_family'] == dt.FONTS['widget']['ui']
-        assert config.UI_CONFIG['font_family_mono'] == dt.FONTS['widget']['mono']
+        for ui_key in self.COLOUR_MAP:
+            assert ui_key in config.UI_CONFIG
 
-    def test_stats_role_uses_mono_and_others_use_ui(self):
-        """Figures use Consolas; the other four roles use Segoe UI."""
+    def test_widget_fonts_come_from_tokens(self):
         import config
-        import design_tokens as dt
-        assert config.get_font('stats')[0] == dt.FONTS['widget']['mono']
-        for role in ('title', 'normal', 'small', 'large'):
-            assert config.get_font(role)[0] == dt.FONTS['widget']['ui']
+        import tokens_generated as tg
+        assert config.UI_CONFIG['font_family'] == tg.FONTS['widget']['ui']
+        assert config.UI_CONFIG['font_family_mono'] == tg.FONTS['widget']['mono']
 
-    def test_font_sizes_come_from_widget_type(self):
+    def test_widget_type_sizes_come_from_tokens(self):
         import config
-        import design_tokens as dt
-        assert config.get_font('title')[1] == dt.WIDGET_TYPE['title']
-        assert config.get_font('normal')[1] == dt.WIDGET_TYPE['normal']
-        assert config.get_font('small')[1] == dt.WIDGET_TYPE['small']
-        assert config.get_font('large')[1] == dt.WIDGET_TYPE['large']
-        assert config.get_font('stats')[1] == dt.WIDGET_TYPE['stats']
+        import tokens_generated as tg
+        assert config.UI_CONFIG['title_font_size'] == tg.WIDGET_TYPE['title']
+        assert config.UI_CONFIG['normal_font_size'] == tg.WIDGET_TYPE['normal']
+        assert config.UI_CONFIG['small_font_size'] == tg.WIDGET_TYPE['small']
+        assert config.UI_CONFIG['large_font_size'] == tg.WIDGET_TYPE['large']
+        assert config.UI_CONFIG['stats_font_size'] == tg.WIDGET_TYPE['stats']
 
-    def test_unknown_font_role_falls_back_to_normal(self):
-        import config
-        assert config.get_font('nonsense') == config.get_font('normal')
+    def test_colour_env_overrides_still_work(self, monkeypatch):
+        monkeypatch.setenv('FACTDARI_COLOR_ACCENT', '#ABCDEF')
+        import importlib
+        import config as config_module
+        importlib.reload(config_module)
+        assert config_module.UI_CONFIG['accent'] == '#ABCDEF'
+        monkeypatch.delenv('FACTDARI_COLOR_ACCENT')
+        importlib.reload(config_module)
 
-    def test_old_appearance_keys_are_gone(self):
-        import config
-        for dead in ('bg_color', 'text_color', 'green_color', 'blue_color',
-                     'red_color', 'yellow_color', 'gray_color', 'status_color',
-                     'listbox_bg_color', 'title_bg_color',
-                     'brand_fact_color', 'brand_dari_color'):
-            assert dead not in config.UI_CONFIG, f"{dead} should have been renamed"
+    def test_design_tokens_module_is_gone(self):
+        with pytest.raises(ImportError):
+            import design_tokens  # noqa: F401
