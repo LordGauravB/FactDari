@@ -144,9 +144,13 @@ UI_CONFIG = {
 AI_PRICING = {
     'provider': os.environ.get('FACTDARI_AI_PROVIDER', 'openrouter'),
     'model': os.environ.get('FACTDARI_AI_MODEL', 'deepseek/deepseek-v4-pro'),
-    # Defaults per 1M tokens (DeepSeek V4 Pro on OpenRouter): $0.435 input, $0.87 output
-    'prompt_cost_per_1k': _get_float_env('FACTDARI_AI_PROMPT_COST_PER_1K', '0.000435'),
-    'completion_cost_per_1k': _get_float_env('FACTDARI_AI_COMPLETION_COST_PER_1K', '0.00087'),
+    # Fallback prices ONLY. The real billed amount comes back as usage.cost on every
+    # OpenRouter response and is what gets logged; these are used solely when a response
+    # omits it. OpenRouter routes one model id to different upstream providers, so the
+    # effective rate varies per call and no static price can be exact.
+    # Defaults per 1M tokens (DeepSeek V4 Pro list price): $1.60 input, $3.20 output.
+    'prompt_cost_per_1k': _get_float_env('FACTDARI_AI_PROMPT_COST_PER_1K', '0.0016'),
+    'completion_cost_per_1k': _get_float_env('FACTDARI_AI_COMPLETION_COST_PER_1K', '0.0032'),
     'currency': os.environ.get('FACTDARI_AI_CURRENCY', 'USD'),
 }
 

@@ -182,6 +182,16 @@ class TestAIPricingConfig:
         import config
         assert config.AI_PRICING['model'] == 'deepseek/deepseek-v4-pro'
 
+    def test_ai_default_prices_match_openrouter_catalogue(self):
+        """Fallback prices match OpenRouter's list price for deepseek/deepseek-v4-pro.
+
+        These apply only when a response omits usage.cost; the actual billed
+        cost returned by OpenRouter is preferred everywhere else.
+        """
+        import config
+        assert config.AI_PRICING['prompt_cost_per_1k'] == 0.0016
+        assert config.AI_PRICING['completion_cost_per_1k'] == 0.0032
+
     def test_ai_endpoint_default_is_openrouter(self):
         """Test default AI endpoint points at OpenRouter."""
         import config

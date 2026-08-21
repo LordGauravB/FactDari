@@ -1233,6 +1233,25 @@ class FactDariApp:
             headers["X-Title"] = app_title
         return headers
 
+    @staticmethod
+    def _actual_cost_from_usage(raw_usage):
+        """Pull the true billed cost (USD credits) out of an OpenRouter usage block.
+
+        OpenRouter reports what the call actually cost in usage.cost. Prefer it over
+        _estimate_ai_cost(): the same model id is routed to different upstream
+        providers, so the effective per-token rate changes between calls. Returns
+        None when absent or unparseable, leaving callers to fall back to the estimate.
+        """
+        if not isinstance(raw_usage, dict):
+            return None
+        value = raw_usage.get("cost")
+        if value is None or isinstance(value, bool):
+            return None
+        try:
+            return float(value)
+        except (TypeError, ValueError):
+            return None
+
     def _call_openrouter_ai(self, fact_text: str, api_key: str):
         """Call OpenRouter to explain a fact; returns (text, usage_info)."""
         started = time.perf_counter()
@@ -1302,6 +1321,7 @@ class FactDariApp:
                 "input_tokens": input_tokens,
                 "output_tokens": output_tokens,
                 "total_tokens": total_tokens,
+                "cost": self._actual_cost_from_usage(raw_usage),
             })
             return message.strip() or "No explanation returned.", usage_info
         except requests.exceptions.Timeout:
@@ -1405,6 +1425,7 @@ class FactDariApp:
                 "input_tokens": input_tokens,
                 "output_tokens": output_tokens,
                 "total_tokens": total_tokens,
+                "cost": self._actual_cost_from_usage(raw_usage),
             })
             # Parse JSON array from response
             import json as json_module
@@ -1450,14 +1471,18 @@ class FactDariApp:
             return []
 
         questions, usage_info = self._call_openrouter_ai_for_questions(fact_content, api_key)
-        if not questions:
-            return []
 
-        # Extract usage info
+        # Extract and log usage BEFORE any early return. OpenRouter bills a 200
+        # response even when its content fails to parse into questions, so bailing
+        # out on `not questions` first would silently drop real spend from
+        # AIUsageLogs, the Total AI Cost tile and GamificationProfile.TotalAICost.
         input_tokens = usage_info.get("input_tokens") or 0
         output_tokens = usage_info.get("output_tokens") or 0
         total_tokens = usage_info.get("total_tokens") or 0
-        cost = self._estimate_ai_cost(input_tokens, output_tokens)
+        # Prefer the cost OpenRouter actually billed; the per-1K estimate is a fallback.
+        cost = usage_info.get("cost")
+        if cost is None:
+            cost = self._estimate_ai_cost(input_tokens, output_tokens)
         latency_ms = usage_info.get("latency_ms")
         model = usage_info.get("model", "")
         provider = usage_info.get("provider", "")
@@ -1481,6 +1506,9 @@ class FactDariApp:
             )
         except Exception:
             pass
+
+        if not questions:
+            return []
 
         # Store ALL questions in cache (simplified - no cost columns)
         inserted_ids = []

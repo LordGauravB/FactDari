@@ -731,3 +731,197 @@ def test_show_home_page_resets_state_and_calls_session_end():
     assert app.is_home_page is True
     assert app.answer_revealed is False
     assert app.current_question_id is None
+
+
+def _questions_response(cost=None):
+    usage = {"prompt_tokens": 100, "completion_tokens": 200, "total_tokens": 300}
+    if cost is not None:
+        usage["cost"] = cost
+    mock_resp = MagicMock()
+    mock_resp.status_code = 200
+    mock_resp.json.return_value = {
+        "choices": [{"message": {"content": '["Q1?", "Q2?", "Q3?"]'}}],
+        "usage": usage,
+    }
+    return mock_resp
+
+
+def _explanation_response(cost=None):
+    usage = {"prompt_tokens": 100, "completion_tokens": 200, "total_tokens": 300}
+    if cost is not None:
+        usage["cost"] = cost
+    mock_resp = MagicMock()
+    mock_resp.status_code = 200
+    mock_resp.json.return_value = {
+        "choices": [{"message": {"content": "An explanation."}}],
+        "usage": usage,
+    }
+    return mock_resp
+
+
+def _prepare_ai_app():
+    app = make_app()
+    app.ai_endpoint = "https://example.com"
+    app.ai_timeout_seconds = 5
+    app.ai_explanation_max_tokens = 100
+    app.ai_explanation_temperature = 0.5
+    app.ai_question_max_tokens = 100
+    app.ai_question_temperature = 0.7
+    app.ai_model = "deepseek/deepseek-v4-pro"
+    app.ai_provider = "openrouter"
+    app.ai_reasoning_enabled = False
+    app.ai_prompt_cost_per_1k = 0.0016
+    app.ai_completion_cost_per_1k = 0.0032
+    return app
+
+
+def test_call_openrouter_ai_captures_actual_cost(monkeypatch):
+    """OpenRouter returns the true billed amount in usage.cost - capture it."""
+    app = _prepare_ai_app()
+    monkeypatch.setattr(factdari.requests, "post", MagicMock(return_value=_explanation_response(cost=0.000556452)))
+
+    _message, usage = app._call_openrouter_ai("Fact text", "key")
+
+    assert usage["cost"] == 0.000556452
+
+
+def test_call_openrouter_ai_cost_none_when_api_omits_it(monkeypatch):
+    """No usage.cost in the response leaves cost None so callers fall back to the estimate."""
+    app = _prepare_ai_app()
+    monkeypatch.setattr(factdari.requests, "post", MagicMock(return_value=_explanation_response()))
+
+    _message, usage = app._call_openrouter_ai("Fact text", "key")
+
+    assert usage.get("cost") is None
+
+
+def test_call_openrouter_ai_ignores_non_numeric_cost(monkeypatch):
+    app = _prepare_ai_app()
+    monkeypatch.setattr(factdari.requests, "post", MagicMock(return_value=_explanation_response(cost="not-a-number")))
+
+    _message, usage = app._call_openrouter_ai("Fact text", "key")
+
+    assert usage.get("cost") is None
+
+
+def test_call_openrouter_ai_for_questions_captures_actual_cost(monkeypatch):
+    app = _prepare_ai_app()
+    monkeypatch.setattr(factdari.requests, "post", MagicMock(return_value=_questions_response(cost=0.000097005)))
+
+    questions, usage = app._call_openrouter_ai_for_questions("Fact text", "key")
+
+    assert len(questions) == 3
+    assert usage["cost"] == 0.000097005
+
+
+def test_record_ai_usage_prefers_actual_cost_over_estimate():
+    """Actual billed cost must win over the per-1K estimate."""
+    app = _prepare_ai_app()
+    app._log_ai_usage = MagicMock(return_value=1)
+    app.current_session_id = 7
+
+    app._record_ai_usage(
+        {"input_tokens": 100, "output_tokens": 200, "total_tokens": 300,
+         "cost": 0.000556452, "status": "SUCCESS"},
+        fact_id=1,
+    )
+
+    assert app._log_ai_usage.call_args.kwargs["cost"] == 0.000556452
+
+
+def test_record_ai_usage_falls_back_to_estimate_without_actual_cost():
+    app = _prepare_ai_app()
+    app._log_ai_usage = MagicMock(return_value=1)
+    app.current_session_id = 7
+
+    app._record_ai_usage(
+        {"input_tokens": 100, "output_tokens": 200, "total_tokens": 300, "status": "SUCCESS"},
+        fact_id=1,
+    )
+
+    # 100/1000*0.0016 + 200/1000*0.0032 = 0.00080
+    assert abs(app._log_ai_usage.call_args.kwargs["cost"] - 0.0008) < 1e-9
+
+
+def test_generate_questions_logs_actual_cost(monkeypatch):
+    """The question-generation path must log billed cost, not the per-1K estimate."""
+    app = _prepare_ai_app()
+    monkeypatch.setattr(config, "get_openrouter_api_key", lambda: "key")
+    app._call_openrouter_ai_for_questions = MagicMock(return_value=(
+        ["Q1?", "Q2?", "Q3?"],
+        {"input_tokens": 100, "output_tokens": 200, "total_tokens": 300,
+         "cost": 0.000097005, "status": "SUCCESS", "latency_ms": 900,
+         "model": "deepseek/deepseek-v4-pro", "provider": "openrouter"},
+    ))
+    app._log_ai_usage = MagicMock(return_value=1)
+    app.execute_insert_return_id = MagicMock(return_value=1)
+    app.current_session_id = 7
+
+    app._generate_questions_for_fact(1, "Fact text")
+
+    assert app._log_ai_usage.call_args.kwargs["cost"] == 0.000097005
+
+
+def test_generate_questions_falls_back_to_estimate(monkeypatch):
+    app = _prepare_ai_app()
+    monkeypatch.setattr(config, "get_openrouter_api_key", lambda: "key")
+    app._call_openrouter_ai_for_questions = MagicMock(return_value=(
+        ["Q1?", "Q2?", "Q3?"],
+        {"input_tokens": 100, "output_tokens": 200, "total_tokens": 300,
+         "status": "SUCCESS", "latency_ms": 900,
+         "model": "deepseek/deepseek-v4-pro", "provider": "openrouter"},
+    ))
+    app._log_ai_usage = MagicMock(return_value=1)
+    app.execute_insert_return_id = MagicMock(return_value=1)
+    app.current_session_id = 7
+
+    app._generate_questions_for_fact(1, "Fact text")
+
+    assert abs(app._log_ai_usage.call_args.kwargs["cost"] - 0.0008) < 1e-9
+
+
+def test_generate_questions_logs_usage_when_parse_fails(monkeypatch):
+    """A billed HTTP 200 whose content fails to parse must still reach AIUsageLogs.
+
+    OpenRouter charges for the call regardless of whether we can use the output,
+    so returning early without logging silently loses real spend.
+    """
+    app = _prepare_ai_app()
+    monkeypatch.setattr(config, "get_openrouter_api_key", lambda: "key")
+    app._call_openrouter_ai_for_questions = MagicMock(return_value=(
+        [],  # unparseable content -> no questions, but tokens were billed
+        {"input_tokens": 135, "output_tokens": 400, "total_tokens": 535,
+         "cost": 0.000998, "status": "FAILED", "latency_ms": 1200,
+         "model": "deepseek/deepseek-v4-pro", "provider": "openrouter"},
+    ))
+    app._log_ai_usage = MagicMock(return_value=1)
+    app.execute_insert_return_id = MagicMock(return_value=1)
+    app.current_session_id = 7
+
+    result = app._generate_questions_for_fact(1, "Fact text")
+
+    assert result == []
+    app._log_ai_usage.assert_called_once()
+    kwargs = app._log_ai_usage.call_args.kwargs
+    assert kwargs["cost"] == 0.000998
+    assert kwargs["status"] == "FAILED"
+    assert kwargs["input_tokens"] == 135
+    assert kwargs["output_tokens"] == 400
+
+
+def test_generate_questions_logs_usage_on_transport_failure(monkeypatch):
+    """Timeouts/connection errors still get a FAILED row so failures stay visible."""
+    app = _prepare_ai_app()
+    monkeypatch.setattr(config, "get_openrouter_api_key", lambda: "key")
+    app._call_openrouter_ai_for_questions = MagicMock(return_value=(
+        [], {"status": "FAILED", "latency_ms": 30000,
+             "model": "deepseek/deepseek-v4-pro", "provider": "openrouter"},
+    ))
+    app._log_ai_usage = MagicMock(return_value=1)
+    app.execute_insert_return_id = MagicMock(return_value=1)
+    app.current_session_id = 7
+
+    app._generate_questions_for_fact(1, "Fact text")
+
+    app._log_ai_usage.assert_called_once()
+    assert app._log_ai_usage.call_args.kwargs["status"] == "FAILED"

@@ -343,7 +343,7 @@ Edit `config.py` to customize:
 - `FACTDARI_AI_ENDPOINT`: override the API endpoint (default: `https://openrouter.ai/api/v1/chat/completions`)
 - `FACTDARI_AI_REFERER` / `FACTDARI_AI_TITLE`: optional OpenRouter attribution headers (`HTTP-Referer` / `X-Title`)
 - `FACTDARI_AI_REASONING_ENABLED` (default: `false`): runs DeepSeek V4 Pro in Non-Think mode for fast, direct answers; set to `true` to enable thinking
-- `FACTDARI_AI_PROMPT_COST_PER_1K` (default: `0.0021`) and `FACTDARI_AI_COMPLETION_COST_PER_1K` (default: `0.0044`): per-1K-token prices used for cost tracking ($2.10 / $4.40 per 1M tokens)
+- `FACTDARI_AI_PROMPT_COST_PER_1K` (default: `0.0016`) and `FACTDARI_AI_COMPLETION_COST_PER_1K` (default: `0.0032`): **fallback** per-1K-token prices ($1.60 / $3.20 per 1M, DeepSeek V4 Pro list price). Normally unused — cost tracking logs the actual billed amount OpenRouter returns in `usage.cost` on each response. These apply only if a response omits it.
 - Cost tracking is automatic based on token usage
 - All AI usage is logged to the `AIUsageLogs` table for analytics
 - Questions are cached in the `Questions` table and refresh based on `QuestionsRefreshCountdown`
