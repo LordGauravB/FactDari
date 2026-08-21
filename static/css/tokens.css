@@ -21,6 +21,9 @@
   --success: #0F7B4F;
   --warning: #9A6400;
   --danger: #B4271F;
+  --medal-gold: #8A6D00;
+  --medal-silver: #5F656E;
+  --medal-bronze: #A05A22;
   --cat-1: #1D4ED8;
   --cat-2: #0F7B4F;
   --cat-3: #9A6400;
@@ -36,6 +39,7 @@
   --header-height: 56px;
   --radius: 0;
   --shadow: none;
+  --transition: 200ms ease;
   --fs-display: 40px;
   --lh-display: 1.0;
   --fw-display: 700;
@@ -87,6 +91,9 @@
     --success: #34D399;
     --warning: #E0A83C;
     --danger: #FF8B81;
+    --medal-gold: #FFD700;
+    --medal-silver: #C0C0C0;
+    --medal-bronze: #CD7F32;
     --cat-1: #38BDF8;
     --cat-2: #34D399;
     --cat-3: #E0A83C;
@@ -112,6 +119,9 @@
   --success: #34D399;
   --warning: #E0A83C;
   --danger: #FF8B81;
+  --medal-gold: #FFD700;
+  --medal-silver: #C0C0C0;
+  --medal-bronze: #CD7F32;
   --cat-1: #38BDF8;
   --cat-2: #34D399;
   --cat-3: #E0A83C;
@@ -136,10 +146,20 @@
   --success: #0F7B4F;
   --warning: #9A6400;
   --danger: #B4271F;
+  --medal-gold: #8A6D00;
+  --medal-silver: #5F656E;
+  --medal-bronze: #A05A22;
   --cat-1: #1D4ED8;
   --cat-2: #0F7B4F;
   --cat-3: #9A6400;
   --cat-4: #B4271F;
   --cat-5: #5B4B8A;
   --cat-6: #1F6F7A;
+}
+
+/* Honour a viewer who asked for less motion. */
+@media (prefers-reduced-motion: reduce) {
+  :root {
+    --transition: none;
+  }
 }

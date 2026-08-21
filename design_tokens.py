@@ -46,6 +46,11 @@ LIGHT = {
     "success": "#0F7B4F",
     "warning": "#9A6400",
     "danger": "#B4271F",
+    # Achievement ranks. Recognisable metallics cannot survive on white -
+    # #FFD700 measures 1.40:1 - so light mode uses deepened counterparts.
+    "medal_gold": "#8A6D00",
+    "medal_silver": "#5F656E",
+    "medal_bronze": "#A05A22",
 }
 
 DARK = {
@@ -63,6 +68,10 @@ DARK = {
     "success": "#34D399",
     "warning": "#E0A83C",
     "danger": "#FF8B81",
+    # Dark mode can afford the true metallics.
+    "medal_gold": "#FFD700",
+    "medal_silver": "#C0C0C0",
+    "medal_bronze": "#CD7F32",
 }
 
 # Categorical chart ramps. Capped at six: a chart needing more series switches
@@ -125,6 +134,9 @@ SPACING = {
     "header_height": "56px",
     "radius": "0",
     "shadow": "none",
+    # Swiss calls for subtle hover in the 200-250ms band. One duration for
+    # everything is the anti-pattern, but this UI has one kind of state change.
+    "transition": "200ms ease",
 }
 
 # --- contrast maths (WCAG 2.1) ----------------------------------------------

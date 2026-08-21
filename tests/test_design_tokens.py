@@ -5,7 +5,8 @@ import design_tokens as dt
 
 
 # --- pairs that must clear WCAG AA for text (4.5:1) ---
-TEXT_TOKENS = ("ink", "ink_2", "ink_muted", "accent", "success", "warning", "danger")
+TEXT_TOKENS = ("ink", "ink_2", "ink_muted", "accent", "success", "warning", "danger",
+               "medal_gold", "medal_silver", "medal_bronze")
 GROUND_TOKENS = ("ground", "surface", "surface_sunken")
 
 

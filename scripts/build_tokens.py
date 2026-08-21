@@ -89,6 +89,13 @@ def render_css():
         ':root[data-theme="light"] {\n'
         f"{light}\n"
         "}\n"
+        "\n"
+        "/* Honour a viewer who asked for less motion. */\n"
+        "@media (prefers-reduced-motion: reduce) {\n"
+        "  :root {\n"
+        "    --transition: none;\n"
+        "  }\n"
+        "}\n"
     )
 
 
