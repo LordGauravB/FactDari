@@ -511,3 +511,15 @@ class TestWidgetDrawsFromTokens:
     def test_design_tokens_module_is_gone(self):
         with pytest.raises(ImportError):
             import design_tokens  # noqa: F401
+
+    def test_widget_is_flat(self):
+        import config
+        assert config.UI_CONFIG['corner_radius'] == 0
+
+    def test_old_appearance_keys_are_gone(self):
+        import config
+        for dead in ('bg_color', 'text_color', 'green_color', 'blue_color',
+                     'red_color', 'yellow_color', 'gray_color', 'status_color',
+                     'listbox_bg_color', 'title_bg_color',
+                     'brand_fact_color', 'brand_dari_color'):
+            assert dead not in config.UI_CONFIG, f"{dead} should have been renamed"
