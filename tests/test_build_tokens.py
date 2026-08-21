@@ -86,6 +86,13 @@ def test_type_scale_is_emitted():
         assert f"--fs-{role}: {spec['size']}px;" in css
         assert f"--lh-{role}: {spec['line_height']};" in css
         assert f"--fw-{role}: {spec['weight']};" in css
+        assert f"--tr-{role}: {spec['tracking']};" in css
+
+
+def test_text_transform_is_emitted_only_for_roles_that_declare_one():
+    css = bt.render_css()
+    assert "--tt-label: uppercase;" in css
+    assert "--tt-body" not in css
 
 
 def test_font_families_are_emitted():

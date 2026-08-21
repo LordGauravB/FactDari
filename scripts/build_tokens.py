@@ -17,12 +17,8 @@ override is the classic unreadable-page bug: one theme's text ends up on the
 other theme's ground.
 """
 import io
+import json
 import os
-import sys
-
-sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
-
-import json  # noqa: E402
 
 REPO_ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 TOKENS_JSON = os.path.join(REPO_ROOT, "tokens.json")
@@ -100,6 +96,8 @@ def _static_block(tokens, indent="  "):
         lines.append(f"{indent}--lh-{role}: {spec['line_height']};")
         lines.append(f"{indent}--fw-{role}: {spec['weight']};")
         lines.append(f"{indent}--tr-{role}: {spec['tracking']};")
+        if "transform" in spec:
+            lines.append(f"{indent}--tt-{role}: {spec['transform']};")
     return "\n".join(lines)
 
 

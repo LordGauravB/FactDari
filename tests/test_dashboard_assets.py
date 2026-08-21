@@ -54,7 +54,7 @@ def test_no_orphan_font_files():
     assert orphans == [], f"unreferenced font files: {orphans}"
 
 
-def test_font_families_match_the_design_tokens():
+def test_font_families_match_the_tokens():
     import tokens_generated as tg
     css = _read(FONTS_CSS)
     assert "'Archivo'" in css

@@ -67,6 +67,7 @@
   --lh-label: 1.2;
   --fw-label: 600;
   --tr-label: 0.08em;
+  --tt-label: uppercase;
 }
 
 /* System dark, unless the viewer explicitly chose light. */

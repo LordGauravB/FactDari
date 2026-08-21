@@ -338,21 +338,27 @@ Edit `config.py` to customize:
 
 ### Design system
 
-The interface is generated from a single source of truth, `design_tokens.py`,
-which defines both palettes, the type scale, density values and the
-categorical chart ramps. The direction is Swiss minimalism with data-dense
-tuning: flat surfaces, separation by 1px rules, one accent colour.
+The interface is generated from a single source of truth, `tokens.json`
+(data only, no logic), which defines both palettes, the type scale, density
+values and the categorical chart ramps. The direction is Swiss minimalism
+with data-dense tuning: flat surfaces, separation by 1px rules, one accent
+colour.
 
-After changing `design_tokens.py`, regenerate the dashboard stylesheet:
+After changing `tokens.json`, regenerate both generated artifacts:
 
 ```bash
 python scripts/build_tokens.py
 ```
 
-`tests/test_build_tokens.py` fails if you forget, so the CSS can never drift
-from the Python source. Four further tests keep the system honest: no literal
-colours anywhere, text contrast at 4.5:1, chart fills at 3:1, and no shadows
-or non-zero radii.
+This writes `static/css/tokens.css` (read by the dashboard) and
+`tokens_generated.py` (read by `config.py` for the desktop widget). Both
+carry a `GENERATED FILE - DO NOT EDIT BY HAND` header — edit `tokens.json`
+and regenerate instead of hand-editing either one. `tests/test_build_tokens.py`
+fails if either file drifts from `tokens.json`, so they can never go stale.
+Contrast maths (`relative_luminance`, `contrast_ratio`) live in
+`scripts/build_tokens.py`. Four further tests keep the system honest: no
+literal colours anywhere, text contrast at 4.5:1, chart fills at 3:1, and no
+shadows or non-zero radii.
 
 The dashboard opens light and offers a System / Light / Dark toggle; the
 desktop widget is dark, since it floats above other windows. Both read the
