@@ -331,3 +331,38 @@ Approximately 2,000 lines of template, 4,100 of JS and 2,400 of CSS replaced, pl
 - Any change to the review algorithm, XP curve, streak rules or question lifecycle.
 - Exposing the Flask app beyond local use.
 - Light theme for the desktop widget.
+
+---
+
+## 7. Carried forward from Phase 1
+
+Phase 1 (tokens) is complete. These items were discovered during its execution and review, verified, and deliberately deferred. They are Phase 2+ work.
+
+### 7.1 Widget button text fails AA on every filled control — Phase 6
+
+`factdari.py` paints `fg=INK` (`#E4E8EE`) directly on filled backgrounds. Measured against the new dark palette:
+
+| Fill | Ratio | Status |
+|---|---|---|
+| `accent` `#4C8DFF` | 2.60:1 | below AA |
+| `success` `#3FB950` | 2.07:1 | below AA |
+| `danger` `#F85149` | 2.73:1 | below AA |
+| `warning` `#D29922` | 2.05:1 | below AA |
+
+Pre-existing, and Phase 1 improved it — `accent` measured 1.82:1 under the old palette. But it is not fixed, and the passing `test_accent_ink_readable_on_accent` misleadingly reads as coverage of this: `accent_ink` is verified by test yet never exposed through `config.UI_CONFIG`, so no widget code can use it.
+
+**The fix is already available.** `accent_ink` `#06121F` clears AA on all four fills: accent 5.89:1, success 7.42:1, danger 5.62:1, warning 7.47:1. Phase 6 should expose it as an `on_fill` ink in `UI_CONFIG` and route every `fg=` on a filled control through it, then add a test asserting the pairing for all four roles — not just accent.
+
+### 7.2 Remove the Phase 1 xfail marker — Phase 2
+
+`tests/test_dashboard_css.py::test_every_referenced_token_is_defined` is marked `@pytest.mark.xfail(..., strict=False)` because `static/css/analytics.css` still references the pre-rename vocabulary (`--ground`, `--ink`, `--ink-2`, `--ink-muted`, `--rule`, `--accent-quiet`, `--medal-gold`, `--medal-silver`, `--medal-bronze`, `--card-padding-comfortable`). When Phase 2 rebuilds the stylesheet, **delete the marker** — leaving it would silence a real typo check.
+
+### 7.3 Unblock `--text-secondary` — Phase 2
+
+The same file's `test_no_stale_token_names` lists `--text-secondary` as a *forbidden* legacy name, but it is a *legitimate* token in the new vocabulary. Inert today (`analytics.css` references it zero times). Remove it from that blocklist the first time Phase 2's stylesheet uses it, or the failure message will confusingly report a valid token as stale.
+
+### 7.4 Minor, optional
+
+- `render_python()` in `scripts/build_tokens.py` uses `json.dumps`, so a future boolean or null value in `tokens.json` would emit `true`/`null` into Python. It fails loudly at import (`NameError`), not silently, so a guard is optional.
+- Light `border` `#D5DAE2` measures 1.4041 against the 1.4 hairline floor — 0.004 of headroom. Any nudge to that value fails the test.
+- `pytest-html` is not installed in `FactDari-venv`, so the bare `pytest` command fails on `--html`. Either install it or use `pytest -o addopts=""`.
