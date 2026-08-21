@@ -1,0 +1,145 @@
+/* GENERATED FILE - DO NOT EDIT BY HAND.
+ * Source: design_tokens.py
+ * Regenerate: python scripts/build_tokens.py
+ * Guarded by: tests/test_build_tokens.py
+ */
+
+/* Light is the base state: it applies when the root carries no
+ * data-theme stamp and the OS is not in dark mode. */
+:root {
+  --ground: #FFFFFF;
+  --surface: #FFFFFF;
+  --surface-sunken: #F5F6F8;
+  --ink: #111318;
+  --ink-2: #4A5260;
+  --ink-muted: #626B7A;
+  --rule: #D9DDE4;
+  --rule-strong: #111318;
+  --accent: #1D4ED8;
+  --accent-ink: #FFFFFF;
+  --accent-quiet: #E8EDFB;
+  --success: #0F7B4F;
+  --warning: #9A6400;
+  --danger: #B4271F;
+  --cat-1: #1D4ED8;
+  --cat-2: #0F7B4F;
+  --cat-3: #9A6400;
+  --cat-4: #B4271F;
+  --cat-5: #5B4B8A;
+  --cat-6: #1F6F7A;
+  --font-ui: "Archivo", "Segoe UI", Arial, sans-serif;
+  --font-mono: "IBM Plex Mono", Consolas, "Courier New", monospace;
+  --grid-gap: 8px;
+  --card-padding: 12px;
+  --card-padding-comfortable: 20px;
+  --row-height: 36px;
+  --header-height: 56px;
+  --radius: 0;
+  --shadow: none;
+  --fs-display: 40px;
+  --lh-display: 1.0;
+  --fw-display: 700;
+  --tr-display: -0.03em;
+  --fs-h1: 28px;
+  --lh-h1: 1.1;
+  --fw-h1: 700;
+  --tr-h1: -0.02em;
+  --fs-h2: 20px;
+  --lh-h2: 1.2;
+  --fw-h2: 600;
+  --tr-h2: -0.01em;
+  --fs-body: 16px;
+  --lh-body: 1.55;
+  --fw-body: 400;
+  --tr-body: 0;
+  --fs-dense: 14px;
+  --lh-dense: 1.45;
+  --fw-dense: 400;
+  --tr-dense: 0;
+  --fs-small: 12px;
+  --lh-small: 1.4;
+  --fw-small: 400;
+  --tr-small: 0;
+  --fs-label: 11px;
+  --lh-label: 1.2;
+  --fw-label: 600;
+  --tr-label: 0.14em;
+  --fs-micro: 10px;
+  --lh-micro: 1.2;
+  --fw-micro: 500;
+  --tr-micro: 0.16em;
+}
+
+/* System dark, unless the viewer explicitly chose light. */
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme="light"]) {
+    --ground: #0D1117;
+    --surface: #151B24;
+    --surface-sunken: #10161E;
+    --ink: #E9EDF4;
+    --ink-2: #B3BDCD;
+    --ink-muted: #7F8B9D;
+    --rule: #28313F;
+    --rule-strong: #E9EDF4;
+    --accent: #38BDF8;
+    --accent-ink: #06212E;
+    --accent-quiet: #10243A;
+    --success: #34D399;
+    --warning: #E0A83C;
+    --danger: #FF8B81;
+    --cat-1: #38BDF8;
+    --cat-2: #34D399;
+    --cat-3: #E0A83C;
+    --cat-4: #FF8B81;
+    --cat-5: #B39DFF;
+    --cat-6: #5FD4C4;
+  }
+}
+
+/* An explicit dark choice wins over a light OS. */
+:root[data-theme="dark"] {
+  --ground: #0D1117;
+  --surface: #151B24;
+  --surface-sunken: #10161E;
+  --ink: #E9EDF4;
+  --ink-2: #B3BDCD;
+  --ink-muted: #7F8B9D;
+  --rule: #28313F;
+  --rule-strong: #E9EDF4;
+  --accent: #38BDF8;
+  --accent-ink: #06212E;
+  --accent-quiet: #10243A;
+  --success: #34D399;
+  --warning: #E0A83C;
+  --danger: #FF8B81;
+  --cat-1: #38BDF8;
+  --cat-2: #34D399;
+  --cat-3: #E0A83C;
+  --cat-4: #FF8B81;
+  --cat-5: #B39DFF;
+  --cat-6: #5FD4C4;
+}
+
+/* An explicit light choice wins over a dark OS. */
+:root[data-theme="light"] {
+  --ground: #FFFFFF;
+  --surface: #FFFFFF;
+  --surface-sunken: #F5F6F8;
+  --ink: #111318;
+  --ink-2: #4A5260;
+  --ink-muted: #626B7A;
+  --rule: #D9DDE4;
+  --rule-strong: #111318;
+  --accent: #1D4ED8;
+  --accent-ink: #FFFFFF;
+  --accent-quiet: #E8EDFB;
+  --success: #0F7B4F;
+  --warning: #9A6400;
+  --danger: #B4271F;
+  --cat-1: #1D4ED8;
+  --cat-2: #0F7B4F;
+  --cat-3: #9A6400;
+  --cat-4: #B4271F;
+  --cat-5: #5B4B8A;
+  --cat-6: #1F6F7A;
+}
