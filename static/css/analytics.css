@@ -110,16 +110,6 @@ body {
   transition: var(--transition);
 }
 
-.navbar::before {
-  content: '';
-  position: absolute;
-  top: 0;
-  left: 0;
-  right: 0;
-  height: 3px;
-  background: var(--accent);
-  opacity: 0.8;
-}
 
 @media (prefers-color-scheme: dark) {
   .navbar {
@@ -127,9 +117,6 @@ body {
     border-bottom: 1px solid var(--rule);
   }
 
-  .navbar::before {
-    opacity: 1;
-  }
 }
 
 .nav-container {
@@ -157,11 +144,11 @@ body {
 
 /* Brand coloring with gradient text */
 .brand-fact {
-  background: var(--success);
+  color: var(--success);
 }
 
 .brand-dari {
-  background: var(--accent);
+  color: var(--accent);
 }
 
 .brand-analytics {
@@ -221,16 +208,6 @@ body {
   border: 1px solid var(--rule);
 }
 
-.btn::before {
-  content: '';
-  position: absolute;
-  top: 0;
-  left: -100%;
-  width: 100%;
-  height: 100%;
-  background: var(--surface-sunken);
-  transition: 0.5s;
-}
 
 .btn:hover::before {
   left: 100%;
@@ -279,17 +256,6 @@ body {
   position: relative;
 }
 
-.main-content::before {
-  content: '';
-  position: fixed;
-  top: 0;
-  left: 0;
-  right: 0;
-  height: 400px;
-  background: var(--accent-quiet);
-  pointer-events: none;
-  z-index: 0;
-}
 
 @media (prefers-color-scheme: dark) {
   .main-content::before {
@@ -342,40 +308,14 @@ body {
   overflow: hidden;
 }
 
-.metric-card::before {
-  content: '';
-  position: absolute;
-  top: 0;
-  left: 0;
-  width: 100%;
-  height: 3px;
-  background: var(--accent);
-  opacity: 0;
-  transition: opacity 0.3s ease;
-}
 
-.metric-card::after {
-  content: '';
-  position: absolute;
-  inset: 0;
-  background: var(--accent-quiet);
-  opacity: 0;
-  transition: opacity 0.3s ease;
-  pointer-events: none;
-}
 
 .metric-card:hover {
   transform: translateY(-4px) scale(1.01);
   border-color: var(--accent);
 }
 
-.metric-card:hover::before {
-  opacity: 1;
-}
 
-.metric-card:hover::after {
-  opacity: 1;
-}
 
 /* Different accent colors for each metric card */
 
@@ -767,14 +707,6 @@ body {
 }
 
 
-.tab-btn.active::before {
-  content: '';
-  position: absolute;
-  inset: 0;
-  border-radius: var(--radius);
-  background: var(--surface-sunken);
-  pointer-events: none;
-}
 
 /* Tab Content */
 .tab-content {
@@ -809,26 +741,12 @@ body {
   overflow: hidden;
 }
 
-.chart-card::before {
-  content: '';
-  position: absolute;
-  top: 0;
-  left: 0;
-  right: 0;
-  height: 1px;
-  background: var(--accent);
-  opacity: 0;
-  transition: opacity 0.3s ease;
-}
 
 .chart-card:hover {
   border-color: var(--accent);
   transform: translateY(-2px);
 }
 
-.chart-card:hover::before {
-  opacity: 0.5;
-}
 
 .chart-card.span-2 {
   grid-column: span 2;
@@ -1298,15 +1216,6 @@ body {
   }
 }
 
-.modal .modal-content::before {
-  content: '';
-  position: absolute;
-  top: 0;
-  left: 0;
-  right: 0;
-  height: 4px;
-  background: var(--accent);
-}
 
 .modal .modal-chart-container {
   width: 100%;
@@ -2059,40 +1968,14 @@ article[title="Questions generated today"] .metric-icon::before {
   overflow: hidden;
 }
 
-.achievement-badge::before {
-  content: '';
-  position: absolute;
-  top: 0;
-  left: 0;
-  right: 0;
-  height: 4px;
-  background: var(--accent);
-  opacity: 0;
-  transition: opacity 0.3s ease;
-}
 
-.achievement-badge::after {
-  content: '';
-  position: absolute;
-  inset: 0;
-  background: var(--surface-sunken);
-  opacity: 0;
-  transition: opacity 0.3s ease;
-  pointer-events: none;
-}
 
 .achievement-badge:hover {
   transform: translateY(-6px) scale(1.02);
   border-color: var(--accent);
 }
 
-.achievement-badge:hover::before {
-  opacity: 1;
-}
 
-.achievement-badge:hover::after {
-  opacity: 1;
-}
 
 /* Unlocked badge styles */
 .achievement-badge.unlocked {
