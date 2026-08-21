@@ -1,0 +1,63 @@
+"""The dashboard must render without reaching an external font host.
+
+analytics_factdari.py runs locally, so a CDN font link means the typography
+silently falls back whenever the machine is offline.
+"""
+import io
+import os
+import re
+
+REPO_ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+TEMPLATE = os.path.join(REPO_ROOT, "templates", "analytics_factdari.html")
+FONTS_CSS = os.path.join(REPO_ROOT, "static", "css", "fonts.css")
+FONTS_DIR = os.path.join(REPO_ROOT, "static", "fonts")
+
+
+def _read(path):
+    return io.open(path, encoding="utf-8").read()
+
+
+def test_template_has_no_external_font_host():
+    html = _read(TEMPLATE)
+    for host in ("fonts.googleapis.com", "fonts.gstatic.com"):
+        assert host not in html, f"{host} still referenced in the template"
+
+
+def test_template_links_self_hosted_fonts_and_tokens():
+    html = _read(TEMPLATE)
+    assert "/static/css/fonts.css" in html
+    assert "/static/css/tokens.css" in html
+
+
+def test_tokens_css_is_linked_before_analytics_css():
+    """analytics.css consumes the custom properties, so it must come after."""
+    html = _read(TEMPLATE)
+    assert html.index("/static/css/tokens.css") < html.index("/static/css/analytics.css")
+
+
+def test_every_font_face_src_resolves_to_a_real_file():
+    css = _read(FONTS_CSS)
+    referenced = re.findall(r"url\('/static/fonts/([^']+)'\)", css)
+    assert referenced, "fonts.css declares no @font-face src"
+    for filename in referenced:
+        path = os.path.join(FONTS_DIR, filename)
+        assert os.path.exists(path), f"fonts.css references missing file {filename}"
+        assert os.path.getsize(path) > 1000, f"{filename} looks truncated"
+
+
+def test_no_orphan_font_files():
+    """Every shipped font file is actually referenced."""
+    css = _read(FONTS_CSS)
+    referenced = set(re.findall(r"url\('/static/fonts/([^']+)'\)", css))
+    on_disk = {f for f in os.listdir(FONTS_DIR) if f.endswith(".woff2")}
+    orphans = sorted(on_disk - referenced)
+    assert orphans == [], f"unreferenced font files: {orphans}"
+
+
+def test_font_families_match_the_design_tokens():
+    import design_tokens as dt
+    css = _read(FONTS_CSS)
+    assert "'Archivo'" in css
+    assert "'IBM Plex Mono'" in css
+    assert "Archivo" in dt.FONTS["dashboard"]["ui"]
+    assert "IBM Plex Mono" in dt.FONTS["dashboard"]["mono"]
