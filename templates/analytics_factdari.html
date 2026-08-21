@@ -8,16 +8,16 @@
     
     <!-- Fonts -->
     <!-- Self-hosted faces: no network needed -->
-    <link rel="stylesheet" href="/static/css/fonts.css">
+    <link rel="stylesheet" href="/static/css/fonts.css?v={{ asset_version('css/fonts.css') }}">
 
     <!-- Generated from design_tokens.py by scripts/build_tokens.py -->
-    <link rel="stylesheet" href="/static/css/tokens.css">
+    <link rel="stylesheet" href="/static/css/tokens.css?v={{ asset_version('css/tokens.css') }}">
 
     <!-- Chart.js -->
     <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
 
     <!-- Custom Styles -->
-    <link rel="stylesheet" href="/static/css/analytics.css">
+    <link rel="stylesheet" href="/static/css/analytics.css?v={{ asset_version('css/analytics.css') }}">
 </head>
 <body>
     <!-- Loading Screen -->
@@ -2021,6 +2021,6 @@
     <div id="analytics-web-config" data-config='{{ analytics_web_config | tojson }}' hidden></div>
 
     <!-- Custom JavaScript -->
-    <script src="/static/js/analytics.js"></script>
+    <script src="/static/js/analytics.js?v={{ asset_version('js/analytics.js') }}"></script>
 </body>
 </html>

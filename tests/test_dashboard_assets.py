@@ -61,3 +61,40 @@ def test_font_families_match_the_design_tokens():
     assert "'IBM Plex Mono'" in css
     assert "Archivo" in dt.FONTS["dashboard"]["ui"]
     assert "IBM Plex Mono" in dt.FONTS["dashboard"]["mono"]
+
+
+def test_asset_links_are_cache_busted():
+    """analytics.css hard-depends on tokens.css.
+
+    A stale page shell that predates the tokens link would load the new
+    stylesheet with no custom properties behind it, and every var() would
+    resolve to nothing - an entirely unstyled dashboard. Stamped URLs and a
+    no-store page shell make that impossible.
+    """
+    import analytics_factdari as a
+    a.app.config["TESTING"] = True
+    client = a.app.test_client()
+    response = client.get("/")
+    html = response.data.decode("utf-8", "replace")
+
+    assert response.headers.get("Cache-Control") == "no-store, must-revalidate"
+    for asset in ("css/fonts.css", "css/tokens.css", "css/analytics.css",
+                  "js/analytics.js"):
+        assert f"/static/{asset}?v=" in html, f"{asset} is not cache-busted"
+
+
+def test_every_stamped_asset_resolves():
+    import re
+    import analytics_factdari as a
+    a.app.config["TESTING"] = True
+    client = a.app.test_client()
+    html = client.get("/").data.decode("utf-8", "replace")
+    for url in re.findall(r'(?:href|src)="(/static/[^"]+)"', html):
+        assert client.get(url).status_code == 200, f"{url} did not resolve"
+
+
+def test_font_face_uses_a_valid_format_keyword():
+    """'woff2-variations' is invalid modern syntax and kills the src descriptor."""
+    css = re.sub(r"/\*.*?\*/", "", _read(FONTS_CSS), flags=re.S)
+    assert "woff2-variations" not in css
+    assert css.count("format('woff2')") == css.count("@font-face")

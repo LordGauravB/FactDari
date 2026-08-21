@@ -32,6 +32,34 @@ app.json = NaiveDatetimeJSONProvider(app)
 # Secret key for CSRF protection (use environment variable in production)
 app.config['SECRET_KEY'] = config.ANALYTICS_SECRET_KEY
 
+def _asset_version(filename):
+    """Return a cache-busting stamp from a static file's mtime.
+
+    analytics.css hard-depends on the custom properties in tokens.css: if a
+    browser serves a stale page that predates the tokens link, every var()
+    resolves to nothing and the dashboard renders unstyled. Stamping the URLs
+    makes a changed asset a different URL, so that cannot happen silently.
+    """
+    try:
+        path = os.path.join(app.static_folder, filename)
+        return str(int(os.path.getmtime(path)))
+    except OSError:
+        return '0'
+
+
+@app.context_processor
+def _inject_asset_version():
+    return {'asset_version': _asset_version}
+
+
+@app.after_request
+def _no_store_html(response):
+    """Never let the browser reuse a stale page shell."""
+    if response.mimetype == 'text/html':
+        response.headers['Cache-Control'] = 'no-store, must-revalidate'
+    return response
+
+
 # CSRF Protection
 csrf = CSRFProtect(app)
 
