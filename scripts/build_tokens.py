@@ -1,11 +1,11 @@
-"""Generate static/css/tokens.css from design_tokens.py.
+"""Generate static/css/tokens.css and tokens_generated.py from tokens.json.
 
-Run after any change to design_tokens.py:
+Run after any change to tokens.json:
 
     python scripts/build_tokens.py
 
-tests/test_build_tokens.py fails if the committed CSS is stale, so the two
-can never silently drift apart.
+tests/test_build_tokens.py fails if either committed artifact is stale, so
+the three can never silently drift apart.
 
 Theme resolution follows the three real states a viewer can be in:
   * no data-theme stamp + light OS  -> the bare :root block
@@ -22,7 +22,45 @@ import sys
 
 sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 
+import json  # noqa: E402
 import design_tokens as dt  # noqa: E402
+
+REPO_ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+TOKENS_JSON = os.path.join(REPO_ROOT, "tokens.json")
+
+
+def load_tokens(path=None):
+    """Load tokens.json. Data only - this file holds no logic."""
+    with io.open(path or TOKENS_JSON, encoding="utf-8") as handle:
+        return json.load(handle)
+
+
+def relative_luminance(hex_colour):
+    """WCAG relative luminance for a #RRGGBB string."""
+    if not isinstance(hex_colour, str):
+        raise ValueError(f"expected #RRGGBB, got {hex_colour!r}")
+    value = hex_colour.lstrip("#")
+    if len(value) != 6:
+        raise ValueError(f"expected #RRGGBB, got {hex_colour!r}")
+    try:
+        channels = [int(value[i:i + 2], 16) / 255 for i in (0, 2, 4)]
+    except ValueError:
+        raise ValueError(f"expected #RRGGBB, got {hex_colour!r}")
+    linear = [
+        c / 12.92 if c <= 0.03928 else ((c + 0.055) / 1.055) ** 2.4
+        for c in channels
+    ]
+    r, g, b = linear
+    return 0.2126 * r + 0.7152 * g + 0.0722 * b
+
+
+def contrast_ratio(hex_a, hex_b):
+    """WCAG contrast ratio between two #RRGGBB strings. Range 1.0 to 21.0."""
+    lighter, darker = sorted(
+        (relative_luminance(hex_a), relative_luminance(hex_b)), reverse=True
+    )
+    return (lighter + 0.05) / (darker + 0.05)
+
 
 HEADER = """/* GENERATED FILE - DO NOT EDIT BY HAND.
  * Source: design_tokens.py
