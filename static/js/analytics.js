@@ -5,7 +5,108 @@
   const charts = {};
   let refreshInterval = null;
   let countdownInterval = null;
-  let isDarkMode = window.matchMedia('(prefers-color-scheme: dark)').matches;
+  // --- theme -----------------------------------------------------------
+  // Three states: 'system' (no stamp, follows the OS), 'light', 'dark'.
+  const THEME_KEY = 'factdari-theme';
+  const THEME_ORDER = ['system', 'light', 'dark'];
+
+  function readStoredTheme() {
+    try {
+      const stored = localStorage.getItem(THEME_KEY);
+      return THEME_ORDER.includes(stored) ? stored : 'system';
+    } catch (e) {
+      return 'system';   // private mode, or storage blocked
+    }
+  }
+
+  function applyTheme(theme) {
+    const root = document.documentElement;
+    if (theme === 'system') {
+      root.removeAttribute('data-theme');
+    } else {
+      root.setAttribute('data-theme', theme);
+    }
+    const label = document.querySelector('[data-theme-label]');
+    if (label) label.textContent = theme.charAt(0).toUpperCase() + theme.slice(1);
+    document.dispatchEvent(new CustomEvent('factdari:themechange', { detail: { theme } }));
+  }
+
+  function setTheme(theme) {
+    try { localStorage.setItem(THEME_KEY, theme); } catch (e) { /* non-fatal */ }
+    applyTheme(theme);
+  }
+
+  window.__factdariTheme = { get: readStoredTheme, set: setTheme };
+
+  function setupThemeToggle() {
+    applyTheme(readStoredTheme());
+    const button = document.getElementById('theme-toggle');
+    if (!button) return;
+    button.addEventListener('click', () => {
+      const current = readStoredTheme();
+      const next = THEME_ORDER[(THEME_ORDER.indexOf(current) + 1) % THEME_ORDER.length];
+      setTheme(next);
+    });
+    // A system change only matters while we are actually following the system.
+    window.matchMedia('(prefers-color-scheme: dark)').addEventListener('change', () => {
+      if (readStoredTheme() === 'system') applyTheme('system');
+    });
+  }
+
+  // --- design tokens ----------------------------------------------------
+  // Every chart colour resolves from the CSS custom properties in tokens.css,
+  // so there is exactly one place a palette is defined.
+  function token(name) {
+    return getComputedStyle(document.documentElement)
+      .getPropertyValue('--' + name).trim();
+  }
+
+  // Capped at six by design. A chart needing more series must switch to a
+  // sorted bar chart with direct labels rather than inventing colours.
+  const CATEGORICAL_CAP = 6;
+
+  function categoricalPalette(count) {
+    if (count > CATEGORICAL_CAP) {
+      console.warn(
+        'FactDari: ' + count + ' series exceeds the ' + CATEGORICAL_CAP +
+        '-colour cap; use a sorted bar chart with direct labels instead.'
+      );
+    }
+    const ramp = [];
+    for (let i = 1; i <= CATEGORICAL_CAP; i += 1) ramp.push(token('cat-' + i));
+    return Array.from({ length: count }, (_, i) => ramp[i % CATEGORICAL_CAP]);
+  }
+
+  function applyChartDefaults() {
+    if (typeof Chart === 'undefined') return;
+    Chart.defaults.font.family = token('font-ui') || 'Archivo, sans-serif';
+    Chart.defaults.font.size = 12;
+    Chart.defaults.color = token('ink-muted');
+    Chart.defaults.borderColor = token('rule');
+    Chart.defaults.plugins.legend.labels.color = token('ink-2');
+    Chart.defaults.plugins.tooltip.backgroundColor = token('surface');
+    Chart.defaults.plugins.tooltip.titleColor = token('ink');
+    Chart.defaults.plugins.tooltip.bodyColor = token('ink-2');
+    Chart.defaults.plugins.tooltip.borderColor = token('rule');
+    Chart.defaults.plugins.tooltip.borderWidth = 1;
+    Chart.defaults.plugins.tooltip.cornerRadius = 0;
+  }
+
+  function restyleAllCharts() {
+    applyChartDefaults();
+    Object.keys(charts).forEach((key) => {
+      const chart = charts[key];
+      if (!chart || !chart.config) return;
+      (chart.data.datasets || []).forEach((set) => {
+        if (Array.isArray(set.backgroundColor)) {
+          set.backgroundColor = categoricalPalette(set.backgroundColor.length);
+        }
+      });
+      chart.update('none');
+    });
+  }
+
+  document.addEventListener('factdari:themechange', restyleAllCharts);
   // Store full data globally for modal expansion
   let fullMostReviewedData = [];
   let fullLeastReviewedData = [];
@@ -232,11 +333,9 @@
     const ctx = qs(`#${canvasId}`).getContext('2d');
     destroyChart(key);
     
-    const colors = isDarkMode ? [
-      '#60a5fa','#34d399','#fbbf24','#f87171','#a78bfa','#22d3ee','#fb923c','#94a3b8','#4ade80','#fca5a5'
-    ] : [
-      '#3b82f6','#10b981','#f59e0b','#ef4444','#8b5cf6','#06b6d4','#f97316','#1e293b','#16a34a','#dc2626'
-    ];
+    // Ten categories exceeds the six-colour cap, so the ramp cycles and
+    // categoricalPalette warns. The legend carries the meaning, not the hue.
+    const colors = categoricalPalette(10);
     
     charts[key] = new Chart(ctx, {
       type: 'pie',
@@ -246,7 +345,7 @@
           data: payload.data, 
           backgroundColor: colors,
           borderWidth: 2,
-          borderColor: isDarkMode ? '#1e293b' : '#ffffff',
+          borderColor: token('surface'),
           hoverOffset: 8
         }]
       },
@@ -259,14 +358,14 @@
             labels: {
               padding: 15,
               font: { size: 12 },
-              color: isDarkMode ? '#cbd5e1' : '#475569'
+              color: token('ink-2')
             }
           },
           tooltip: {
-            backgroundColor: isDarkMode ? '#1e293b' : '#ffffff',
-            titleColor: isDarkMode ? '#f1f5f9' : '#0f172a',
-            bodyColor: isDarkMode ? '#cbd5e1' : '#475569',
-            borderColor: isDarkMode ? '#334155' : '#e2e8f0',
+            backgroundColor: token('surface'),
+            titleColor: token('ink'),
+            bodyColor: token('ink-2'),
+            borderColor: token('rule'),
             borderWidth: 1,
             padding: 12,
             displayColors: true,
@@ -296,11 +395,7 @@
     const showCenterTotal = ['favorite_categories', 'known_categories', 'categories_viewed_today'].includes(key);
     const showKnownPercent = key === 'known_vs_unknown';
     
-    const colors = isDarkMode ? [
-      '#f87171','#fbbf24','#34d399','#60a5fa','#a78bfa'
-    ] : [
-      '#ef4444','#f59e0b','#10b981','#3b82f6','#8b5cf6'
-    ];
+    const colors = categoricalPalette(5);
 
     const centerTotalPlugin = {
       id: `centerTotal-${key}`,
@@ -311,8 +406,8 @@
         const { ctx } = chart;
         const { x, y } = meta.data[0];
         ctx.save();
-        const primaryColor = isDarkMode ? '#e2e8f0' : '#0f172a';
-        const mutedColor = isDarkMode ? '#94a3b8' : '#475569';
+        const primaryColor = token('ink');
+        const mutedColor = token('ink-muted');
         ctx.textAlign = 'center';
         ctx.textBaseline = 'middle';
         if (showKnownPercent) {
@@ -348,7 +443,7 @@
           data: payload.data, 
           backgroundColor: colors,
           borderWidth: 2,
-          borderColor: isDarkMode ? '#1e293b' : '#ffffff',
+          borderColor: token('surface'),
           hoverOffset: 8
         }]
       },
@@ -362,14 +457,14 @@
             labels: {
               padding: 15,
               font: { size: 12 },
-              color: isDarkMode ? '#cbd5e1' : '#475569'
+              color: token('ink-2')
             }
           },
           tooltip: {
-            backgroundColor: isDarkMode ? '#1e293b' : '#ffffff',
-            titleColor: isDarkMode ? '#f1f5f9' : '#0f172a',
-            bodyColor: isDarkMode ? '#cbd5e1' : '#475569',
-            borderColor: isDarkMode ? '#334155' : '#e2e8f0',
+            backgroundColor: token('surface'),
+            titleColor: token('ink'),
+            bodyColor: token('ink-2'),
+            borderColor: token('rule'),
             borderWidth: 1,
             padding: 12
           }
@@ -408,7 +503,7 @@
             pointRadius: 3,
             pointHoverRadius: 5,
             pointBackgroundColor: dataset.borderColor,
-            pointBorderColor: isDarkMode ? '#1e293b' : '#ffffff',
+            pointBorderColor: token('surface'),
             pointBorderWidth: 2,
             tension: dataset.tension || 0.3,
             fill: dataset.fill !== undefined ? dataset.fill : false
@@ -417,13 +512,13 @@
         // Default styling for other charts
         return {
           ...dataset,
-          borderColor: isDarkMode ? '#60a5fa' : '#3b82f6',
-          backgroundColor: isDarkMode ? 'rgba(96, 165, 250, 0.1)' : 'rgba(59, 130, 246, 0.1)',
+          borderColor: token('accent'),
+          backgroundColor: token('accent-quiet'),
           borderWidth: 2,
           pointRadius: 4,
           pointHoverRadius: 6,
-          pointBackgroundColor: isDarkMode ? '#60a5fa' : '#3b82f6',
-          pointBorderColor: isDarkMode ? '#1e293b' : '#ffffff',
+          pointBackgroundColor: token('accent'),
+          pointBorderColor: token('surface'),
           pointBorderWidth: 2,
           tension: 0.3,
           fill: true
@@ -444,32 +539,32 @@
         scales: { 
           x: {
             grid: {
-              color: isDarkMode ? '#334155' : '#e2e8f0',
+              color: token('rule'),
               drawBorder: false
             },
             ticks: {
-              color: isDarkMode ? '#94a3b8' : '#64748b'
+              color: token('ink-muted')
             },
             title: titles.x ? {
               display: true,
               text: titles.x,
-              color: isDarkMode ? '#e2e8f0' : '#0f172a',
+              color: token('ink'),
               padding: { top: 8 }
             } : undefined
           },
           y: { 
             beginAtZero: true,
             grid: {
-              color: isDarkMode ? '#334155' : '#e2e8f0',
+              color: token('rule'),
               drawBorder: false
             },
             ticks: {
-              color: isDarkMode ? '#94a3b8' : '#64748b'
+              color: token('ink-muted')
             },
             title: titles.y ? {
               display: true,
               text: titles.y,
-              color: isDarkMode ? '#e2e8f0' : '#0f172a',
+              color: token('ink'),
               padding: { bottom: 8 }
             } : undefined
           }
@@ -479,10 +574,10 @@
             display: false
           },
           tooltip: {
-            backgroundColor: isDarkMode ? '#1e293b' : '#ffffff',
-            titleColor: isDarkMode ? '#f1f5f9' : '#0f172a',
-            bodyColor: isDarkMode ? '#cbd5e1' : '#475569',
-            borderColor: isDarkMode ? '#334155' : '#e2e8f0',
+            backgroundColor: token('surface'),
+            titleColor: token('ink'),
+            bodyColor: token('ink-2'),
+            borderColor: token('rule'),
             borderWidth: 1,
             padding: 12,
             displayColors: false
@@ -511,14 +606,12 @@
     // Enhanced dataset styling
     if (payload.datasets) {
       payload.datasets = payload.datasets.map((dataset, i) => {
-        const colors = isDarkMode ? 
-          ['#60a5fa', '#34d399', '#fbbf24', '#f87171', '#a78bfa'] :
-          ['#3b82f6', '#10b981', '#f59e0b', '#ef4444', '#8b5cf6'];
+        const colors = categoricalPalette(5);
         return {
           ...dataset,
           backgroundColor: colors[i % colors.length],
           borderColor: 'transparent',
-          borderRadius: 6,
+          borderRadius: 0,
           barThickness: 'flex',
           maxBarThickness: 40
         };
@@ -536,32 +629,32 @@
           x: {
             beginAtZero: horizontal,
             grid: {
-              color: isDarkMode ? '#334155' : '#e2e8f0',
+              color: token('rule'),
               drawBorder: false
             },
             ticks: {
-              color: isDarkMode ? '#94a3b8' : '#64748b'
+              color: token('ink-muted')
             },
             title: titles.x ? {
               display: true,
               text: titles.x,
-              color: isDarkMode ? '#e2e8f0' : '#0f172a',
+              color: token('ink'),
               padding: { top: 8 }
             } : undefined
           },
           y: {
             beginAtZero: !horizontal,
             grid: {
-              color: isDarkMode ? '#334155' : '#e2e8f0',
+              color: token('rule'),
               drawBorder: false
             },
             ticks: {
-              color: isDarkMode ? '#94a3b8' : '#64748b'
+              color: token('ink-muted')
             },
             title: titles.y ? {
               display: true,
               text: titles.y,
-              color: isDarkMode ? '#e2e8f0' : '#0f172a',
+              color: token('ink'),
               padding: { bottom: 8 }
             } : undefined
           }
@@ -571,10 +664,10 @@
             display: false
           },
           tooltip: {
-            backgroundColor: isDarkMode ? '#1e293b' : '#ffffff',
-            titleColor: isDarkMode ? '#f1f5f9' : '#0f172a',
-            bodyColor: isDarkMode ? '#cbd5e1' : '#475569',
-            borderColor: isDarkMode ? '#334155' : '#e2e8f0',
+            backgroundColor: token('surface'),
+            titleColor: token('ink'),
+            bodyColor: token('ink-2'),
+            borderColor: token('rule'),
             borderWidth: 1,
             padding: 12
           }
@@ -1099,16 +1192,19 @@
         
         // Enhanced color gradient
         if (v === 0) {
-          cell.style.background = isDarkMode ? '#1e293b' : '#f1f5f9';
+          cell.style.background = token('surface-sunken');
         } else {
-          const baseColor = isDarkMode ? '96, 165, 250' : '59, 130, 246';
-          cell.style.background = `rgba(${baseColor}, ${intensity})`;
+          // Sequential ramp of the accent over the sunken surface, so the
+          // heatmap follows the theme instead of carrying its own palette.
+          const pct = Math.round(intensity * 100);
+          cell.style.background =
+            `color-mix(in srgb, ${token('accent')} ${pct}%, ${token('surface-sunken')})`;
         }
         
         cell.title = `${day} ${h}:00 - ${v} reviews`;
         if (v > 0) {
           cell.textContent = v;
-          cell.style.color = intensity > 0.5 ? '#ffffff' : (isDarkMode ? '#cbd5e1' : '#475569');
+          cell.style.color = intensity > 0.5 ? token('accent-ink') : token('ink-2');
         }
         
         container.appendChild(cell);
@@ -1250,11 +1346,11 @@
       bottom: 20px;
       right: 20px;
       padding: 12px 20px;
-      border-radius: 8px;
-      background: ${type === 'success' ? '#10b981' : type === 'error' ? '#ef4444' : '#3b82f6'};
-      color: white;
+      border-radius: ${token('radius')};
+      background: ${type === 'success' ? token('success') : type === 'error' ? token('danger') : token('accent')};
+      color: ${token('accent-ink')};
       font-weight: 500;
-      box-shadow: 0 4px 6px rgba(0,0,0,0.1);
+      border: 1px solid ${token('rule')};
       z-index: 10000;
       animation: slideInRight 0.3s ease;
     `;
@@ -2077,16 +2173,6 @@
     refreshInterval = setInterval(load, seconds * 1000);
   }
 
-  // Add theme detection and update
-  function updateTheme() {
-    isDarkMode = window.matchMedia('(prefers-color-scheme: dark)').matches;
-    // Re-render charts if they exist
-    Object.keys(charts).forEach(key => {
-      if (charts[key] && charts[key].config) {
-        charts[key].update();
-      }
-    });
-  }
   
   // Add smooth scroll for internal links
   function setupSmoothScroll() {
@@ -2215,15 +2301,15 @@
           x: {
             display: true,
             grid: {
-              color: isDarkMode ? 'rgba(255, 255, 255, 0.05)' : 'rgba(0, 0, 0, 0.05)'
+              color: token('rule')
             },
             ticks: {
-              color: isDarkMode ? '#94a3b8' : '#64748b'
+              color: token('ink-muted')
             },
             title: {
               display: true,
               text: 'Date',
-              color: isDarkMode ? '#e2e8f0' : '#0f172a',
+              color: token('ink'),
               padding: { top: 8 }
             }
           },
@@ -2234,13 +2320,13 @@
             title: {
               display: true,
               text: 'Duration (minutes)',
-              color: isDarkMode ? '#e2e8f0' : '#0f172a'
+              color: token('ink')
             },
             ticks: {
-              color: isDarkMode ? '#94a3b8' : '#64748b'
+              color: token('ink-muted')
             },
             grid: {
-              color: isDarkMode ? 'rgba(255, 255, 255, 0.05)' : 'rgba(0, 0, 0, 0.05)'
+              color: token('rule')
             }
           },
           y1: {
@@ -2250,10 +2336,10 @@
             title: {
               display: true,
               text: 'Session Count',
-              color: isDarkMode ? '#e2e8f0' : '#0f172a'
+              color: token('ink')
             },
             ticks: {
-              color: isDarkMode ? '#94a3b8' : '#64748b'
+              color: token('ink-muted')
             },
             grid: {
               drawOnChartArea: false,
@@ -2265,17 +2351,17 @@
             display: true,
             position: 'top',
             labels: {
-              color: isDarkMode ? '#f1f5f9' : '#0f172a',
+              color: token('ink'),
               usePointStyle: true
             }
           },
           tooltip: {
             mode: 'index',
             intersect: false,
-            backgroundColor: isDarkMode ? '#1e293b' : '#ffffff',
-            titleColor: isDarkMode ? '#f1f5f9' : '#0f172a',
-            bodyColor: isDarkMode ? '#cbd5e1' : '#475569',
-            borderColor: isDarkMode ? '#334155' : '#e2e8f0',
+            backgroundColor: token('surface'),
+            titleColor: token('ink'),
+            bodyColor: token('ink-2'),
+            borderColor: token('rule'),
             borderWidth: 1
           }
         }
@@ -2330,15 +2416,15 @@
           x: {
             display: true,
             grid: {
-              color: isDarkMode ? 'rgba(255, 255, 255, 0.05)' : 'rgba(0, 0, 0, 0.05)'
+              color: token('rule')
             },
             ticks: {
-              color: isDarkMode ? '#94a3b8' : '#64748b'
+              color: token('ink-muted')
             },
             title: {
               display: true,
               text: 'Date',
-              color: isDarkMode ? '#e2e8f0' : '#0f172a',
+              color: token('ink'),
               padding: { top: 8 }
             }
           },
@@ -2349,13 +2435,13 @@
             title: {
               display: true,
               text: 'Timeout Count',
-              color: isDarkMode ? '#e2e8f0' : '#0f172a'
+              color: token('ink')
             },
             ticks: {
-              color: isDarkMode ? '#94a3b8' : '#64748b'
+              color: token('ink-muted')
             },
             grid: {
-              color: isDarkMode ? 'rgba(255, 255, 255, 0.05)' : 'rgba(0, 0, 0, 0.05)'
+              color: token('rule')
             }
           },
           y1: {
@@ -2365,10 +2451,10 @@
             title: {
               display: true,
               text: 'Timeout Percentage (%)',
-              color: isDarkMode ? '#e2e8f0' : '#0f172a'
+              color: token('ink')
             },
             ticks: {
-              color: isDarkMode ? '#94a3b8' : '#64748b'
+              color: token('ink-muted')
             },
             grid: {
               drawOnChartArea: false,
@@ -2380,15 +2466,15 @@
             display: true,
             position: 'top',
             labels: {
-              color: isDarkMode ? '#f1f5f9' : '#0f172a',
+              color: token('ink'),
               usePointStyle: true
             }
           },
           tooltip: {
-            backgroundColor: isDarkMode ? '#1e293b' : '#ffffff',
-            titleColor: isDarkMode ? '#f1f5f9' : '#0f172a',
-            bodyColor: isDarkMode ? '#cbd5e1' : '#475569',
-            borderColor: isDarkMode ? '#334155' : '#e2e8f0',
+            backgroundColor: token('surface'),
+            titleColor: token('ink'),
+            bodyColor: token('ink-2'),
+            borderColor: token('rule'),
             borderWidth: 1
           }
         }
@@ -2416,13 +2502,13 @@
           r: {
             beginAtZero: true,
             grid: {
-              color: isDarkMode ? 'rgba(255, 255, 255, 0.1)' : 'rgba(0, 0, 0, 0.1)'
+              color: token('rule')
             },
             ticks: {
-              color: isDarkMode ? '#94a3b8' : '#64748b'
+              color: token('ink-muted')
             },
             pointLabels: {
-              color: isDarkMode ? '#f1f5f9' : '#0f172a',
+              color: token('ink'),
               font: {
                 size: 11
               }
@@ -2434,10 +2520,10 @@
             display: false
           },
           tooltip: {
-            backgroundColor: isDarkMode ? '#1e293b' : '#ffffff',
-            titleColor: isDarkMode ? '#f1f5f9' : '#0f172a',
-            bodyColor: isDarkMode ? '#cbd5e1' : '#475569',
-            borderColor: isDarkMode ? '#334155' : '#e2e8f0',
+            backgroundColor: token('surface'),
+            titleColor: token('ink'),
+            bodyColor: token('ink-2'),
+            borderColor: token('rule'),
             borderWidth: 1
           }
         }
@@ -2472,10 +2558,10 @@
             display: false
           },
           tooltip: {
-            backgroundColor: isDarkMode ? '#1e293b' : '#ffffff',
-            titleColor: isDarkMode ? '#f1f5f9' : '#0f172a',
-            bodyColor: isDarkMode ? '#cbd5e1' : '#475569',
-            borderColor: isDarkMode ? '#334155' : '#e2e8f0',
+            backgroundColor: token('surface'),
+            titleColor: token('ink'),
+            bodyColor: token('ink-2'),
+            borderColor: token('rule'),
             borderWidth: 1
           }
         },
@@ -2483,15 +2569,15 @@
           x: {
             beginAtZero: true,
             grid: {
-              color: isDarkMode ? 'rgba(255, 255, 255, 0.05)' : 'rgba(0, 0, 0, 0.05)'
+              color: token('rule')
             },
             ticks: {
-              color: isDarkMode ? '#94a3b8' : '#64748b'
+              color: token('ink-muted')
             },
             title: titles.x ? {
               display: true,
               text: titles.x,
-              color: isDarkMode ? '#e2e8f0' : '#0f172a',
+              color: token('ink'),
               padding: { top: 8 }
             } : undefined
           },
@@ -2500,7 +2586,7 @@
               display: false
             },
             ticks: {
-              color: isDarkMode ? '#94a3b8' : '#64748b',
+              color: token('ink-muted'),
               font: {
                 size: 11
               }
@@ -2508,7 +2594,7 @@
             title: titles.y ? {
               display: true,
               text: titles.y,
-              color: isDarkMode ? '#e2e8f0' : '#0f172a',
+              color: token('ink'),
               padding: { bottom: 8 }
             } : undefined
           }
@@ -2543,47 +2629,47 @@
             display: true,
             position: 'top',
             labels: {
-              color: isDarkMode ? '#f1f5f9' : '#0f172a',
+              color: token('ink'),
               usePointStyle: true
             }
           },
           tooltip: {
-            backgroundColor: isDarkMode ? '#1e293b' : '#ffffff',
-            titleColor: isDarkMode ? '#f1f5f9' : '#0f172a',
-            bodyColor: isDarkMode ? '#cbd5e1' : '#475569',
-            borderColor: isDarkMode ? '#334155' : '#e2e8f0',
+            backgroundColor: token('surface'),
+            titleColor: token('ink'),
+            bodyColor: token('ink-2'),
+            borderColor: token('rule'),
             borderWidth: 1
           }
         },
         scales: {
           x: {
             grid: {
-              color: isDarkMode ? 'rgba(255, 255, 255, 0.05)' : 'rgba(0, 0, 0, 0.05)'
+              color: token('rule')
             },
             ticks: {
-              color: isDarkMode ? '#94a3b8' : '#64748b',
+              color: token('ink-muted'),
               maxRotation: 45,
               minRotation: 45
             },
             title: titles.x ? {
               display: true,
               text: titles.x,
-              color: isDarkMode ? '#e2e8f0' : '#0f172a',
+              color: token('ink'),
               padding: { top: 8 }
             } : undefined
           },
           y: {
             beginAtZero: true,
             grid: {
-              color: isDarkMode ? 'rgba(255, 255, 255, 0.05)' : 'rgba(0, 0, 0, 0.05)'
+              color: token('rule')
             },
             ticks: {
-              color: isDarkMode ? '#94a3b8' : '#64748b'
+              color: token('ink-muted')
             },
             title: titles.y ? {
               display: true,
               text: titles.y,
-              color: isDarkMode ? '#e2e8f0' : '#0f172a',
+              color: token('ink'),
               padding: { bottom: 8 }
             } : undefined
           }
@@ -2615,15 +2701,15 @@
         scales: {
           x: {
             grid: {
-              color: isDarkMode ? 'rgba(255, 255, 255, 0.05)' : 'rgba(0, 0, 0, 0.05)'
+              color: token('rule')
             },
             ticks: {
-              color: isDarkMode ? '#94a3b8' : '#64748b'
+              color: token('ink-muted')
             },
             title: {
               display: true,
               text: 'Month (last 6 months)',
-              color: isDarkMode ? '#e2e8f0' : '#0f172a',
+              color: token('ink'),
               padding: { top: 8 }
             }
           },
@@ -2634,13 +2720,13 @@
             title: {
               display: true,
               text: 'Reviews / Facts',
-              color: isDarkMode ? '#e2e8f0' : '#0f172a'
+              color: token('ink')
             },
             grid: {
-              color: isDarkMode ? 'rgba(255, 255, 255, 0.05)' : 'rgba(0, 0, 0, 0.05)'
+              color: token('rule')
             },
             ticks: {
-              color: isDarkMode ? '#94a3b8' : '#64748b'
+              color: token('ink-muted')
             }
           },
           y1: {
@@ -2650,13 +2736,13 @@
             title: {
               display: true,
               text: 'Active Days',
-              color: isDarkMode ? '#e2e8f0' : '#0f172a'
+              color: token('ink')
             },
             grid: {
               drawOnChartArea: false,
             },
             ticks: {
-              color: isDarkMode ? '#94a3b8' : '#64748b'
+              color: token('ink-muted')
             }
           }
         },
@@ -2665,15 +2751,15 @@
             display: true,
             position: 'top',
             labels: {
-              color: isDarkMode ? '#f1f5f9' : '#0f172a',
+              color: token('ink'),
               usePointStyle: true
             }
           },
           tooltip: {
-            backgroundColor: isDarkMode ? '#1e293b' : '#ffffff',
-            titleColor: isDarkMode ? '#f1f5f9' : '#0f172a',
-            bodyColor: isDarkMode ? '#cbd5e1' : '#475569',
-            borderColor: isDarkMode ? '#334155' : '#e2e8f0',
+            backgroundColor: token('surface'),
+            titleColor: token('ink'),
+            bodyColor: token('ink-2'),
+            borderColor: token('rule'),
             borderWidth: 1
           }
         }
@@ -2767,15 +2853,15 @@
           x: {
             display: true,
             grid: {
-              color: isDarkMode ? 'rgba(255, 255, 255, 0.05)' : 'rgba(0, 0, 0, 0.05)'
+              color: token('rule')
             },
             ticks: {
-              color: isDarkMode ? '#94a3b8' : '#64748b'
+              color: token('ink-muted')
             },
             title: {
               display: true,
               text: 'Date',
-              color: isDarkMode ? '#e2e8f0' : '#0f172a',
+              color: token('ink'),
               padding: { top: 8 }
             }
           },
@@ -2786,16 +2872,16 @@
             title: {
               display: true,
               text: `Cost (${currencySymbol})`,
-              color: isDarkMode ? '#e2e8f0' : '#0f172a'
+              color: token('ink')
             },
             ticks: {
-              color: isDarkMode ? '#94a3b8' : '#64748b',
+              color: token('ink-muted'),
               callback: function(value) {
                 return currencySymbol + value.toFixed(4);
               }
             },
             grid: {
-              color: isDarkMode ? 'rgba(255, 255, 255, 0.05)' : 'rgba(0, 0, 0, 0.05)'
+              color: token('rule')
             }
           }
         },
@@ -2804,15 +2890,15 @@
             display: true,
             position: 'top',
             labels: {
-              color: isDarkMode ? '#f1f5f9' : '#0f172a',
+              color: token('ink'),
               usePointStyle: true
             }
           },
           tooltip: {
-            backgroundColor: isDarkMode ? '#1e293b' : '#ffffff',
-            titleColor: isDarkMode ? '#f1f5f9' : '#0f172a',
-            bodyColor: isDarkMode ? '#cbd5e1' : '#475569',
-            borderColor: isDarkMode ? '#334155' : '#e2e8f0',
+            backgroundColor: token('surface'),
+            titleColor: token('ink'),
+            bodyColor: token('ink-2'),
+            borderColor: token('rule'),
             borderWidth: 1,
             callbacks: {
               label: function(context) {
@@ -2845,15 +2931,15 @@
           label: 'Daily Calls',
           data: payload.calls || [],
           type: 'bar',
-          backgroundColor: '#8b5cf6',
+          backgroundColor: token('cat-5'),
           yAxisID: 'y'
         },
         {
           label: 'Daily Tokens',
           data: payload.tokens || [],
           type: 'line',
-          borderColor: '#f59e0b',
-          backgroundColor: 'rgba(245, 158, 11, 0.1)',
+          borderColor: token('warning'),
+          backgroundColor: token('surface-sunken'),
           borderWidth: 2,
           tension: 0.4,
           fill: true,
@@ -2876,15 +2962,15 @@
           x: {
             display: true,
             grid: {
-              color: isDarkMode ? 'rgba(255, 255, 255, 0.05)' : 'rgba(0, 0, 0, 0.05)'
+              color: token('rule')
             },
             ticks: {
-              color: isDarkMode ? '#94a3b8' : '#64748b'
+              color: token('ink-muted')
             },
             title: {
               display: true,
               text: 'Date',
-              color: isDarkMode ? '#e2e8f0' : '#0f172a',
+              color: token('ink'),
               padding: { top: 8 }
             }
           },
@@ -2895,14 +2981,14 @@
             title: {
               display: true,
               text: 'Calls',
-              color: isDarkMode ? '#e2e8f0' : '#0f172a'
+              color: token('ink')
             },
             ticks: {
-              color: isDarkMode ? '#94a3b8' : '#64748b',
+              color: token('ink-muted'),
               stepSize: 1
             },
             grid: {
-              color: isDarkMode ? 'rgba(255, 255, 255, 0.05)' : 'rgba(0, 0, 0, 0.05)'
+              color: token('rule')
             }
           },
           y1: {
@@ -2912,10 +2998,10 @@
             title: {
               display: true,
               text: 'Tokens',
-              color: isDarkMode ? '#e2e8f0' : '#0f172a'
+              color: token('ink')
             },
             ticks: {
-              color: isDarkMode ? '#94a3b8' : '#64748b'
+              color: token('ink-muted')
             },
             grid: {
               drawOnChartArea: false
@@ -2927,15 +3013,15 @@
             display: true,
             position: 'top',
             labels: {
-              color: isDarkMode ? '#f1f5f9' : '#0f172a',
+              color: token('ink'),
               usePointStyle: true
             }
           },
           tooltip: {
-            backgroundColor: isDarkMode ? '#1e293b' : '#ffffff',
-            titleColor: isDarkMode ? '#f1f5f9' : '#0f172a',
-            bodyColor: isDarkMode ? '#cbd5e1' : '#475569',
-            borderColor: isDarkMode ? '#334155' : '#e2e8f0',
+            backgroundColor: token('surface'),
+            titleColor: token('ink'),
+            bodyColor: token('ink-2'),
+            borderColor: token('rule'),
             borderWidth: 1,
             callbacks: {
               label: function(context) {
@@ -3080,12 +3166,14 @@
           label: 'Completion Rate (%)',
           data: completionRates,
           backgroundColor: completionRates.map(rate => {
-            if (rate >= 75) return isDarkMode ? '#34d399' : '#10b981';
-            if (rate >= 50) return isDarkMode ? '#fbbf24' : '#f59e0b';
-            if (rate >= 25) return isDarkMode ? '#fb923c' : '#f97316';
-            return isDarkMode ? '#f87171' : '#ef4444';
+            // Four ordered steps built from semantic tokens. The third is a
+            // real mix of warning and danger rather than a fifth literal.
+            if (rate >= 75) return token('success');
+            if (rate >= 50) return token('warning');
+            if (rate >= 25) return `color-mix(in srgb, ${token('warning')} 50%, ${token('danger')})`;
+            return token('danger');
           }),
-          borderRadius: 6,
+          borderRadius: 0,
           borderSkipped: false,
         }]
       },
@@ -3097,23 +3185,23 @@
           x: {
             beginAtZero: true,
             max: 100,
-            grid: { color: isDarkMode ? 'rgba(148, 163, 184, 0.1)' : 'rgba(0, 0, 0, 0.05)' },
-            ticks: { color: isDarkMode ? '#94a3b8' : '#64748b', callback: v => v + '%' },
-            title: { display: true, text: 'Completion %', color: isDarkMode ? '#e2e8f0' : '#0f172a' }
+            grid: { color: token('rule') },
+            ticks: { color: token('ink-muted'), callback: v => v + '%' },
+            title: { display: true, text: 'Completion %', color: token('ink') }
           },
           y: {
             grid: { display: false },
-            ticks: { color: isDarkMode ? '#94a3b8' : '#64748b' },
-            title: { display: true, text: 'Category', color: isDarkMode ? '#e2e8f0' : '#0f172a' }
+            ticks: { color: token('ink-muted') },
+            title: { display: true, text: 'Category', color: token('ink') }
           }
         },
         plugins: {
           legend: { display: false },
           tooltip: {
-            backgroundColor: isDarkMode ? '#1e293b' : '#ffffff',
-            titleColor: isDarkMode ? '#f1f5f9' : '#0f172a',
-            bodyColor: isDarkMode ? '#cbd5e1' : '#475569',
-            borderColor: isDarkMode ? '#334155' : '#e2e8f0',
+            backgroundColor: token('surface'),
+            titleColor: token('ink'),
+            bodyColor: token('ink-2'),
+            borderColor: token('rule'),
             borderWidth: 1,
             callbacks: {
               label: function(context) {
@@ -3193,12 +3281,12 @@
           label: 'Facts/Minute',
           data: hourlyData,
           backgroundColor: hourlyData.map(v => {
-            if (v === maxEfficiency && v > 0) return isDarkMode ? '#34d399' : '#10b981';
-            if (v >= maxEfficiency * 0.75) return isDarkMode ? '#60a5fa' : '#3b82f6';
-            if (v > 0) return isDarkMode ? '#94a3b8' : '#cbd5e1';
-            return isDarkMode ? '#374151' : '#e5e7eb';
+            if (v === maxEfficiency && v > 0) return token('success');
+            if (v >= maxEfficiency * 0.75) return token('accent');
+            if (v > 0) return token('ink-muted');
+            return token('rule');
           }),
-          borderRadius: 4,
+          borderRadius: 0,
         }]
       },
       options: {
@@ -3207,23 +3295,23 @@
         scales: {
           x: {
             grid: { display: false },
-            ticks: { color: isDarkMode ? '#94a3b8' : '#64748b', maxRotation: 45, minRotation: 45 },
-            title: { display: true, text: 'Hour of Day', color: isDarkMode ? '#e2e8f0' : '#0f172a' }
+            ticks: { color: token('ink-muted'), maxRotation: 45, minRotation: 45 },
+            title: { display: true, text: 'Hour of Day', color: token('ink') }
           },
           y: {
             beginAtZero: true,
-            grid: { color: isDarkMode ? 'rgba(148, 163, 184, 0.1)' : 'rgba(0, 0, 0, 0.05)' },
-            ticks: { color: isDarkMode ? '#94a3b8' : '#64748b' },
-            title: { display: true, text: 'Facts/Min', color: isDarkMode ? '#e2e8f0' : '#0f172a' }
+            grid: { color: token('rule') },
+            ticks: { color: token('ink-muted') },
+            title: { display: true, text: 'Facts/Min', color: token('ink') }
           }
         },
         plugins: {
           legend: { display: false },
           tooltip: {
-            backgroundColor: isDarkMode ? '#1e293b' : '#ffffff',
-            titleColor: isDarkMode ? '#f1f5f9' : '#0f172a',
-            bodyColor: isDarkMode ? '#cbd5e1' : '#475569',
-            borderColor: isDarkMode ? '#334155' : '#e2e8f0',
+            backgroundColor: token('surface'),
+            titleColor: token('ink'),
+            bodyColor: token('ink-2'),
+            borderColor: token('rule'),
             borderWidth: 1,
             callbacks: {
               label: function(context) {
@@ -3285,7 +3373,7 @@
         border-radius: 50%;
         width: 20px;
         height: 20px;
-        background: rgba(255, 255, 255, 0.5);
+        background: ${token('surface-sunken')};
         animation: rippleEffect 0.6s ease-out;
         pointer-events: none;
       }
@@ -3575,15 +3663,15 @@
             display: true,
             stacked: true,
             grid: {
-              color: isDarkMode ? 'rgba(255, 255, 255, 0.05)' : 'rgba(0, 0, 0, 0.05)'
+              color: token('rule')
             },
             ticks: {
-              color: isDarkMode ? '#94a3b8' : '#64748b'
+              color: token('ink-muted')
             },
             title: {
               display: true,
               text: 'Date',
-              color: isDarkMode ? '#e2e8f0' : '#0f172a',
+              color: token('ink'),
               padding: { top: 8 }
             }
           },
@@ -3593,13 +3681,13 @@
             title: {
               display: true,
               text: 'Questions Generated',
-              color: isDarkMode ? '#e2e8f0' : '#0f172a'
+              color: token('ink')
             },
             ticks: {
-              color: isDarkMode ? '#94a3b8' : '#64748b'
+              color: token('ink-muted')
             },
             grid: {
-              color: isDarkMode ? 'rgba(255, 255, 255, 0.05)' : 'rgba(0, 0, 0, 0.05)'
+              color: token('rule')
             }
           }
         },
@@ -3608,15 +3696,15 @@
             display: true,
             position: 'top',
             labels: {
-              color: isDarkMode ? '#f1f5f9' : '#0f172a',
+              color: token('ink'),
               usePointStyle: true
             }
           },
           tooltip: {
-            backgroundColor: isDarkMode ? '#1e293b' : '#ffffff',
-            titleColor: isDarkMode ? '#f1f5f9' : '#0f172a',
-            bodyColor: isDarkMode ? '#cbd5e1' : '#475569',
-            borderColor: isDarkMode ? '#334155' : '#e2e8f0',
+            backgroundColor: token('surface'),
+            titleColor: token('ink'),
+            bodyColor: token('ink-2'),
+            borderColor: token('rule'),
             borderWidth: 1
           }
         }
@@ -3647,15 +3735,15 @@
           x: {
             display: true,
             grid: {
-              color: isDarkMode ? 'rgba(255, 255, 255, 0.05)' : 'rgba(0, 0, 0, 0.05)'
+              color: token('rule')
             },
             ticks: {
-              color: isDarkMode ? '#94a3b8' : '#64748b'
+              color: token('ink-muted')
             },
             title: {
               display: true,
               text: 'Date',
-              color: isDarkMode ? '#e2e8f0' : '#0f172a',
+              color: token('ink'),
               padding: { top: 8 }
             }
           },
@@ -3666,13 +3754,13 @@
             title: {
               display: true,
               text: 'Questions Shown',
-              color: isDarkMode ? '#e2e8f0' : '#0f172a'
+              color: token('ink')
             },
             ticks: {
-              color: isDarkMode ? '#94a3b8' : '#64748b'
+              color: token('ink-muted')
             },
             grid: {
-              color: isDarkMode ? 'rgba(255, 255, 255, 0.05)' : 'rgba(0, 0, 0, 0.05)'
+              color: token('rule')
             }
           },
           y1: {
@@ -3682,10 +3770,10 @@
             title: {
               display: true,
               text: 'Avg Reading Time (s)',
-              color: isDarkMode ? '#e2e8f0' : '#0f172a'
+              color: token('ink')
             },
             ticks: {
-              color: isDarkMode ? '#94a3b8' : '#64748b'
+              color: token('ink-muted')
             },
             grid: {
               drawOnChartArea: false
@@ -3697,15 +3785,15 @@
             display: true,
             position: 'top',
             labels: {
-              color: isDarkMode ? '#f1f5f9' : '#0f172a',
+              color: token('ink'),
               usePointStyle: true
             }
           },
           tooltip: {
-            backgroundColor: isDarkMode ? '#1e293b' : '#ffffff',
-            titleColor: isDarkMode ? '#f1f5f9' : '#0f172a',
-            bodyColor: isDarkMode ? '#cbd5e1' : '#475569',
-            borderColor: isDarkMode ? '#334155' : '#e2e8f0',
+            backgroundColor: token('surface'),
+            titleColor: token('ink'),
+            bodyColor: token('ink-2'),
+            borderColor: token('rule'),
             borderWidth: 1
           }
         }
@@ -3733,8 +3821,8 @@
     // Style the datasets
     const styledDatasets = (payload.datasets || []).map((dataset, index) => {
       const colors = index === 0
-        ? { bg: isDarkMode ? 'rgba(34, 197, 94, 0.8)' : 'rgba(34, 197, 94, 0.8)', border: '#22c55e' }  // Green for "With Questions"
-        : { bg: isDarkMode ? 'rgba(239, 68, 68, 0.8)' : 'rgba(239, 68, 68, 0.8)', border: '#ef4444' }; // Red for "Without Questions"
+        ? { bg: token('success'), border: token('success') }  // Green for "With Questions"
+        : { bg: token('danger'), border: token('danger') }; // Red for "Without Questions"
 
       return {
         ...dataset,
@@ -3761,30 +3849,30 @@
           x: {
             stacked: true,
             grid: {
-              color: isDarkMode ? 'rgba(255, 255, 255, 0.05)' : 'rgba(0, 0, 0, 0.05)'
+              color: token('rule')
             },
             ticks: {
-              color: isDarkMode ? '#94a3b8' : '#64748b'
+              color: token('ink-muted')
             },
             title: {
               display: true,
               text: 'Category',
-              color: isDarkMode ? '#e2e8f0' : '#0f172a',
+              color: token('ink'),
               padding: { top: 8 }
             }
           },
           y: {
             stacked: true,
             grid: {
-              color: isDarkMode ? 'rgba(255, 255, 255, 0.05)' : 'rgba(0, 0, 0, 0.05)'
+              color: token('rule')
             },
             ticks: {
-              color: isDarkMode ? '#94a3b8' : '#64748b'
+              color: token('ink-muted')
             },
             title: {
               display: true,
               text: 'Number of Facts',
-              color: isDarkMode ? '#e2e8f0' : '#0f172a'
+              color: token('ink')
             }
           }
         },
@@ -3793,15 +3881,15 @@
             display: true,
             position: 'top',
             labels: {
-              color: isDarkMode ? '#f1f5f9' : '#0f172a',
+              color: token('ink'),
               usePointStyle: true
             }
           },
           tooltip: {
-            backgroundColor: isDarkMode ? '#1e293b' : '#ffffff',
-            titleColor: isDarkMode ? '#f1f5f9' : '#0f172a',
-            bodyColor: isDarkMode ? '#cbd5e1' : '#475569',
-            borderColor: isDarkMode ? '#334155' : '#e2e8f0',
+            backgroundColor: token('surface'),
+            titleColor: token('ink'),
+            bodyColor: token('ink-2'),
+            borderColor: token('rule'),
             borderWidth: 1,
             callbacks: {
               afterBody: function(context) {
@@ -3820,7 +3908,7 @@
           ctx.font = 'bold 11px sans-serif';
           ctx.textAlign = 'center';
           ctx.textBaseline = 'bottom';
-          ctx.fillStyle = isDarkMode ? '#f1f5f9' : '#0f172a';
+          ctx.fillStyle = token('ink');
 
           // Get the meta for the last dataset (top of the stack)
           const lastDatasetIndex = chart.data.datasets.length - 1;
@@ -4008,13 +4096,14 @@
     setupTabs();
     setupExpandModal();
     setupMetricInfoModal();
+    setupThemeToggle();
+    applyChartDefaults();
     setupSmoothScroll();
     setupKeyboardShortcuts();
     setupCurrencyToggle();
     injectAnimationStyles();
 
     // Theme change listener
-    window.matchMedia('(prefers-color-scheme: dark)').addEventListener('change', updateTheme);
 
     // Refresh button with animation
     const refreshBtn = qs('#refresh-btn');
