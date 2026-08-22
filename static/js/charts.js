@@ -1,0 +1,35 @@
+// Chart styling is read from the CSS custom properties at paint time, so a
+// theme change restyles every chart without duplicating the palette here.
+export const CATEGORICAL_CAP = 6;
+
+export function token(name) {
+  return getComputedStyle(document.documentElement)
+    .getPropertyValue('--' + name)
+    .trim();
+}
+
+export function categoricalRamp(count) {
+  if (count > CATEGORICAL_CAP) {
+    throw new Error(
+      'FactDari: ' + count + ' series exceeds the ' + CATEGORICAL_CAP +
+      '-colour cap. Use a sorted bar chart with direct labels instead.'
+    );
+  }
+  const ramp = [];
+  for (let i = 1; i <= CATEGORICAL_CAP; i += 1) ramp.push(token('cat-' + i));
+  return ramp.slice(0, count);
+}
+
+export function applyChartDefaults() {
+  if (typeof Chart === 'undefined') return;
+  Chart.defaults.color = token('text-secondary');
+  Chart.defaults.borderColor = token('border');
+  Chart.defaults.font.family = token('font-ui');
+  Chart.defaults.font.size = 12;
+  Chart.defaults.animation = false;
+  Chart.defaults.plugins.legend.labels.boxHeight = 8;
+  Chart.defaults.plugins.legend.labels.boxWidth = 8;
+  Chart.defaults.elements.bar.borderRadius = 0;
+  Chart.defaults.elements.point.radius = 2;
+  Chart.defaults.elements.line.tension = 0;
+}
