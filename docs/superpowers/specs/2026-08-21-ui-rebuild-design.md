@@ -366,3 +366,48 @@ The same file's `test_no_stale_token_names` lists `--text-secondary` as a *forbi
 - `render_python()` in `scripts/build_tokens.py` uses `json.dumps`, so a future boolean or null value in `tokens.json` would emit `true`/`null` into Python. It fails loudly at import (`NameError`), not silently, so a guard is optional.
 - Light `border` `#D5DAE2` measures 1.4041 against the 1.4 hairline floor — 0.004 of headroom. Any nudge to that value fails the test.
 - `pytest-html` is not installed in `FactDari-venv`, so the bare `pytest` command fails on `--html`. Either install it or use `pytest -o addopts=""`.
+
+---
+
+## 8. Carried forward from Phase 2
+
+Phase 2 (shell) is complete: the dashboard renders again in the Precision Console direction with four hash-driven views, and shows no data by design. These items were found during its execution and review, verified, and deferred.
+
+### 8.1 `restyleAllCharts` needs a per-chart guard — Phase 3, before the first chart is registered
+
+`static/js/charts.js` gained a registry so a theme change can restyle already-constructed charts (`Chart.defaults` does not propagate to existing instances). But `restyleAllCharts` calls `categoricalRamp(set.backgroundColor.length)` unguarded, and `categoricalRamp` **throws** above the six-colour cap. There are no call sites yet, so nothing breaks today. The moment Phase 3 registers a chart whose dataset carries more than six array colours, every subsequent theme toggle throws inside a `document` event listener — and because `registry.forEach` has no per-chart `try`/`catch`, one bad dataset aborts restyling for **all** other charts.
+
+Add a per-chart guard before wiring the first real chart:
+
+```javascript
+registry.forEach((chart, key) => {
+  if (!chart || !chart.config) return;
+  try {
+    (chart.data.datasets || []).forEach((set) => {
+      if (Array.isArray(set.backgroundColor)) {
+        set.backgroundColor = categoricalRamp(set.backgroundColor.length);
+      }
+    });
+    chart.update('none');
+  } catch (err) {
+    console.error('FactDari: could not restyle chart', key, err);
+  }
+});
+```
+
+The cap itself must stay a hard error at chart-construction time — the guard is only so one offender cannot silently break the rest.
+
+### 8.2 Verification lesson — restart Flask before trusting the browser
+
+`analytics_factdari.py` runs with `TEMPLATES_AUTO_RELOAD` off outside debug mode, so a running server keeps serving the Jinja template it first compiled. During Phase 2 this produced two consecutive false observations — a fix was reported as not applied when it had been. Compounding it, navigating between `#a` and `#b` is a same-document navigation and does not reload the DOM at all.
+
+After any template change: **restart the Flask process, then hard-reload** (`ignoreCache`). This is the same root cause as the earlier "unstyled dashboard" incident.
+
+### 8.3 Minor, optional
+
+- `static/img/icons.svg` is the only asset without a `?v=` cache-busting stamp, and `test_asset_links_are_cache_busted` does not cover it. A stale sprite after Phase 3 adds a symbol renders an empty box.
+- The narrow-screen `.sidebar-brand` visually-hidden block in `components.css` duplicates `.visually-hidden` in `base.css`; nothing keeps them in sync.
+- `test_tooltips_are_token_driven_and_square` asserts `cornerRadius` but not `borderWidth`.
+- Spec §4.8 names 375/768/1024/1440; `components.css` has a single 900px breakpoint. Adequate for an empty shell, revisit when KPI values land.
+- Spec §4.5's "≥8px spacing between targets" is not met by `.sidebar-nav` (2px) or the bottom bar (0) — segmented-control convention, but untested.
+- `format.js` is currently imported by nothing, so only text-level tests exercise it until Phase 3.
