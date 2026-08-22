@@ -98,3 +98,12 @@ def test_font_face_uses_a_valid_format_keyword():
     css = re.sub(r"/\*.*?\*/", "", _read(FONTS_CSS), flags=re.S)
     assert "woff2-variations" not in css
     assert css.count("format('woff2')") == css.count("@font-face")
+
+
+def test_chartjs_is_vendored():
+    """Offline safety: fonts are self-hosted; Chart.js must be too."""
+    vendored = os.path.join(REPO_ROOT, "static", "vendor", "chart.umd.js")
+    assert os.path.exists(vendored), "static/vendor/chart.umd.js is missing"
+    assert os.path.getsize(vendored) > 50_000, "vendored Chart.js looks truncated"
+    head = io.open(vendored, encoding="utf-8", errors="replace").read(2000)
+    assert "Chart.js" in head, "vendored file does not look like Chart.js"
