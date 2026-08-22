@@ -183,11 +183,23 @@ def test_table_scroll_region_uses_max_height_not_height():
 
 def test_chart_frame_bounds_its_height():
     """Spec 9.2: responsive + maintainAspectRatio:false inside an auto-height
-    parent is a resize feedback loop. The frame must bound it."""
+    parent is a resize feedback loop. The frame must bound it.
+
+    `"height" in block` is satisfied by `min-height: 120px` alone, which sets
+    a floor but no ceiling - it does not actually stop the growth loop.
+    Require a real `height` declaration, distinct from min-height/max-height.
+    The load-bearing bound is the per-instance inline height chart-frame.js
+    emits (see test_chart_frame_emits_an_explicit_inline_height in
+    test_dashboard_js.py); this CSS declaration is the fallback for the
+    instant before/if that inline style is not applied.
+    """
     src = _strip_comments(_src("components.css"))
     block = re.search(r"\.chart-frame[^{]*\{([^}]*)\}", src)
     assert block, ".chart-frame is not defined"
-    assert "height" in block.group(1)
+    body = block.group(1)
+    assert re.search(r"(?<!min-)(?<!max-)\bheight\s*:", body), (
+        ".chart-frame must set a real height, not only min-height/max-height"
+    )
 
 
 def test_old_stylesheet_is_gone():

@@ -719,13 +719,18 @@ class TestCategoryAggregatesAreNotInflated:
         """A fact has MANY questions, so joining Questions multiplies its row
         and inflates every SUM in the same SELECT - known, favourites and
         reviews would all read high. Coverage must use a correlated EXISTS.
+
+        Comments are stripped first: the surrounding block explains the
+        EXISTS/OUTER APPLY design in prose ("Question coverage uses a
+        correlated EXISTS..."), so a bare substring check passes on that
+        explanation alone even if the real query stopped using one.
         """
-        import io, os
+        import io, os, re
         root = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
         src = io.open(os.path.join(root, 'analytics_factdari.py'), encoding='utf-8').read()
         start = src.index('def progress_data')
         end = src.index('\n@app.route', start + 10) if '\n@app.route' in src[start:] else len(src)
-        block = src[start:end]
+        block = re.sub(r'(?m)#.*$', '', src[start:end])
         category_start = block.index('as Facts')
         category_block = block[category_start - 400:category_start + 900]
         assert 'JOIN Questions' not in category_block, (
@@ -768,3 +773,18 @@ class TestTodayStreakMatchesProgress:
         block = src[start:end]
         known = block[block.index('KnownCount') - 200:block.index('KnownCount') + 500]
         assert 'IsActive = 1' in known, "Today's known count must exclude inactive categories"
+
+
+def test_knowledge_series_is_scoped_like_the_category_query():
+    """The chart's total sits beside the KPI that sums the category query.
+    Different filters would put two contradicting numbers one panel apart.
+    """
+    import io, os, re
+    root = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+    src = io.open(os.path.join(root, 'analytics_factdari.py'), encoding='utf-8').read()
+    start = src.index('def progress_data')
+    end = src.index('\n@app.route', start + 10) if '\n@app.route' in src[start:] else len(src)
+    block = re.sub(r'(?m)#.*$', '', src[start:end])
+    known = block[block.index('as Known') - 600:block.index('as Known') + 350]
+    assert 'IsEasy = 1' in known
+    assert 'IsActive = 1' in known

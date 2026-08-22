@@ -231,18 +231,40 @@ def test_chart_frame_bakes_in_the_accessible_name():
 
 
 def test_chart_frame_escapes_its_inputs():
+    """The `import { escapeHtml } from './format.js'` line alone satisfies a
+    bare substring check without a single call site actually escaping
+    anything. Strip imports and require a call form."""
     src = _strip_comments(_src("chart-frame.js"))
-    assert "escapeHtml" in src
+    src = re.sub(r"(?m)^\s*import\b.*$", "", src)
+    assert re.search(r"escapeHtml\s*\(", src), (
+        "chart-frame.js must call escapeHtml(...), not just import it"
+    )
+
+
+def test_chart_frame_emits_an_explicit_inline_height():
+    """Spec 9.2: the resize feedback loop is broken by a fixed-px parent.
+    The bound lives in the emitted markup, not only in the stylesheet."""
+    src = _strip_comments(_src("chart-frame.js"))
+    assert re.search(r"height:\s*'\s*\+|height:\s*\"\s*\+|style=\"height:", src), (
+        "chartFrame must emit an explicit inline height"
+    )
 
 
 def test_restyle_re_resolves_border_as_well_as_background():
     """A line chart's visible stroke is borderColor. Re-resolving only
-    backgroundColor repaints the legend swatch and leaves the line stale."""
+    backgroundColor repaints the legend swatch and leaves the line stale.
+
+    The old window (restyleAllCharts + 1200 chars) spilled into
+    applyChartDefaults, where `Chart.defaults.borderColor = token(...)`
+    satisfied the assertion by itself. Bound the window to the function body
+    and assert on the actual per-dataset assignment.
+    """
     src = _strip_comments(_src("charts.js"))
     start = src.index("export function restyleAllCharts")
-    block = src[start:start + 1200]
-    assert "borderColor" in block, (
-        "restyleAllCharts must re-resolve borderColor from factdariToken"
+    end = src.index("export function", start + 10) if "export function" in src[start + 10:] else len(src)
+    block = src[start:end]
+    assert re.search(r"set\.borderColor\s*=", block), (
+        "restyleAllCharts must assign set.borderColor from the token"
     )
 
 
@@ -270,19 +292,37 @@ def test_category_bar_respects_the_six_colour_cap():
     )
 
 
+def _heatmap_block():
+    """Slice renderHeatmap's own body. A bare `"<th" in src` check is
+    satisfied by renderCategoryTable's headers, a different function, and a
+    bare `"visually-hidden" in src` check is satisfied by the heatmap's own
+    `<caption class="visually-hidden">`, which carries no per-cell count.
+    """
+    src = _strip_comments(_src("views/progress.js"))
+    start = src.index("function renderHeatmap")
+    end = src.index("\nfunction ", start + 10) if "\nfunction " in src[start + 10:] else \
+        src.index("\nexport ", start + 10)
+    return src[start:end]
+
+
 def test_heatmap_is_a_real_table_with_headers():
     """7x24 counts are tabular data; a div grid is not navigable."""
-    src = _strip_comments(_src("views/progress.js"))
-    assert "<th" in src and "heatmap" in src.lower()
+    block = _heatmap_block()
+    assert 'scope="row"' in block and 'scope="col"' in block
 
 
 def test_heatmap_cells_carry_a_readable_count_not_only_colour():
     """Spec 4.5. aria-label on a bare <td> is inconsistently announced and
     title only appears on mouse hover, so the count goes in visually-hidden
     text inside the cell."""
-    src = _strip_comments(_src("views/progress.js"))
-    assert "visually-hidden" in src, "heatmap cells need visually-hidden count text"
-    assert "reviews" in src
+    block = _heatmap_block()
+    # The literal <span ...> form (not just the "visually-hidden" substring,
+    # which the table's own <caption class="visually-hidden"> also carries)
+    # confirms the count lives inside the cell, not only in the caption.
+    assert '<span class="visually-hidden">' in block, (
+        "each heat cell must contain a visually-hidden count span"
+    )
+    assert "reviews" in block
 
 
 def test_achievements_note_their_different_streak_basis():

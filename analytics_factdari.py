@@ -1887,23 +1887,35 @@ def progress_data():
     start = None if days is None else today - timedelta(days=days - 1)
     start_str = start.strftime('%Y-%m-%d') if start else '1900-01-01'
 
+    # Must stay scoped like the category query below: this chart's total
+    # sits right next to the KPI that sums that query's Known column, and a
+    # different filter set here would put two contradicting numbers one
+    # panel apart (Ruling 10 removed this same divergence from Today).
     known_rows = fetch_query("""
         SELECT CONVERT(varchar, pf.KnownSince, 23) as Date, COUNT(*) as Known
         FROM ProfileFacts pf
         INNER JOIN Facts f ON f.FactID = pf.FactID
-        WHERE pf.ProfileID = ? AND f.CreatedBy = ?
+        INNER JOIN Categories c ON c.CategoryID = f.CategoryID
+        WHERE pf.ProfileID = ? AND pf.IsEasy = 1
+          AND f.CreatedBy = ? AND c.CreatedBy = ? AND c.IsActive = 1
           AND pf.KnownSince IS NOT NULL AND pf.KnownSince >= ?
         GROUP BY CONVERT(varchar, pf.KnownSince, 23)
         ORDER BY CONVERT(varchar, pf.KnownSince, 23)
-    """, (profile_id, profile_id, start_str)) or []
+    """, (profile_id, profile_id, profile_id, start_str)) or []
 
+    # Same scoping as known_rows/the category query, minus IsEasy: this counts
+    # facts added, not facts known, but must still respect category
+    # deactivation and profile ownership so its total matches the Facts
+    # column next to it.
     added_rows = fetch_query("""
         SELECT CONVERT(varchar, f.DateAdded, 23) as Date, COUNT(*) as Added
         FROM Facts f
-        WHERE f.CreatedBy = ? AND f.DateAdded >= ?
+        INNER JOIN Categories c ON c.CategoryID = f.CategoryID
+        WHERE f.CreatedBy = ? AND c.CreatedBy = ? AND c.IsActive = 1
+          AND f.DateAdded >= ?
         GROUP BY CONVERT(varchar, f.DateAdded, 23)
         ORDER BY CONVERT(varchar, f.DateAdded, 23)
-    """, (profile_id, start_str)) or []
+    """, (profile_id, profile_id, start_str)) or []
 
     known_by = {str(r['Date']): int(r['Known'] or 0) for r in known_rows}
     added_by = {str(r['Date']): int(r['Added'] or 0) for r in added_rows}

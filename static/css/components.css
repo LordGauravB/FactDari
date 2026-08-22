@@ -231,6 +231,11 @@
 .chart-frame {
   position: relative;
   width: 100%;
+  /* The load-bearing bound is the per-instance inline height chart-frame.js
+     always emits alongside this class (inline style wins the cascade
+     regardless of the value below). This height is only a fallback for the
+     rare case that markup omits it; min-height is a floor beneath it. */
+  height: 220px;
   min-height: 120px;
 }
 
