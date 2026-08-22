@@ -1,6 +1,6 @@
 // UK format everywhere user-facing: DD-MM-YYYY and DD-MM-YYYY HH:MM:SS.
-// Never use the Date object's locale-aware string methods - they leak
-// en-US month-first format, and Flask already serialises naive ISO
+// Never use toLocaleDateString / toLocaleString / toLocaleTimeString - they
+// leak en-US month-first format, and Flask already serialises naive ISO
 // datetimes for us.
 function pad(n) {
   return String(n).padStart(2, '0');

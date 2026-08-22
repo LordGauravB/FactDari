@@ -83,9 +83,13 @@ def test_charts_restyle_on_theme_change():
 
 @pytest.mark.parametrize("banned", ["toLocaleDateString", "toLocaleString", "toLocaleTimeString"])
 def test_no_locale_formatters(banned):
-    """CLAUDE.md: these leak en-US month-first format into a UK-format UI."""
+    """CLAUDE.md: these leak en-US month-first format into a UK-format UI.
+
+    Comments are stripped first - naming the banned APIs in a comment is
+    documentation, not a violation.
+    """
     for name in MODULES:
-        assert banned not in _src(name), f"{name} uses {banned}"
+        assert banned not in _strip_comments(_src(name)), f"{name} calls {banned}"
 
 
 def test_uk_date_format_is_day_first():
