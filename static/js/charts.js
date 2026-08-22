@@ -3,9 +3,15 @@
 export const CATEGORICAL_CAP = 6;
 
 export function token(name) {
-  return getComputedStyle(document.documentElement)
+  const value = getComputedStyle(document.documentElement)
     .getPropertyValue('--' + name)
     .trim();
+  if (!value) {
+    // An unknown token resolves to '' and Chart.js accepts it silently,
+    // painting the element invisible. Fail loudly instead.
+    console.warn('FactDari: unknown design token --' + name);
+  }
+  return value;
 }
 
 export function categoricalRamp(count) {

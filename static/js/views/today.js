@@ -1,14 +1,15 @@
 import { fetchJson } from '../api.js';
 import { registerChart, token } from '../charts.js';
-import { escapeHtml, formatDate } from '../format.js';
+import { escapeHtml, formatDate, formatDateTime } from '../format.js';
 
 let cache = null;
 
 function kpi(label, value, delta) {
+  const shown = (value === null || value === undefined) ? '—' : String(value);
   return (
     '<div class="kpi">' +
     '<div class="kpi-label">' + escapeHtml(label) + '</div>' +
-    '<div class="kpi-value">' + escapeHtml(String(value)) + '</div>' +
+    '<div class="kpi-value">' + escapeHtml(shown) + '</div>' +
     (delta ? '<div class="kpi-delta">' + escapeHtml(delta) + '</div>' : '') +
     '</div>'
   );
@@ -17,12 +18,54 @@ function kpi(label, value, delta) {
 function renderKpis(kpis) {
   const host = document.getElementById('today-kpis');
   if (!host) return;
+  const streakDelta = kpis.longestStreak === undefined ? '' : 'best ' + kpis.longestStreak;
+  const levelDelta = (kpis.xpIntoLevel === undefined || kpis.xpForLevel === undefined)
+    ? '' : kpis.xpIntoLevel + ' / ' + kpis.xpForLevel + ' XP';
   host.innerHTML = [
-    kpi('Streak', kpis.streak, 'best ' + kpis.longestStreak),
+    kpi('Streak', kpis.streak, streakDelta),
     kpi('Reviewed today', kpis.viewedToday),
     kpi('Known', kpis.known),
-    kpi('Level', kpis.level, kpis.xpIntoLevel + ' / ' + kpis.xpForLevel + ' XP'),
+    kpi('Level', kpis.level, levelDelta),
   ].join('');
+}
+
+function renderFeed(feed) {
+  const host = document.getElementById('today-feed');
+  if (!host) return;
+  if (!feed.length) {
+    host.innerHTML = '<p class="empty-state">No activity yet.</p>';
+    return;
+  }
+  host.innerHTML = feed.map((e) =>
+    '<div class="feed-item" data-type="' + escapeHtml(e.type) + '">' +
+    '<span class="feed-time">' + escapeHtml(formatDateTime(e.at)) + '</span>' +
+    '<span class="feed-type">' + escapeHtml(e.type) + '</span>' +
+    '<span class="feed-title" title="' + escapeHtml(e.title || '') + '">' +
+      escapeHtml(e.title || '') + '</span>' +
+    '<span class="feed-detail">' + escapeHtml(e.detail || '') + '</span>' +
+    '</div>'
+  ).join('');
+}
+
+function renderSimpleTable(hostId, rows, columns, emptyText) {
+  const host = document.getElementById(hostId);
+  if (!host) return;
+  if (!rows.length) {
+    host.innerHTML = '<p class="empty-state">' + escapeHtml(emptyText) + '</p>';
+    return;
+  }
+  const head = columns.map((c) =>
+    '<th' + (c.numeric ? ' class="num"' : '') + '>' + escapeHtml(c.label) + '</th>'
+  ).join('');
+  const body = rows.map((r) =>
+    '<tr>' + columns.map((c) =>
+      '<td' + (c.numeric ? ' class="num"' : '') + '>' +
+      escapeHtml(String(r[c.key] === null || r[c.key] === undefined ? '' : r[c.key])) +
+      '</td>'
+    ).join('') + '</tr>'
+  ).join('');
+  host.innerHTML =
+    '<table class="data-table"><thead><tr>' + head + '</tr></thead><tbody>' + body + '</tbody></table>';
 }
 
 function renderActivity(activity) {
@@ -61,9 +104,27 @@ export async function renderToday() {
   const data = cache || (cache = await fetchJson('/api/today'));
   renderKpis(data.kpis);
   renderActivity(data.activity);
+  renderFeed(data.feed);
+  renderSimpleTable('today-due', data.dueForRefresh, [
+    { key: 'content', label: 'Fact' },
+    { key: 'category', label: 'Category' },
+    { key: 'countdown', label: 'Countdown', numeric: true },
+  ], 'Nothing due.');
+  renderSimpleTable('today-categories', data.categoriesToday, [
+    { key: 'category', label: 'Category' },
+    { key: 'count', label: 'Facts', numeric: true },
+  ], 'Nothing reviewed today.');
   return data;
 }
 
 export function invalidate() {
   cache = null;
+}
+
+export function showLoadError() {
+  const message = '<p class="empty-state">Could not load today’s data.</p>';
+  ['today-kpis', 'today-due', 'today-categories', 'today-feed'].forEach((id) => {
+    const host = document.getElementById(id);
+    if (host) host.innerHTML = message;
+  });
 }

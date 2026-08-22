@@ -53,10 +53,13 @@ def test_exceeding_the_ramp_cap_throws_rather_than_warns():
     charts shipped over the cap. Exceeding it must now be a hard error.
     """
     src = _strip_comments(_src("charts.js"))
-    assert "console.warn" not in src, (
+    start = src.index("export function categoricalRamp")
+    end = src.index("export function", start + 1)
+    block = src[start:end]
+    assert "console.warn" not in block, (
         "charts.js still warns about the ramp cap instead of enforcing it"
     )
-    assert re.search(r"throw\s+new\s+Error", src), (
+    assert re.search(r"throw\s+new\s+Error", block), (
         "categoricalRamp must throw when count exceeds CATEGORICAL_CAP"
     )
 
@@ -194,6 +197,27 @@ def test_today_view_registers_its_chart():
     assert "registerChart" in src, (
         "a chart that is not registered will not restyle on a theme change"
     )
+
+
+def test_feed_escapes_database_content():
+    """Fact text reaches innerHTML; it must be escaped."""
+    src = _strip_comments(_src("views/today.js"))
+    assert "escapeHtml" in src
+
+
+def test_feed_uses_uk_datetime_formatter():
+    src = _strip_comments(_src("views/today.js"))
+    assert "formatDateTime" in src
+
+
+def test_token_warns_on_unknown_custom_property():
+    """A typo'd token resolves to '' and Chart.js accepts it silently,
+    painting the element invisible on the next theme toggle. token() must
+    warn loudly instead."""
+    src = _strip_comments(_src("charts.js"))
+    start = src.index("export function token")
+    block = src[start:start + 400]
+    assert "console.warn" in block
 
 
 def test_single_colour_datasets_follow_the_theme():

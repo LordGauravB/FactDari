@@ -107,7 +107,7 @@ REQUIRED_CLASSES = (
     "page-header", "range-selector", "kpi-strip", "kpi",
     "panel", "panel-head", "panel-body",
     "data-table", "badge", "empty-state", "icon", "table-scroll",
-    "app-actions", "action-btn",
+    "app-actions", "action-btn", "feed", "feed-item",
 )
 
 
@@ -173,6 +173,12 @@ def test_old_stylesheet_is_gone():
     assert not os.path.exists(os.path.join(CSS_DIR, "analytics.css")), (
         "analytics.css is superseded by base.css + components.css"
     )
+
+
+def test_feed_event_types_are_not_colour_alone():
+    """Spec 4.5: every feed row carries a text/icon type, not just a hue."""
+    src = _strip_comments(_src("components.css"))
+    assert ".feed-type" in src, "feed rows need a visible type label"
 
 
 def test_brand_is_not_display_none_on_narrow_screens():
