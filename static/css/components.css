@@ -478,3 +478,34 @@
     grid-template-columns: minmax(0, 1fr);
   }
 }
+
+/* --- Heatmap -------------------------------------------------------- */
+/* Intensity is carried by a token-driven opacity over the accent, so it
+   follows the theme. Every cell also states its count for screen readers -
+   colour is never the only channel. */
+
+.heatmap {
+  border-collapse: collapse;
+  font-size: var(--fs-label);
+}
+
+.heatmap th {
+  padding: 2px var(--space-1);
+  color: var(--text-muted);
+  font-weight: var(--fw-label);
+  text-align: center;
+  white-space: nowrap;
+}
+
+.heatmap th[scope="row"] {
+  text-align: right;
+  padding-right: var(--space-2);
+}
+
+.heat-cell {
+  width: 14px;
+  height: 14px;
+  padding: 0;
+  border: 1px solid var(--bg);
+  background: var(--surface-sunken);
+}

@@ -110,12 +110,43 @@ function renderCategoryTable(categories) {
     '</tr></thead><tbody>' + rows + '</tbody></table>';
 }
 
+const DAYS = ['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun'];
+
+function renderHeatmap(grid) {
+  const host = document.getElementById('progress-heatmap');
+  if (!host) return;
+  const peak = Math.max(1, ...grid.flat());
+  if (peak <= 1 && grid.flat().every((v) => v === 0)) {
+    host.innerHTML = '<p class="empty-state">No reviews recorded yet.</p>';
+    return;
+  }
+  const hours = Array.from({ length: 24 }, (_, h) => h);
+  const head = '<tr><td></td>' +
+    hours.map((h) => '<th scope="col">' + (h % 6 === 0 ? h : '') + '</th>').join('') + '</tr>';
+  const body = grid.map((row, d) =>
+    '<tr><th scope="row">' + DAYS[d] + '</th>' +
+    row.map((count, h) => {
+      const intensity = count === 0 ? 0 : 0.15 + 0.85 * (count / peak);
+      const style = count === 0
+        ? ''
+        : ' style="background-color: var(--accent); opacity: ' + intensity.toFixed(2) + '"';
+      return '<td class="heat-cell"' + style +
+        ' title="' + escapeHtml(DAYS[d] + ' ' + h + ':00 — ' + count + ' reviews') + '"' +
+        ' aria-label="' + escapeHtml(DAYS[d] + ' ' + h + ':00, ' + count + ' reviews') + '"></td>';
+    }).join('') + '</tr>').join('');
+  host.innerHTML =
+    '<table class="heatmap"><caption class="visually-hidden">' +
+    'Reviews by day of week and hour, lifetime</caption>' +
+    '<thead>' + head + '</thead><tbody>' + body + '</tbody></table>';
+}
+
 export async function renderProgress(range) {
   currentRange = range || currentRange;
   const data = await fetchJson('/api/progress?range=' + encodeURIComponent(currentRange));
   renderKnowledge(data.knowledge);
   renderCategoryBar(data.categories);
   renderCategoryTable(data.categories);
+  renderHeatmap(data.heatmap);
   return data;
 }
 

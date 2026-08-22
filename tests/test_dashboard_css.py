@@ -108,6 +108,7 @@ REQUIRED_CLASSES = (
     "panel", "panel-head", "panel-body",
     "data-table", "badge", "empty-state", "icon", "table-scroll",
     "app-actions", "action-btn", "feed", "feed-item", "chart-frame",
+    "heatmap", "heat-cell",
 )
 
 

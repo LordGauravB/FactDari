@@ -268,3 +268,15 @@ def test_category_bar_respects_the_six_colour_cap():
     assert re.search(r"slice\(0,\s*6\)", src), (
         "the category bar must cap at 6 series; the rest live in the table"
     )
+
+
+def test_heatmap_is_a_real_table_with_headers():
+    """7x24 counts are tabular data; a div grid is not navigable."""
+    src = _strip_comments(_src("views/progress.js"))
+    assert "<th" in src and "heatmap" in src.lower()
+
+
+def test_heatmap_cells_carry_a_numeric_label_not_only_colour():
+    """Spec 4.5: colour must never be the only channel."""
+    src = _strip_comments(_src("views/progress.js"))
+    assert re.search(r"aria-label|title=", src)
