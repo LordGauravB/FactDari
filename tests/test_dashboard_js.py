@@ -795,15 +795,26 @@ def test_ai_cost_chart_datasets_carry_their_token():
 
 
 def test_ai_view_shows_an_error_state_across_all_panels():
-    """Spec 9 recorded Today failing this: one message, four blank panels.
+    """A failed fetch must leave no panel silently blank (spec 9 recorded
+    Today failing this: one message, four empty panels).
 
-    A bare whole-file substring check for 'ai-kpis' and 'ai-recent' is
-    satisfied by the ordinary render functions (renderAiKpis,
-    renderRecentTable) that reference those ids regardless of whether the
-    error path covers them - so mutating only showAiLoadError's own id list
-    would not fail this test. Slice the function body first.
+    A whole-file substring check for only two of the seven ids
+    showAiLoadError clears is satisfied by the ordinary render functions
+    (renderAiKpis, renderRecentTable) that reference those same two ids
+    regardless of whether the error path covers them, and it leaves the
+    other five ids (ai-cost, ai-operations, ai-category-chart, ai-category,
+    ai-latency) unchecked entirely - a mutant dropping any of those five
+    from showAiLoadError's own list would pass undetected. Scope to the
+    function body and check the full set.
+
+    A bare `container in block` check has its own substring trap: 'ai-category'
+    is itself a substring of 'ai-category-chart', so a mutant that drops
+    'ai-category' from the id array (while 'ai-category-chart' stays) would
+    still pass a bare substring check. Match the quoted literal instead so a
+    dropped id cannot hide behind a sibling id that contains it.
     """
-    src = _strip_comments(_src("views/ai.js"))
-    block = _fn_block(src, "export function showAiLoadError")
-    assert "ai-kpis" in block and "ai-recent" in block
+    block = _fn_block(_strip_comments(_src("views/ai.js")), "export function showAiLoadError")
+    for container in ("ai-kpis", "ai-cost", "ai-operations", "ai-category-chart",
+                      "ai-category", "ai-latency", "ai-recent"):
+        assert "'" + container + "'" in block, f"showAiLoadError does not clear {container}"
     assert "empty-state" in block

@@ -55,18 +55,18 @@ function renderAiKpis(kpis) {
   const host = document.getElementById('ai-kpis');
   if (!host) return;
   const tiles = [
-    ['Total cost', formatCurrency(kpis.totalCost)],
-    ['Total tokens', String(kpis.totalTokens)],
-    ['Calls', String(kpis.calls)],
+    ['Total cost', formatCurrency(kpis.totalCost), ''],
+    ['Total tokens', String(kpis.totalTokens), ''],
+    ['Calls', kpis.calls, kpis.successRate === null || kpis.successRate === undefined
+      ? '' : kpis.successRate + '% success'],
     ['Avg latency', kpis.avgLatencyMs === null || kpis.avgLatencyMs === undefined
-      ? '—' : Math.round(kpis.avgLatencyMs) + ' ms'],
-    ['Success rate', kpis.successRate === null || kpis.successRate === undefined
-      ? '—' : kpis.successRate + '%'],
+      ? '—' : Math.round(kpis.avgLatencyMs) + ' ms', ''],
   ];
-  host.innerHTML = tiles.map(([label, value]) =>
+  host.innerHTML = tiles.map(([label, value, delta]) =>
     '<div class="kpi">' +
     '<div class="kpi-label">' + escapeHtml(label) + '</div>' +
-    '<div class="kpi-value">' + escapeHtml(value) + '</div>' +
+    '<div class="kpi-value">' + escapeHtml(String(value)) + '</div>' +
+    (delta ? '<div class="kpi-delta">' + escapeHtml(delta) + '</div>' : '') +
     '</div>').join('');
 }
 
@@ -102,8 +102,11 @@ function renderCostChart(rows) {
       responsive: true,
       maintainAspectRatio: false,
       scales: {
-        y: { beginAtZero: true, position: 'left' },
-        y1: { beginAtZero: true, position: 'right', grid: { drawOnChartArea: false } },
+        y: { beginAtZero: true, position: 'left',
+             title: { display: true, text: 'Cost (USD)' } },
+        y1: { beginAtZero: true, position: 'right',
+              title: { display: true, text: 'Tokens' },
+              grid: { drawOnChartArea: false } },
         x: { ticks: { maxRotation: 0, autoSkip: true }, grid: { display: false } },
       },
     },
@@ -182,6 +185,13 @@ function renderCategoryTable(categories) {
     },
     page: null,
   });
+  const note = document.getElementById('ai-category-note');
+  if (note && categories.some((c) => c.category === '(deleted)')) {
+    note.innerHTML = '<p class="panel-note">"(deleted)" groups AI calls whose fact has ' +
+      'since been removed. The spend is still counted in the totals above.</p>';
+  } else if (note) {
+    note.innerHTML = '';
+  }
 }
 
 function renderLatencyPanel(latency, providers) {
