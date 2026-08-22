@@ -41,6 +41,24 @@ export function unregisterChart(key) {
   registry.delete(key);
 }
 
+// Destroys the chart registered under `key`, if any, and forgets it.
+//
+// Every view-level chart lives inside a host whose innerHTML the renderer
+// replaces wholesale, which puts a BRAND NEW canvas in the document. The
+// obvious `Chart.getChart(canvas)` therefore always returns undefined, and
+// the previous Chart instance - still bound to the detached canvas - is
+// never destroyed. It leaks, and it stays in this registry, so a later
+// theme change tries to restyle a chart that is no longer on the page.
+//
+// Call this BEFORE writing the new markup, and on the empty-data path too:
+// a renderer that bails out to an empty state must also drop the chart that
+// was there a moment ago.
+export function destroyChart(key) {
+  const chart = registry.get(key);
+  if (chart && typeof chart.destroy === 'function') chart.destroy();
+  registry.delete(key);
+}
+
 export function restyleAllCharts() {
   applyChartDefaults();
   registry.forEach((chart, key) => {

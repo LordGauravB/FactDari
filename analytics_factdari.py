@@ -647,6 +647,27 @@ def progress_data():
     })
 
 
+# Correlated subqueries, repeated verbatim in the SELECT list and here. They
+# have to match exactly: a sort fragment that computes something subtly
+# different from the column it claims to order is a silent lie, so both come
+# from these constants rather than being written out twice.
+QUESTION_COUNT_SQL = "(SELECT COUNT(*) FROM Questions q WHERE q.FactID = f.FactID)"
+# Successful explanation calls only: a failed call cost money but produced no
+# explanation, so counting it would overstate how well explained a fact is.
+#
+# Scoped by ai.ProfileID = f.CreatedBy, NOT pf.ProfileID. ProfileFacts is
+# LEFT JOINed, so pf.ProfileID is NULL for any fact the profile has never
+# interacted with - and `= NULL` is never true, which would have silently
+# reported zero explanations for exactly those facts. f.CreatedBy is the
+# owning profile, is never NULL, and needs no bound parameter (a ? here would
+# land in the SELECT list, ahead of base_from's parameters in text order, and
+# base_from is shared with the COUNT query that has no such placeholder).
+EXPLANATION_COUNT_SQL = (
+    "(SELECT COUNT(*) FROM AIUsageLogs ai "
+    "WHERE ai.FactID = f.FactID AND ai.ProfileID = f.CreatedBy "
+    "AND ai.OperationType = 'EXPLANATION' AND ai.Status = 'SUCCESS')"
+)
+
 FACT_SORTS = {
     'content': 'f.Content',
     'category': 'c.CategoryName',
@@ -654,8 +675,39 @@ FACT_SORTS = {
     # The computed day-count, not the raw date: ascending by date is
     # descending by days-since, which inverts the column header's meaning.
     'daysSince': 'DATEDIFF(day, pf.LastViewedByUser, dbo.LondonNow())',
+    'questions': QUESTION_COUNT_SQL,
+    'explanations': EXPLANATION_COUNT_SQL,
+    'refreshIn': 'COALESCE(f.QuestionsRefreshCountdown, 0)',
 }
 FACT_STATUSES = ('all', 'known', 'favorite', 'unseen')
+
+# The question-coverage axis, orthogonal to FACT_STATUSES: a fact can be known
+# AND have no questions. Spec 2.3 asks for a coverage filter and for "recently
+# refreshed" to become one; both are about the same thing (the fact's question
+# set), so they share one control rather than sprouting two.
+FACT_COVERAGE = ('all', 'covered', 'uncovered', 'recent', 'due')
+
+# QuestionsRefreshCountdown starts at 50 and decrements once per review; at 0
+# the questions are regenerated and it resets to 50 (schema_definitions.md).
+QUESTIONS_REFRESH_START = 50
+
+# "Due for refresh" is the countdown, which is exactly what it measures:
+# reviews remaining before regeneration. Same number the Today view's Due
+# panel shows, so the two agree by construction.
+REFRESH_DUE_MAX = 10
+
+# "Recently refreshed" is deliberately NOT the countdown. A high countdown
+# means "few reviews since the questions were last generated" - but it also
+# means "never refreshed at all", because a brand new fact starts at 50 too.
+# On live data the countdown-based version matched 785 of 795 facts, which is
+# not a filter. Questions.GeneratedAt records when generation actually
+# happened, so that is what this asks about (7 of 795 on the same data).
+REFRESH_RECENT_DAYS = 30
+
+# Backslash, as a one-character string. LIKE patterns declare it via
+# ESCAPE so a literal %, _ or [ in a search term stays literal.
+ESCAPE_CHAR = '\\'
+
 FACTS_PAGE_SIZE = 50
 
 
@@ -671,6 +723,10 @@ def explore_facts():
     status = (request.args.get('status') or 'all').strip()
     if status not in FACT_STATUSES:
         status = 'all'
+
+    coverage = (request.args.get('coverage') or 'all').strip()
+    if coverage not in FACT_COVERAGE:
+        coverage = 'all'
 
     sort_key = (request.args.get('sort') or '').strip()
     if sort_key not in FACT_SORTS:
@@ -689,8 +745,17 @@ def explore_facts():
     where = ["f.CreatedBy = ?", "c.CreatedBy = ?", "c.IsActive = 1"]
     params = [profile_id, profile_id, profile_id]   # first is the ProfileFacts join
     if search:
-        where.append("f.Content LIKE ?")
-        params.append('%' + search + '%')
+        # ESCAPE, and the term escaped to match. Without this a search for
+        # "100%" matches every fact (the % is a wildcard) and "_" matches any
+        # single character - the user's literal text silently became a pattern.
+        # The escape character itself must be escaped first, or escaping the
+        # wildcards would double-escape it.
+        escaped = (search.replace(ESCAPE_CHAR, ESCAPE_CHAR * 2)
+                         .replace('%', ESCAPE_CHAR + '%')
+                         .replace('_', ESCAPE_CHAR + '_')
+                         .replace('[', ESCAPE_CHAR + '['))
+        where.append("f.Content LIKE ? ESCAPE '" + ESCAPE_CHAR + "'")
+        params.append('%' + escaped + '%')
     if category:
         where.append("c.CategoryName = ?")
         params.append(category)
@@ -700,6 +765,20 @@ def explore_facts():
         where.append("COALESCE(pf.IsFavorite, 0) = 1")
     elif status == 'unseen':
         where.append("COALESCE(pf.PersonalReviewCount, 0) = 0")
+
+    if coverage == 'covered':
+        where.append("EXISTS (SELECT 1 FROM Questions q WHERE q.FactID = f.FactID)")
+    elif coverage == 'uncovered':
+        where.append("NOT EXISTS (SELECT 1 FROM Questions q WHERE q.FactID = f.FactID)")
+    elif coverage == 'recent':
+        where.append(
+            "EXISTS (SELECT 1 FROM Questions q WHERE q.FactID = f.FactID "
+            "AND q.GeneratedAt >= DATEADD(day, -?, dbo.LondonNow()))"
+        )
+        params.append(REFRESH_RECENT_DAYS)
+    elif coverage == 'due':
+        where.append("COALESCE(f.QuestionsRefreshCountdown, 0) <= ?")
+        params.append(REFRESH_DUE_MAX)
 
     where_sql = " AND ".join(where)
     base_from = f"""
@@ -720,7 +799,9 @@ def explore_facts():
             COALESCE(pf.PersonalReviewCount, 0) AS Reviews,
             COALESCE(pf.IsEasy, 0) AS IsKnown,
             COALESCE(pf.IsFavorite, 0) AS IsFavorite,
-            (SELECT COUNT(*) FROM Questions q WHERE q.FactID = f.FactID) AS Questions,
+            {QUESTION_COUNT_SQL} AS Questions,
+            {EXPLANATION_COUNT_SQL} AS Explanations,
+            COALESCE(f.QuestionsRefreshCountdown, 0) AS RefreshIn,
             CASE WHEN pf.LastViewedByUser IS NULL THEN NULL
                  ELSE DATEDIFF(day, pf.LastViewedByUser, dbo.LondonNow()) END AS DaysSince
         {base_from}
@@ -744,6 +825,8 @@ def explore_facts():
                 'isKnown': bool(r.get('IsKnown')),
                 'isFavorite': bool(r.get('IsFavorite')),
                 'questions': int(r.get('Questions') or 0),
+                'explanations': int(r.get('Explanations') or 0),
+                'refreshIn': int(r.get('RefreshIn') or 0),
                 'daysSince': r.get('DaysSince'),
             } for r in rows
         ],
@@ -752,6 +835,8 @@ def explore_facts():
         'pageSize': FACTS_PAGE_SIZE,
         'sort': sort_key,
         'dir': direction,
+        'status': status,
+        'coverage': coverage,
         'categories': [r.get('CategoryName') for r in categories],
     })
 

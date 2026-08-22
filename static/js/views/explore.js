@@ -2,7 +2,7 @@ import { fetchJson } from '../api.js';
 import { renderTable, sortRows } from '../table.js';
 import { formatDate, formatDateTime, formatNumber } from '../format.js';
 import { chartFrame, setChartFallback } from '../chart-frame.js';
-import { registerChart, token, CATEGORICAL_CAP } from '../charts.js';
+import { registerChart, destroyChart, token, CATEGORICAL_CAP } from '../charts.js';
 import { renderKpiStrip } from '../kpi.js';
 import { animateIn } from '../motion.js';
 
@@ -14,7 +14,15 @@ const COLUMNS = [
   { key: 'reviews',    label: 'Reviews',    numeric: true, sortable: true },
   { key: 'isKnown',    label: 'Known',      format: (v) => (v ? 'Yes' : '') },
   { key: 'isFavorite', label: 'Favourite',  format: (v) => (v ? 'Yes' : '') },
-  { key: 'questions',  label: 'Questions',  numeric: true },
+  { key: 'questions',  label: 'Questions',  numeric: true, sortable: true },
+  // Spec 2.3 lists "Most Explained Facts" among the panels this table
+  // replaces; without this column it replaced nothing of the sort.
+  { key: 'explanations', label: 'Explained', numeric: true, sortable: true },
+  // QuestionsRefreshCountdown: reviews remaining before this fact's questions
+  // are regenerated. Shown as the countdown itself rather than a "recently
+  // refreshed" yes/no, so the Due-for-refresh panel on Today and this column
+  // are visibly the same number.
+  { key: 'refreshIn',  label: 'Refresh in', numeric: true, sortable: true },
   { key: 'daysSince',  label: 'Days since', numeric: true, sortable: true,
     format: (v) => (v === null || v === undefined ? 'never' : String(v)) },
 ];
@@ -22,7 +30,8 @@ const COLUMNS = [
 // Search, category, status, sort and page all live server-side (Task 2's
 // /api/explore/facts does the search/sort/pagination in SQL) - every state
 // change here re-fetches rather than re-slicing a client-side array.
-let state = { search: '', category: '', status: 'all', sort: 'reviews', dir: 'desc', page: 0 };
+let state = { search: '', category: '', status: 'all', coverage: 'all',
+              sort: 'reviews', dir: 'desc', page: 0 };
 
 // Guards so re-entrant/duplicate wiring cannot happen: the category <select>
 // is only ever populated once (re-populating on every fetch would reset
@@ -40,6 +49,7 @@ function buildUrl() {
   if (state.search) params.set('search', state.search);
   if (state.category) params.set('category', state.category);
   if (state.status && state.status !== 'all') params.set('status', state.status);
+  if (state.coverage && state.coverage !== 'all') params.set('coverage', state.coverage);
   params.set('sort', state.sort);
   params.set('dir', state.dir);
   params.set('page', String(state.page));
@@ -185,6 +195,7 @@ async function loadSessions() {
 function renderTimingChart(categories) {
   const host = document.getElementById('explore-timing');
   if (!host) return;
+  destroyChart('explore-timing');
   if (!categories.length) {
     host.innerHTML = '<p class="empty-state">No category reading-time data yet.</p>';
     return;
@@ -214,8 +225,6 @@ function renderTimingChart(categories) {
     'Each bar is labelled with its sample size (n) - an average over a ' +
     'handful of reviews is not as reliable as one over hundreds.</p>';
   const canvas = document.getElementById('explore-timing-chart');
-  const existing = Chart.getChart(canvas);
-  if (existing) existing.destroy();
   const chart = new Chart(canvas, {
     type: 'bar',
     data: {
@@ -277,6 +286,7 @@ function renderActions(actions) {
 function renderQuestionsChart(rows) {
   const host = document.getElementById('explore-questions');
   if (!host) return;
+  destroyChart('explore-questions');
   if (!rows.length) {
     host.innerHTML = '<p class="empty-state">No question activity in the last 30 days.</p>';
     return;
@@ -287,8 +297,6 @@ function renderQuestionsChart(rows) {
     height: 220,
   });
   const canvas = document.getElementById('explore-questions-chart');
-  const existing = Chart.getChart(canvas);
-  if (existing) existing.destroy();
   const chart = new Chart(canvas, {
     type: 'line',
     data: {
@@ -379,6 +387,15 @@ export function initExploreControls() {
     status.addEventListener('change', () => {
       state.status = status.value;
       state.page = 0;
+      loadFacts();
+    });
+  }
+
+  const coverage = document.getElementById('explore-coverage');
+  if (coverage) {
+    coverage.addEventListener('change', () => {
+      state.coverage = coverage.value;
+      state.page = 0;   // a narrower filter can put the current page past the end
       loadFacts();
     });
   }

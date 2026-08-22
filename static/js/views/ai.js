@@ -1,12 +1,22 @@
 import { fetchJson } from '../api.js';
 import { formatDate, formatDateTime, formatCurrency, formatNumber } from '../format.js';
-import { registerChart, token } from '../charts.js';
+import { registerChart, destroyChart, token } from '../charts.js';
 import { chartFrame, setChartFallback } from '../chart-frame.js';
 import { renderTable, sortRows } from '../table.js';
 import { kpiTile, renderKpiStrip } from '../kpi.js';
 import { animateIn } from '../motion.js';
 
 let currentRange = '30d';
+
+// Discards a response if a newer request has since been fired. Same pattern
+// as views/explore.js: without it, clicking 7D while a slow ALL is still in
+// flight paints the ALL data under a pressed 7D button.
+let requestSeq = 0;
+
+// Whether the most recent load failed. The range buttons early-return when
+// the clicked range is already current, which after a failed load means the
+// pressed button - the obvious thing to click to retry - does nothing at all.
+let lastLoadFailed = false;
 
 let operationsSort = { key: 'cost', dir: 'desc' };
 let currentOperations = [];
@@ -73,6 +83,9 @@ function renderAiKpis(kpis) {
 function renderCostChart(rows) {
   const host = document.getElementById('ai-cost');
   if (!host) return;
+  // Before any innerHTML write, so the empty-data path below drops the
+  // previous chart too instead of leaving it registered and detached.
+  destroyChart('ai-cost');
   if (!rows.length) {
     host.innerHTML = '<p class="empty-state">No AI usage recorded in this range.</p>';
     return;
@@ -83,8 +96,6 @@ function renderCostChart(rows) {
     height: 240,
   });
   const canvas = document.getElementById('ai-cost-chart');
-  const existing = Chart.getChart(canvas);
-  if (existing) existing.destroy();
   const chart = new Chart(canvas, {
     type: 'line',
     data: {
@@ -136,6 +147,7 @@ function renderOperationsTable(operations) {
 function renderCategoryChart(categories) {
   const host = document.getElementById('ai-category-chart');
   if (!host) return;
+  destroyChart('ai-category');
   if (!categories.length) {
     host.innerHTML = '<p class="empty-state">No categorised AI usage yet.</p>';
     return;
@@ -149,8 +161,6 @@ function renderCategoryChart(categories) {
     height: 200,
   });
   const canvas = document.getElementById('ai-category-chart-canvas');
-  const existing = Chart.getChart(canvas);
-  if (existing) existing.destroy();
   const chart = new Chart(canvas, {
     type: 'bar',
     data: {
@@ -240,8 +250,20 @@ function renderRecentTable(recent) {
 }
 
 export async function renderAi(range) {
+  const seq = ++requestSeq;
   currentRange = range || currentRange;
-  const data = await fetchJson('/api/ai?range=' + encodeURIComponent(currentRange));
+  let data;
+  try {
+    data = await fetchJson('/api/ai?range=' + encodeURIComponent(currentRange));
+  } catch (err) {
+    // A stale rejection must not blank panels that a newer request has since
+    // filled correctly - only the newest request may report a failure.
+    if (seq !== requestSeq) return null;
+    lastLoadFailed = true;
+    throw err;
+  }
+  if (seq !== requestSeq) return null;   // a newer request already landed - discard this one
+  lastLoadFailed = false;
   renderAiKpis(data.kpis);
   renderCostChart(data.costOverTime);
   renderOperationsTable(data.byOperation);
@@ -271,7 +293,9 @@ export function initAiRange() {
   group.addEventListener('click', (event) => {
     const button = event.target.closest('button[data-range]');
     if (!button) return;
-    if (button.dataset.range === currentRange) return;   // already showing this range - no refetch
+    // Already showing this range - no refetch. Unless the last load failed,
+    // in which case this button is exactly the one a user retries with.
+    if (button.dataset.range === currentRange && !lastLoadFailed) return;
     const previous = currentRange;
     group.querySelectorAll('button[data-range]').forEach((b) => {
       b.setAttribute('aria-pressed', String(b === button));

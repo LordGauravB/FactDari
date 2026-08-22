@@ -205,6 +205,105 @@ def test_every_view_triggers_the_entry_animation_after_it_renders():
         )
 
 
+RANGED_VIEWS = ("views/ai.js", "views/progress.js")
+
+
+@pytest.mark.parametrize("name", RANGED_VIEWS)
+def test_ranged_views_discard_stale_responses(name):
+    """Both range-driven views can have two loads in flight at once: the
+    buttons fire one and app.js fires another on every view switch. Without a
+    sequence check, a slow ALL response paints its panels beneath a pressed
+    7D button, and the view then disagrees with its own control.
+
+    The guard has to cover BOTH arms - a stale rejection blanking panels that
+    a newer request has already filled correctly is the same bug wearing an
+    error message.
+    """
+    src = _strip_comments(_src(name))
+    assert "requestSeq" in src, name + " has no request sequence counter"
+    fn = "renderAi" if name.endswith("ai.js") else "renderProgress"
+    block = _fn_block(src, "export async function " + fn)
+    assert "const seq = ++requestSeq" in block, fn + " does not take a sequence number"
+    assert block.count("seq !== requestSeq") >= 2, (
+        fn + " must discard BOTH a stale response and a stale rejection; "
+        "found " + str(block.count("seq !== requestSeq")) + " check(s)"
+    )
+    # The rejection arm must sit inside the catch, before the rethrow.
+    catch_at = block.find("} catch (")
+    assert catch_at != -1, fn + " does not catch the fetch rejection"
+    assert "seq !== requestSeq" in block[catch_at:], (
+        "the stale-rejection check must be inside the catch block"
+    )
+
+
+@pytest.mark.parametrize("name", RANGED_VIEWS)
+def test_a_failed_range_load_can_be_retried_from_the_pressed_button(name):
+    """On failure the view rolls aria-pressed back to the range that IS
+    loaded. The click handler then early-returns for that same range, so the
+    pressed button - the obvious thing to click to retry - does nothing, and
+    the only way out is to load a range you did not want.
+    """
+    src = _strip_comments(_src(name))
+    assert "lastLoadFailed" in src, name + " does not track whether the last load failed"
+    fn = "initAiRange" if name.endswith("ai.js") else "initRange"
+    block = _fn_block(src, "export function " + fn)
+    assert "lastLoadFailed" in block, (
+        "the early return must consult lastLoadFailed, or a failed load "
+        "cannot be retried from the button that is pressed"
+    )
+    guard = re.search(r"if \(button\.dataset\.range === currentRange[^)]*\)", block)
+    assert guard and "lastLoadFailed" in guard.group(0), (
+        "the same-range early return must be conditional on the last load "
+        "having succeeded: " + (guard.group(0) if guard else "guard not found")
+    )
+
+
+CHART_HOSTS = (
+    ("views/ai.js", "renderCostChart", "ai-cost"),
+    ("views/ai.js", "renderCategoryChart", "ai-category"),
+    ("views/progress.js", "renderKnowledge", "progress-knowledge"),
+    ("views/progress.js", "renderCategoryBar", "progress-categories"),
+    ("views/explore.js", "renderTimingChart", "explore-timing"),
+    ("views/explore.js", "renderQuestionsChart", "explore-questions"),
+)
+
+
+@pytest.mark.parametrize("name,fn,key", CHART_HOSTS)
+def test_charts_in_replaced_hosts_are_destroyed_through_the_registry(name, fn, key):
+    """These renderers replace their host's innerHTML, which puts a brand new
+    canvas in the document. Chart.getChart(thatNewCanvas) is therefore always
+    undefined, so the previous instance - still bound to the detached canvas -
+    was never destroyed. It leaked, and it stayed in the registry, so a later
+    theme change tried to restyle a chart that had left the page.
+
+    destroyChart(key) must also run BEFORE the empty-data early return, or
+    bailing out to an empty state leaves the stale chart registered.
+    """
+    src = _strip_comments(_src(name))
+    block = _fn_block(src, "function " + fn)
+    assert "Chart.getChart(" not in block, (
+        fn + " still calls Chart.getChart on a canvas it is about to replace"
+    )
+    call = "destroyChart('" + key + "')"
+    assert call in block, fn + " must call " + call
+    assert block.index(call) < block.index("innerHTML"), (
+        call + " must run before the first innerHTML write, so the empty-data "
+        "path drops the previous chart too"
+    )
+
+
+def test_today_keeps_its_live_getchart_because_its_canvas_is_static():
+    """The counterpart to the rule above: today-activity's canvas lives in the
+    template and is never replaced, so Chart.getChart really does find the
+    previous instance there. Converting it to the registry pattern would be
+    cargo-culting - this pins the distinction so the next sweep does not
+    'fix' a call that works."""
+    src = _strip_comments(_src("views/today.js"))
+    assert "Chart.getChart(canvas)" in src
+    template = _template() if "_template" in globals() else None
+    assert template is None or 'id="today-activity"' in template
+
+
 def test_uk_date_format_is_day_first():
     """DD-MM-YYYY, not MM-DD-YYYY or ISO."""
     src = _src("format.js")

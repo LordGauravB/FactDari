@@ -6,6 +6,7 @@ from unittest.mock import patch, MagicMock
 import os
 import sys
 import json
+from urllib.parse import quote
 import pytest
 
 sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
@@ -582,6 +583,199 @@ class TestExploreFactsEndpoint:
         assert 'IS NULL THEN 1 ELSE 0 END' in block, (
             "never-viewed facts must sort last, not first"
         )
+
+
+class TestExploreFactsCoverageAndSearch:
+    """Spec 2.3 asked for a coverage filter, for 'recently refreshed' to become
+    a filter, and named 'Most Explained Facts' among the panels this table
+    replaces. None of the three shipped in the original build (spec 11.3)."""
+
+    def _spy(self, url):
+        import analytics_factdari as a
+        captured = []
+
+        def spy(query, params=None):
+            captured.append((query, params))
+            return []
+
+        with patch.object(a, 'fetch_query', side_effect=spy), \
+             patch.object(a, 'get_default_profile_id', return_value=1):
+            a.app.config['TESTING'] = True
+            a.app.test_client().get(url)
+        return captured
+
+    def _payload(self, url):
+        import analytics_factdari as a
+        with patch.object(a, 'fetch_query', return_value=[]), \
+             patch.object(a, 'get_default_profile_id', return_value=1):
+            a.app.config['TESTING'] = True
+            return json.loads(a.app.test_client().get(url).data)
+
+    def _facts_query(self, captured):
+        facts = [(q, p) for q, p in captured if 'OFFSET' in q.upper()]
+        assert facts, 'no paginated facts query ran'
+        return facts[-1]
+
+    @pytest.mark.parametrize("value,expected", [
+        ('covered', 'covered'), ('uncovered', 'uncovered'),
+        ('recent', 'recent'), ('due', 'due'), ('all', 'all'),
+        ('bogus', 'all'), ('', 'all'),
+        ("covered' OR 1=1--", 'all'),
+    ])
+    def test_coverage_is_allowlisted(self, value, expected):
+        payload = self._payload('/api/explore/facts?coverage=' + value)
+        assert payload['coverage'] == expected
+
+    def test_coverage_is_never_interpolated_into_sql(self):
+        """`coverage` is safe today because it only ever appears on the left
+        of an == comparison; each branch appends a FIXED predicate string. So
+        the allowlist is what normalises the echoed value, not what protects
+        the SQL - deleting it does not open an injection, and a test claiming
+        otherwise cannot fail.
+
+        The property that CAN break is the code shape itself: an f-string or
+        concatenation that builds a predicate out of the parameter. This pins
+        that shape, in the source, where a future refactor would show up.
+        """
+        import inspect
+        import analytics_factdari as a
+        src = inspect.getsource(a.explore_facts)
+        body = src[src.index('coverage = '):]
+        for line in body.splitlines():
+            stripped = line.strip()
+            if 'coverage' not in stripped or stripped.startswith('#'):
+                continue
+            # Every legitimate use is a comparison or the response echo.
+            assert ('==' in stripped
+                    or 'not in FACT_COVERAGE' in stripped
+                    or "coverage = (request.args" in stripped
+                    or "coverage = 'all'" in stripped
+                    or "'coverage': coverage" in stripped), (
+                'coverage is used somewhere other than a comparison or the '
+                'response echo, which is how it would reach SQL: ' + stripped
+            )
+
+    @pytest.mark.parametrize("value,fragment", [
+        ('covered', 'EXISTS (SELECT 1 FROM Questions'),
+        ('uncovered', 'NOT EXISTS (SELECT 1 FROM Questions'),
+        ('recent', 'GeneratedAt'),
+        ('due', 'QuestionsRefreshCountdown'),
+    ])
+    def test_each_coverage_value_actually_constrains_the_query(self, value, fragment):
+        """A coverage value that is accepted, echoed, and then ignored looks
+        like a working filter while silently returning every row."""
+        query, _ = self._facts_query(self._spy('/api/explore/facts?coverage=' + value))
+        assert fragment in query, (
+            'coverage=' + value + ' did not add its predicate: ' + fragment
+        )
+
+    def test_covered_and_uncovered_are_actual_opposites(self):
+        """Two filters that both return most of the table would look like they
+        work. Live check: 668 + 127 = 795, the whole collection."""
+        covered, _ = self._facts_query(self._spy('/api/explore/facts?coverage=covered'))
+        uncovered, _ = self._facts_query(self._spy('/api/explore/facts?coverage=uncovered'))
+        assert 'NOT EXISTS (SELECT 1 FROM Questions' in uncovered
+        assert 'NOT EXISTS (SELECT 1 FROM Questions' not in covered
+
+    def test_recently_refreshed_asks_about_generation_time_not_the_countdown(self):
+        """The countdown cannot tell 'refreshed recently' from 'never
+        refreshed': a brand new fact starts at the same 50 as one whose
+        questions were just regenerated. On live data a countdown threshold
+        matched 785 of 795 facts. Questions.GeneratedAt is the real signal,
+        and matches 7.
+        """
+        import analytics_factdari as a
+        query, _ = self._facts_query(self._spy('/api/explore/facts?coverage=recent'))
+        assert 'GeneratedAt' in query
+        assert 'QuestionsRefreshCountdown >= ' not in query, (
+            "'recently refreshed' must not be a countdown threshold"
+        )
+        assert a.REFRESH_RECENT_DAYS > 0
+
+    def test_due_for_refresh_uses_the_same_countdown_the_today_panel_shows(self):
+        import analytics_factdari as a
+        query, params = self._facts_query(self._spy('/api/explore/facts?coverage=due'))
+        assert 'QuestionsRefreshCountdown' in query
+        assert a.REFRESH_DUE_MAX in params, (
+            'the due threshold must be a bound parameter, not inlined'
+        )
+
+    def test_explanations_column_counts_only_successful_explanation_calls(self):
+        """A failed call cost money but produced no explanation, so counting
+        it would overstate how well explained a fact is."""
+        import analytics_factdari as a
+        sql = a.EXPLANATION_COUNT_SQL
+        assert "OperationType = 'EXPLANATION'" in sql
+        assert "Status = 'SUCCESS'" in sql
+
+    def test_explanation_count_is_not_scoped_through_the_left_joined_alias(self):
+        """ProfileFacts is LEFT JOINed, so pf.ProfileID is NULL for any fact
+        the profile never interacted with - and `ai.ProfileID = NULL` is never
+        true, which would report zero explanations for exactly those facts.
+        f.CreatedBy is the owning profile and is never NULL.
+        """
+        import analytics_factdari as a
+        assert 'pf.ProfileID' not in a.EXPLANATION_COUNT_SQL, (
+            'scoping the explanation count through the LEFT JOINed alias '
+            'silently zeroes it for never-reviewed facts'
+        )
+        assert 'ai.ProfileID = f.CreatedBy' in a.EXPLANATION_COUNT_SQL
+
+    @pytest.mark.parametrize("key", ['questions', 'explanations', 'refreshIn'])
+    def test_the_new_columns_are_sortable_through_the_allowlist(self, key):
+        import analytics_factdari as a
+        assert key in a.FACT_SORTS
+        payload = self._payload('/api/explore/facts?sort=' + key)
+        assert payload['sort'] == key
+
+    def test_the_new_columns_are_actually_selected(self):
+        """A sortable key whose column is never SELECTed reorders the table by
+        a number the user cannot see."""
+        query, _ = self._facts_query(self._spy('/api/explore/facts'))
+        for alias in ('AS Questions', 'AS Explanations', 'AS RefreshIn'):
+            assert alias in query, 'missing from the SELECT list: ' + alias
+
+    def test_sort_fragments_reuse_the_same_sql_as_the_select_list(self):
+        """A sort fragment that computes something subtly different from the
+        column it claims to order is a silent lie."""
+        import analytics_factdari as a
+        assert a.FACT_SORTS['questions'] == a.QUESTION_COUNT_SQL
+        assert a.FACT_SORTS['explanations'] == a.EXPLANATION_COUNT_SQL
+
+    def test_search_treats_sql_wildcards_as_literal_text(self):
+        """Without ESCAPE, a search for '100%' matches every fact, because the
+        % the user typed is a LIKE wildcard. Verified live: searching '%'
+        returned all 795 rows before this change and 18 after.
+        """
+        import analytics_factdari as a
+        query, params = self._facts_query(self._spy('/api/explore/facts?search=8%25'))
+        assert 'ESCAPE' in query.upper(), 'LIKE has no ESCAPE clause'
+        like_param = [p for p in params if isinstance(p, str) and '8' in p]
+        assert like_param, 'no LIKE parameter was bound'
+        assert a.ESCAPE_CHAR + '%' in like_param[0], (
+            'the wildcard in the search term was not escaped: ' + repr(like_param[0])
+        )
+
+    def test_the_escape_character_itself_is_escaped_first(self):
+        """Escaping the wildcards before the escape character turns a user's
+        literal backslash into an escape and swallows the next character."""
+        import analytics_factdari as a
+        typed = a.ESCAPE_CHAR + '%'
+        captured = self._spy('/api/explore/facts?search=' + quote(typed))
+        _, params = self._facts_query(captured)
+        like_param = [p for p in params if isinstance(p, str) and a.ESCAPE_CHAR in p][0]
+        expected = '%' + (a.ESCAPE_CHAR * 2) + a.ESCAPE_CHAR + '%' + '%'
+        assert like_param == expected, (
+            'unexpected escaping: ' + repr(like_param) + ' != ' + repr(expected)
+        )
+
+    def test_underscore_is_escaped_too(self):
+        """_ is LIKE's single-character wildcard, so an unescaped underscore
+        quietly widens every search that contains one."""
+        import analytics_factdari as a
+        _, params = self._facts_query(self._spy('/api/explore/facts?search=a_b'))
+        like_param = [p for p in params if isinstance(p, str) and 'a' in p][0]
+        assert a.ESCAPE_CHAR + '_' in like_param, repr(like_param)
 
 
 class TestExploreSessionsEndpoint:

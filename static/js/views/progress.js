@@ -1,12 +1,22 @@
 import { fetchJson } from '../api.js';
 import { formatDate, formatDateTime, escapeHtml, formatNumber } from '../format.js';
-import { registerChart, token } from '../charts.js';
+import { registerChart, destroyChart, token } from '../charts.js';
 import { chartFrame, setChartFallback } from '../chart-frame.js';
 import { renderTable, sortRows } from '../table.js';
 import { renderKpiStrip } from '../kpi.js';
 import { animateIn } from '../motion.js';
 
 let currentRange = '30d';
+
+// Same pair of guards as views/ai.js. renderProgress() is called both by the
+// range buttons and by app.js on every view switch, so two loads really can
+// overlap: without requestSeq a slow ALL response paints beneath a pressed 7D.
+let requestSeq = 0;
+
+// The range buttons early-return when the clicked range is already current,
+// which after a failed load leaves the pressed button - the obvious retry -
+// doing nothing.
+let lastLoadFailed = false;
 let categoriesSort = { key: 'facts', dir: 'desc' };
 let currentCategories = [];
 
@@ -57,6 +67,7 @@ function renderAchievements(ach) {
 function renderKnowledge(rows) {
   const host = document.getElementById('progress-knowledge');
   if (!host) return;
+  destroyChart('progress-knowledge');
   if (!rows.length) {
     host.innerHTML = '<p class="empty-state">Nothing learned in this range yet.</p>';
     return;
@@ -76,8 +87,6 @@ function renderKnowledge(rows) {
     height: 220,
   });
   const canvas = document.getElementById('progress-knowledge-chart');
-  const existing = Chart.getChart(canvas);
-  if (existing) existing.destroy();
   const chart = new Chart(canvas, {
     type: 'line',
     data: {
@@ -109,6 +118,7 @@ function renderKnowledge(rows) {
 function renderCategoryBar(categories) {
   const host = document.getElementById('progress-categories-bar');
   if (!host) return;
+  destroyChart('progress-categories');
   if (!categories.length) {
     host.innerHTML = '<p class="empty-state">No categories yet.</p>';
     return;
@@ -120,8 +130,6 @@ function renderCategoryBar(categories) {
     height: 200,
   });
   const canvas = document.getElementById('progress-categories-chart');
-  const existing = Chart.getChart(canvas);
-  if (existing) existing.destroy();
   const chart = new Chart(canvas, {
     type: 'bar',
     data: {
@@ -191,8 +199,18 @@ function renderHeatmap(grid) {
 }
 
 export async function renderProgress(range) {
+  const seq = ++requestSeq;
   currentRange = range || currentRange;
-  const data = await fetchJson('/api/progress?range=' + encodeURIComponent(currentRange));
+  let data;
+  try {
+    data = await fetchJson('/api/progress?range=' + encodeURIComponent(currentRange));
+  } catch (err) {
+    if (seq !== requestSeq) return null;   // stale rejection - a newer request owns the panels now
+    lastLoadFailed = true;
+    throw err;
+  }
+  if (seq !== requestSeq) return null;     // a newer request already landed - discard this one
+  lastLoadFailed = false;
   renderProgressKpis(data);
   renderKnowledge(data.knowledge);
   renderCategoryBar(data.categories);
@@ -209,7 +227,9 @@ export function initRange() {
   group.addEventListener('click', (event) => {
     const button = event.target.closest('button[data-range]');
     if (!button) return;
-    if (button.dataset.range === currentRange) return;   // already showing this range - no refetch
+    // Already showing this range - no refetch. Unless the last load failed,
+    // in which case this button is exactly the one a user retries with.
+    if (button.dataset.range === currentRange && !lastLoadFailed) return;
     const previous = currentRange;
     group.querySelectorAll('button[data-range]').forEach((b) => {
       b.setAttribute('aria-pressed', String(b === button));
