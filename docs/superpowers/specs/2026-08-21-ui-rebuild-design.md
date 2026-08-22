@@ -411,3 +411,32 @@ After any template change: **restart the Flask process, then hard-reload** (`ign
 - Spec §4.8 names 375/768/1024/1440; `components.css` has a single 900px breakpoint. Adequate for an empty shell, revisit when KPI values land.
 - Spec §4.5's "≥8px spacing between targets" is not met by `.sidebar-nav` (2px) or the bottom bar (0) — segmented-control convention, but untested.
 - `format.js` is currently imported by nothing, so only text-level tests exercise it until Phase 3.
+
+---
+
+## 9. Carried forward from Phase 3
+
+Phase 3 (Today) is complete: `/api/today` serves real data and the Today view renders a KPI strip, a 14-day activity chart, a unified activity feed and two panels. These items were found during its review, verified, and deferred.
+
+### 9.1 Two definitions of "streak" now coexist — decide before Progress ships one
+
+`/api/today` reads `GamificationProfile.CurrentStreak`, which `gamification.daily_checkin()` advances on **check-in**. `/api/chart-data` still ships `calculate_review_streak()`, which derives a streak from **`FactLogs.ReviewDate`**. They disagree whenever the widget is opened without a review, or a review happens without a check-in.
+
+Nothing is wrong today because only one is displayed. Phase 4's Progress view is likely to surface a streak too, and two different numbers labelled "streak" in one app is a defect. **Pick one definition before Phase 4 renders it**, and make the other either agree or disappear.
+
+### 9.2 `ChartFrame` is still missing — Phase 4 needs it
+
+Spec §4.1 lists `ChartFrame`; Phase 3 drew its chart directly into `.panel-body`, which sets no height, while the chart uses `responsive: true` with `maintainAspectRatio: false`. That combination inside an auto-height parent is the classic resize feedback loop. It happens to settle here because the canvas carries a `height` attribute.
+
+Phase 4 adds a heatmap and a range-selector chart. Build `ChartFrame` with an explicit bounded height rather than relying on that accident.
+
+### 9.3 `renderSimpleTable` is a temporary — Phase 5 must delete it, not extend it
+
+`views/today.js` has a minimal table renderer with none of spec §4.4's sticky header, `aria-sort`, zebra banding or keyboard sorting. It exists because Today's two panels are fixed top-10 orderings. When Phase 5 builds the real `table.js`, replace this function rather than growing it.
+
+### 9.4 Minor, optional
+
+- **Asymmetric error handling in `today_data`.** The `one()` helper guards three KPI queries with `try`/`except pyodbc.Error`; the four `fetch_query` calls below it are bare. A transient failure on `GamificationProfile` alone renders "Level 1 · 0 / 100 XP" as though it were real data, with no error state.
+- **`formatDate` parses date-only strings as UTC midnight** then reads local components. Inert in the UK (offset ≥ 0) but wrong for negative offsets. Phase 4's range-selector charts inherit it.
+- **`invalidate()` in `views/today.js` is unused** — Refresh does a full page reload. Harmless, and a reasonable seam for Phase 5's soft re-render.
+- **The JS tests are substring checks, not behavioural.** That is inherent to testing ES modules from pytest with no JS runtime. Controller browser verification is the behavioural gate and should stay that way through Phase 6.
