@@ -739,17 +739,20 @@ class TestCategoryAggregatesAreNotInflated:
 class TestTodayStreakMatchesProgress:
     def test_today_streak_comes_from_the_review_derived_source(self):
         """Spec 9.1: one definition across the app. The switch lives in
-        analytics_factdari.py's today_data, so assert THERE - views/today.js
-        already said 'streak' before the change and cannot evidence it.
+        today_data, not views/today.js.
+
+        Comments are stripped first: the block also MENTIONS
+        calculate_review_streak in a comment, and a bare substring check would
+        pass on that alone even if the real call were removed.
         """
-        import io, os
+        import io, os, re
         root = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
         src = io.open(os.path.join(root, 'analytics_factdari.py'), encoding='utf-8').read()
         start = src.index('def today_data')
         end = src.index('\n@app.route', start + 10)
-        block = src[start:end]
-        assert 'calculate_review_streak' in block, (
-            "today_data must read the review-derived streak"
+        block = re.sub(r'(?m)#.*$', '', src[start:end])
+        assert re.search(r'=\s*calculate_review_streak\s*\(', block), (
+            "today_data must CALL calculate_review_streak, not merely mention it"
         )
         assert 'CurrentStreak' not in block, (
             "the check-in streak must no longer be read here"
