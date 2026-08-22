@@ -778,9 +778,22 @@ def test_reading_summary_includes_the_ai_explanation_tile():
 
 def test_ai_view_formats_currency_at_four_decimals():
     """Per-call OpenRouter costs are fractions of a cent; 2dp renders them
-    all as 0.00 (spec 7, Phase 1 finding)."""
+    all as 0.00 (spec 7, Phase 1 finding).
+
+    A whole-file `"formatCurrency" in src` check is satisfied by the import
+    line alone (`import { ... formatCurrency } from '../format.js'`) - a
+    mutant that replaces every `formatCurrency(` call site with `String(`
+    would leave the import untouched and stay green, while every cost in
+    the view renders unformatted - the exact Phase 1 defect this test's
+    docstring cites. Count call sites (the `(` distinguishes a call from
+    the bare identifier in the import) instead of checking the identifier
+    is merely mentioned somewhere in the file."""
     src = _strip_comments(_src("views/ai.js"))
-    assert "formatCurrency" in src
+    call_sites = src.count("formatCurrency(")
+    assert call_sites >= 5, (
+        f"expected formatCurrency( to be called at multiple render sites "
+        f"(KPI tile, cost chart, category chart, tables), found {call_sites}"
+    )
 
 
 def test_ai_view_escapes_database_content():
@@ -789,9 +802,22 @@ def test_ai_view_escapes_database_content():
 
 
 def test_ai_cost_chart_datasets_carry_their_token():
-    """Without factdariToken a dataset keeps its construction-time colour."""
+    """Without factdariToken a dataset keeps its construction-time colour
+    through a theme toggle.
+
+    A whole-file `src.count("factdariToken") >= 2` check is satisfied by
+    the file's three tags total (2 in renderCostChart's Cost/Tokens
+    datasets + 1 in renderCategoryChart's Cost dataset) - so a mutant that
+    strips the Cost series' own tag inside renderCostChart still leaves the
+    file-wide count at 2 (via renderCostChart's remaining Tokens tag plus
+    renderCategoryChart's tag) and stays green, while the Cost line itself
+    keeps its construction-time colour through a theme toggle. Scope the
+    window to renderCostChart and require both of its own tags there."""
     src = _strip_comments(_src("views/ai.js"))
-    assert src.count("factdariToken") >= 2, "both cost and token series must be tagged"
+    block = _fn_block(src, "function renderCostChart")
+    assert block.count("factdariToken") >= 2, (
+        "both the Cost and Tokens series in renderCostChart must be tagged"
+    )
 
 
 def test_ai_view_shows_an_error_state_across_all_panels():

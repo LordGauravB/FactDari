@@ -292,6 +292,7 @@ class FactDariApp:
         self.root.option_add('*TCombobox*Listbox*Background', self.SURFACE)
         self.root.option_add('*TCombobox*Listbox*Foreground', self.INK)
         self.root.option_add('*TCombobox*Listbox*selectBackground', self.SUCCESS)
+        self.root.option_add('*TCombobox*Listbox*selectForeground', self.ON_FILL)
         
         # Main content area
         self.content_frame = tk.Frame(self.root, bg=self.GROUND)
@@ -3488,7 +3489,7 @@ class FactDariApp:
         
         cat_listbox = tk.Listbox(scroll_frame, height=15, width=30, font=self.NORMAL_FONT,
                               yscrollcommand=scrollbar.set, bg=self.SURFACE, fg=self.INK,
-                              selectbackground=self.SUCCESS, selectforeground=self.INK)
+                              selectbackground=self.SUCCESS, selectforeground=self.ON_FILL)
         cat_listbox.pack(side="left", fill="both", expand=True)
         
         scrollbar.config(command=cat_listbox.yview)

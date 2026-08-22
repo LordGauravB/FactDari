@@ -184,8 +184,15 @@ def test_explore_view_no_longer_shows_the_phase_placeholder():
 
 
 def test_ai_view_has_its_panel_containers():
+    """Checked only 5 of the AI view's containers, omitting the entire
+    By-category panel (ai-category, ai-category-chart, ai-category-note)
+    and the range selector (ai-range) - so deleting that whole panel, the
+    one promoted to full width later in this phase, left the suite green.
+    Assert every container id the AI view actually renders into."""
     src = _template()
-    for container in ("ai-kpis", "ai-cost", "ai-operations", "ai-latency", "ai-recent"):
+    for container in ("ai-range", "ai-kpis", "ai-cost", "ai-operations",
+                       "ai-category-chart", "ai-category", "ai-category-note",
+                       "ai-latency", "ai-recent"):
         assert f'id="{container}"' in src, f"missing container: {container}"
 
 

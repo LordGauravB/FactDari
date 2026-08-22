@@ -1086,9 +1086,10 @@ class TestWidgetFilledControlsMeetAA:
         assert ratio >= 4.5, f"on_fill on {fill} is {ratio:.2f}:1"
 
     def test_no_filled_control_still_paints_ink(self):
-        """Every bg=self.<FILL> button (accent/success/danger/warning, and
-        ink_muted — a muted fill is still a filled control) must use
-        fg=self.ON_FILL, not fg=self.INK.
+        """Every bg=self.<FILL> or selectbackground=self.<FILL> control
+        (accent/success/danger/warning, and ink_muted — a muted fill is
+        still a filled control) must pair with fg=self.ON_FILL /
+        selectforeground=self.ON_FILL, not the INK variant.
 
         Comments are stripped first (via tokenize, so string literals
         containing '#' are untouched) and each candidate is checked against
@@ -1104,6 +1105,22 @@ class TestWidgetFilledControlsMeetAA:
         fg=self.INK_MUTED can never be mistaken for the forbidden fg=self.INK
         (the same class of bug as an 'ai-category' substring matching inside
         'ai-category-chart').
+
+        A second pass at spec 7.1 found the vocabulary above too narrow: the
+        Manage-Categories listbox pairs selectbackground=self.SUCCESS with
+        selectforeground=self.INK (2.07:1, the worst ratio in the whole 7.1
+        table) — neither token contains a bare 'bg=' or 'fg=' substring, so
+        the original scan walked right past it. That pair is checked in its
+        own loop below rather than folded into the bg=/fg= alternation: a
+        Listbox legitimately carries both a base bg=self.SURFACE,
+        fg=self.INK pair (correct — INK on SURFACE passes AA) and a
+        select* pair in the same constructor call, so matching
+        'selectbackground' but checking for a bare 'fg=self.INK' would flag
+        the correct base pair as an offender. activebackground/
+        activeforeground/highlightbackground are not included: factdari.py
+        never pairs any of them with a fill colour (the one
+        activebackground use is bg=self.GROUND, not a fill), so adding
+        those tokens would only be dead pattern-matching.
         """
         import re
 
@@ -1114,4 +1131,40 @@ class TestWidgetFilledControlsMeetAA:
             if re.search(r'fg=self\.INK\b', statement):
                 line = source[:match.start()].count('\n') + 1
                 offenders.append(line)
+        for match in re.finditer(r'selectbackground=self\.(?:ACCENT|SUCCESS|DANGER|WARNING|INK_MUTED)\b', source):
+            statement = _enclosing_call_statement(source, match.start())
+            if re.search(r'selectforeground=self\.INK\b', statement):
+                line = source[:match.start()].count('\n') + 1
+                offenders.append(line)
         assert offenders == [], f"filled controls still using INK at lines {offenders}"
+
+    def test_option_add_select_background_pairs_with_on_fill_foreground(self):
+        """The category dropdown styles its popup listbox via
+        root.option_add(...) rather than widget constructor kwargs — a
+        different shape entirely from the bg=/fg= calls above (two separate
+        statements, not one call), so it needs its own check.
+
+        Whenever '*<path>selectBackground' is option_add'd to a fill colour,
+        the matching '*<path>selectForeground' must be option_add'd to
+        self.ON_FILL. Before the fix, only selectBackground was set, so the
+        highlighted dropdown item fell back to fg=self.INK (2.07:1) or the
+        platform default white (2.54:1) — both fail AA.
+        """
+        import re
+
+        source = _blank_out_comments(_factdari_source())
+        fill_pattern = re.compile(
+            r"option_add\(\s*'([^']*?)selectBackground'\s*,\s*self\."
+            r"(?:ACCENT|SUCCESS|DANGER|WARNING|INK_MUTED)\b")
+        missing = []
+        for match in fill_pattern.finditer(source):
+            prefix = match.group(1)
+            fg_pattern = re.compile(
+                r"option_add\(\s*'" + re.escape(prefix) + r"selectForeground'"
+                r"\s*,\s*self\.ON_FILL\b")
+            if not fg_pattern.search(source):
+                line = source[:match.start()].count('\n') + 1
+                missing.append(line)
+        assert missing == [], (
+            f"option_add selectBackground at lines {missing} has no matching "
+            f"selectForeground pinned to self.ON_FILL")

@@ -1120,10 +1120,14 @@ class TestExploreTimingEndpoint:
         """A failed call has no reading time; a question-generation call has no
         reader. Only successful EXPLANATION rows carry a meaningful duration.
 
-        Bounded to explore_timing itself (same reasoning as the category/
-        questions source-inspection tests below): explore_timing is the last
-        route in the file, so the boundary is the next top-level def rather
-        than the next `@app.route`, which does not recur after this function.
+        The window spans from explore_timing through ai_data (Phase 6 Task 3
+        added ai_data after explore_timing, so ai_data - not explore_timing -
+        is now the last route in the file): the boundary is the next
+        top-level def (calculate_review_streak) rather than the next
+        `@app.route`, which does not recur after ai_data. The window covering
+        both functions is harmless here because 'FROM AIUsageLogs' is
+        anchored with .index(), which finds explore_timing's own occurrence
+        (the one this test targets) first, before ai_data's later ones.
 
         Anchored on 'FROM AIUsageLogs' rather than 'ReadingDurationSec': the
         latter is also a substring of QuestionLogs' own
@@ -1284,6 +1288,38 @@ class TestAIEndpoint:
         for query, _ in captured:
             assert 'DROP TABLE' not in query.upper()
 
+    def test_every_aiusagelogs_query_is_scoped_by_profile(self):
+        """Spec 2.5 / CLAUDE.md make profile scoping an invariant, and
+        today/explore-sessions/explore-timing each have a scoping test for
+        their own queries. /api/ai is the last endpoint and had none: deleting
+        `ProfileID = ?` from all eight of its queries left the suite green,
+        which would silently blend another profile's AI spend into these
+        KPIs. Behavioural, not source-inspection - the query text alone
+        proves nothing about which bound parameter actually reaches SQL, so
+        this spies on fetch_query and asserts on what was actually captured,
+        same as test_actions_query_is_scoped_by_profile_via_review_sessions
+        above."""
+        import re
+        import analytics_factdari as a
+        captured = []
+
+        def spy(query, params=None):
+            captured.append((query, params))
+            return []
+
+        with patch.object(a, 'fetch_query', side_effect=spy), \
+             patch.object(a, 'get_default_profile_id', return_value=42):
+            a.app.config['TESTING'] = True
+            a.app.test_client().get('/api/ai')
+        ai_queries = [(q, p) for q, p in captured if 'AIUsageLogs' in q]
+        assert len(ai_queries) >= 8, (
+            f"expected at least 8 AIUsageLogs queries, got {len(ai_queries)}")
+        for query, params in ai_queries:
+            assert re.search(r'\bProfileID\s*=\s*\?', query), (
+                f"query missing a ProfileID filter: {query[:120]!r}")
+            assert 42 in (params or ()), (
+                f"ProfileID param not bound to the query: {query[:120]!r}")
+
     def test_kpis_and_latency_are_null_with_zero_samples(self):
         """An average/rate over zero rows is undefined, not zero - reporting
         0 would read as 'instant, all failed' rather than 'no data yet'."""
@@ -1330,11 +1366,16 @@ class TestAIEndpoint:
         assert 'Science' in categories
 
     def test_by_category_sql_coalesces_null_category_to_the_deleted_marker(self):
+        """Bounded to ai_data itself: ai_data is now the last route in the
+        file (Phase 6 Task 3 added it after explore_timing), so the boundary
+        is the next top-level def (calculate_review_streak) rather than the
+        next `@app.route`, which does not recur after this function - the
+        same reasoning as explore_timing's own source-inspection tests."""
         import io, os, re
         root = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
         src = io.open(os.path.join(root, 'analytics_factdari.py'), encoding='utf-8').read()
         start = src.index('def ai_data')
-        end = src.index('\n@app.route', start + 10) if '\n@app.route' in src[start:] else len(src)
+        end = src.index('\ndef calculate_review_streak', start + 10)
         block = re.sub(r'(?m)#.*$', '', src[start:end])
         assert "COALESCE(c.CategoryName, '(deleted)')" in block
 
@@ -1345,7 +1386,7 @@ class TestAIEndpoint:
         root = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
         src = io.open(os.path.join(root, 'analytics_factdari.py'), encoding='utf-8').read()
         start = src.index('def ai_data')
-        end = src.index('\n@app.route', start + 10) if '\n@app.route' in src[start:] else len(src)
+        end = src.index('\ndef calculate_review_streak', start + 10)
         block = re.sub(r'(?m)#.*$', '', src[start:end])
         anchor = block.index("'(deleted)'")
         category_block = block[max(0, anchor - 100):anchor + 500]
@@ -1359,7 +1400,7 @@ class TestAIEndpoint:
         root = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
         src = io.open(os.path.join(root, 'analytics_factdari.py'), encoding='utf-8').read()
         start = src.index('def ai_data')
-        end = src.index('\n@app.route', start + 10) if '\n@app.route' in src[start:] else len(src)
+        end = src.index('\ndef calculate_review_streak', start + 10)
         block = re.sub(r'(?m)#.*$', '', src[start:end])
         summary = block[:block.index('byCategory')] if 'byCategory' in block else block
         assert 'FactID IS NOT NULL' not in summary, (
@@ -1375,7 +1416,7 @@ class TestAIEndpoint:
         root = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
         src = io.open(os.path.join(root, 'analytics_factdari.py'), encoding='utf-8').read()
         start = src.index('def ai_data')
-        end = src.index('\n@app.route', start + 10) if '\n@app.route' in src[start:] else len(src)
+        end = src.index('\ndef calculate_review_streak', start + 10)
         block = re.sub(r'(?m)#.*$', '', src[start:end])
         assert 'FactContentSnapshot' in block
         assert "'Deleted Fact'" in block
