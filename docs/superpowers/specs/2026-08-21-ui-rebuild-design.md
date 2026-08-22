@@ -440,3 +440,39 @@ Phase 4 adds a heatmap and a range-selector chart. Build `ChartFrame` with an ex
 - **`formatDate` parses date-only strings as UTC midnight** then reads local components. Inert in the UK (offset ≥ 0) but wrong for negative offsets. Phase 4's range-selector charts inherit it.
 - **`invalidate()` in `views/today.js` is unused** — Refresh does a full page reload. Harmless, and a reasonable seam for Phase 5's soft re-render.
 - **The JS tests are substring checks, not behavioural.** That is inherent to testing ES modules from pytest with no JS runtime. Controller browser verification is the behavioural gate and should stay that way through Phase 6.
+
+---
+
+## 10. Carried forward from Phase 4
+
+Phase 4 (Progress) is complete. The streak question §9.1 raised is settled — review-derived across the app. These items were found during review, verified, and deferred.
+
+### 10.1 Test-suite integrity — mutation-test every source-inspection test
+
+**Five newly-added tests could not fail.** A reviewer proved it by injecting four real regressions simultaneously — deleting the `borderColor` re-resolution, deleting the heatmap's per-cell hidden count span, turning the heatmap `<table>` into a `<div>`, and stripping every `escapeHtml` call from `chart-frame.js` — and all 115 JS/CSS tests still passed. Every cause was the same shape: an identifier satisfied by a comment, an import line, a `<caption>`, or a neighbouring function that happened to fall inside the window.
+
+All five are repaired and mutation-verified. **The standing rule for Phases 5–6: any test asserting on file contents must be mutation-tested before its task is marked complete** — break the thing it guards, confirm red, restore. Three separate instances of this failure mode have now occurred across Phases 2, 3 and 4. Asserting on source text is inherently weak; only mutation makes a green run mean anything.
+
+### 10.2 Two "Reviews" definitions sit one panel apart — Phase 5
+
+Category mastery's `Reviews` column is `SUM(ProfileFacts.PersonalReviewCount)` — every view including timed-out ones, active categories only. The Review rhythm heatmap immediately below counts `FactLogs` rows with `TimedOut = 0`, lifetime, all categories. They will not reconcile and nothing says so. Either align them or add a panel note. This is the same class as the "Reviewed today" defect §7 records — it keeps recurring because overlapping numbers are computed by separate queries.
+
+### 10.3 Today's canvas is still not in a `ChartFrame` — Phase 5
+
+`ChartFrame` genuinely breaks the resize feedback loop §9.2 described, but it is opt-in and Today was never retrofitted: `templates/analytics_factdari.html` still has a bare `<canvas height="120">` inside an auto-height `.panel-body` — the exact accident §9.2 named. Retrofit it, and prefer making `ChartFrame` the only way a chart gets created.
+
+### 10.4 Phase 5 now has **two** bespoke table renderers to replace
+
+§9.3 said Phase 5 must replace `renderSimpleTable` rather than extend it. Phase 4 added a second one, `renderCategoryTable` in `views/progress.js`. The mastery table is the one that most needs `aria-sort` and real sorting, so budget for both call sites.
+
+### 10.5 Minor, optional
+
+- **The knowledge chart's x-axis is categorical, listing only days that have data.** Range=ALL with 23 points spanning a year renders a January burst and an August trickle as evenly spaced. Zero-filling the window would also retire the "not enough data" special case §9 introduced.
+- **It is titled "Knowledge over time" but plots per-day deltas**; the pre-rebuild chart drew a cumulative line. Consider cumulative, or retitle.
+- **`chart_data`'s `knownFactsCount` still carries the unscoped query** that was fixed in `today_data` and again in the Progress series. Currently unconsumed, but a landmine for Phase 5 reuse.
+- **Chart instances leak on tab re-visits.** Re-rendering replaces the canvas via `innerHTML`, so `Chart.getChart(canvas)` is always undefined and the old instance is never destroyed; `showView` calls `renderProgress()` on every visit. Harmless today (animation is off) — add `unregisterChart` plus a destroy on re-render.
+- **The ~18-line London-date coercion block is duplicated verbatim** in `today_data` and `progress_data`. Phase 5's Explore ranges will want it a third time; extract it.
+- **A `/api/progress` failure only messages `#progress-knowledge`**; the other four panels stay blank or stale.
+- **The Progress KPI strip duplicates two Today tiles** (Review streak, Known). §2.1 says the strip appears only on Today and §2.2's IA lists none. Accept as a deviation or drop those two tiles.
+- **The achievement grid from §2.2 is missing** — only the recent-unlocks feed shipped. That also leaves §4.6's "unlocked tiles use `surface_sunken`, the only fill in the system" unexercised.
+- One repaired test keys on the `forEach` parameter name `set` in `charts.js`; a harmless rename would break it.
