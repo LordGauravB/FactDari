@@ -157,6 +157,16 @@ def test_touch_targets_meet_the_minimum():
     assert "44px" in _src("components.css")
 
 
+def test_sortable_headers_meet_the_touch_target_minimum():
+    """A sortable th is an interactive control, not decoration (spec 4.5)."""
+    src = _strip_comments(_src("components.css"))
+    block = re.search(r"\.data-table th\[aria-sort\]\s*\{([^}]*)\}", src)
+    assert block, ".data-table th[aria-sort] rule not found"
+    assert re.search(r"height\s*:\s*44px", block.group(1)), (
+        "sortable headers must be at least 44px tall"
+    )
+
+
 def test_table_scroll_region_is_bounded_so_sticky_headers_work():
     """position: sticky needs a scrolling ancestor with a bounded height.
 

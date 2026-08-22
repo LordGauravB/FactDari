@@ -293,6 +293,7 @@
 .data-table th[aria-sort] {
   cursor: pointer;
   user-select: none;
+  height: 44px;              /* interactive control: spec 4.5 minimum */
 }
 
 .data-table th[aria-sort="ascending"],

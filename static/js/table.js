@@ -11,7 +11,9 @@ export function sortRows(rows, key, dir) {
     if (x === y) return 0;
     if (x === null || x === undefined) return 1;   // blanks last, either direction
     if (y === null || y === undefined) return -1;
-    if (typeof x === 'number' && typeof y === 'number') return (x - y) * factor;
+    const xNum = typeof x === 'number' ? x : (typeof x === 'string' && x.trim() !== '' ? Number(x) : NaN);
+    const yNum = typeof y === 'number' ? y : (typeof y === 'string' && y.trim() !== '' ? Number(y) : NaN);
+    if (!Number.isNaN(xNum) && !Number.isNaN(yNum)) return (xNum - yNum) * factor;
     return String(x).localeCompare(String(y)) * factor;
   });
 }

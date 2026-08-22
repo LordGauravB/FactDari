@@ -385,3 +385,12 @@ def test_bespoke_table_renderers_are_gone():
         assert "function renderSimpleTable" not in src, f"{name} still has renderSimpleTable"
         assert "function renderCategoryTable" not in src, f"{name} still has renderCategoryTable"
         assert "renderTable" in src, f"{name} must use table.js"
+
+
+def test_sort_rows_compares_numeric_strings_numerically():
+    """'10' must not sort before '9'. Task 3's facts table has numeric columns."""
+    src = _strip_comments(_src("table.js"))
+    block = _fn_block(src, "export function sortRows")
+    assert "Number(" in block and "isNaN" in block.replace("Number.isNaN", "isNaN"), (
+        "sortRows must coerce numeric strings before comparing"
+    )
