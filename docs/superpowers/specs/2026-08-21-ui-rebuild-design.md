@@ -1010,3 +1010,74 @@ left it green. Scoped to the datasets array.
 All seven routes 200. Cross-checks hold: the cumulative series ends at 104,
 which is the Known KPI; 80 achievement tiles, 18 unlocked; 795 facts added
 across all time, matching `totalFacts`.
+
+---
+
+## 17. The last item — a real time axis
+
+§16.5 left one thing open: the knowledge chart's x-axis was a list of labels
+rather than a time scale.
+
+### 17.1 Why it needed an adapter, and why not the usual one
+
+Chart.js ships **no date adapter**. A `type: 'time'` scale without one does
+not error — it silently degrades to a linear scale over raw timestamps, which
+is worse than the category axis it replaced.
+
+The standard answer is `chartjs-adapter-date-fns`, which means vendoring
+date-fns too: a large dependency whose entire purpose is locale-aware
+formatting. That is precisely what this project forbids — the `toLocaleString`
+ban exists because en-US month-first format leaked into a UK-format UI.
+Vendoring a locale library to format chart axes would reintroduce the problem
+through the one surface not yet covered by it.
+
+[static/js/time-adapter.js](static/js/time-adapter.js) implements the six
+functions Chart.js calls (`parse`, `format`, `add`, `diff`, `startOf`,
+`endOf`) in about 100 lines, formats every tick and tooltip through
+`formatDate`, and adds nothing to the offline footprint.
+
+Three details that matter:
+
+- **`add` uses `setDate`, not `+ 86400000`.** A day is not always 86,400,000
+  milliseconds. Adding a fixed day across a DST boundary lands an hour out and
+  every later tick drifts.
+- **`diff('day')` measures between local midnights.** A naive
+  `(max - min) / 86400000` across a transition returns 30.958 instead of 31.
+- **`parse` treats a bare `YYYY-MM-DD` as the local calendar day**, matching
+  `format.js`. If the two disagreed, a tick and its tooltip would disagree
+  about which day a point is on.
+
+### 17.2 `minUnit: 'day'` is load-bearing
+
+Without it, a 7-day range fits inside twelve hourly ticks and Chart.js picks
+them — producing `00:00, 13:00, 02:00, 15:00`. That is not out of order: it is
+six different days each rendered as a time of day. The data is one point per
+calendar day, so the scale must never go below one.
+
+### 17.3 Facts added moved too
+
+Converting only the knowledge chart left the two Progress panels labelling the
+same date domain two different ways, one panel above the other — an
+inconsistency this change introduced. Both are on the same scale now, and
+their tick sets are asserted to match.
+
+### 17.4 A source test of mine that could not fail
+
+`test_no_third_party_date_adapter_is_vendored` asserted `"formatDate" in
+adapter`. Replacing the import with a local `const formatDate = (d) =>
+d.toISOString()` satisfies that substring while doing the opposite of what the
+test exists to guarantee — the identifier-anywhere failure mode from §12.2
+cause 1, for the third time in this project. It now matches the import line.
+
+The behavioural half was never in doubt: `tests/js/time-adapter.test.mjs`
+asserts the returned string, and that test killed the same mutant.
+
+### 17.5 Verification
+
+690 Python tests, 43 JavaScript across two timezones (28 → 43 with the adapter
+suite). 12 mutants this batch, all killed by real assertion failures.
+
+Live, on the real data: all four ranges resolve to a `day` unit with sensible
+ticks (7D gives every day; ALL gives `22 Dec, 12 Jan, 02 Feb …`), the tooltip
+reads `20-02-2026`, the knowledge and facts-added axes produce identical tick
+sets, and the Today, Explore and AI charts remain on category scales, untouched.

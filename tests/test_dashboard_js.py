@@ -424,6 +424,62 @@ def test_sessions_table_paginates():
     )
 
 
+def test_the_time_adapter_is_installed_before_any_chart_exists():
+    """A `type: 'time'` scale is inert without a date adapter, and Chart.js
+    ships none - the axis silently renders as a linear scale over raw
+    timestamps. Installing it after the first chart is constructed is the
+    same failure with extra steps."""
+    src = _strip_comments(_src("app.js"))
+    assert "installTimeAdapter()" in src, "the adapter is never installed"
+    assert src.index("installTimeAdapter()") < src.index("applyChartDefaults()"), (
+        "the adapter must be installed before chart setup"
+    )
+
+
+def test_no_third_party_date_adapter_is_vendored():
+    """The usual answer is chartjs-adapter-date-fns plus date-fns - a large
+    dependency whose whole job is locale-aware formatting, which is exactly
+    what this project bans. The adapter is ours and formats through
+    formatDate, so the UK-format guarantee survives into chart axes."""
+    import os
+    vendor = os.path.join(REPO_ROOT, "static", "vendor")
+    names = [n.lower() for n in os.listdir(vendor)]
+    for banned in ("date-fns", "luxon", "moment", "dayjs", "adapter"):
+        assert not any(banned in n for n in names), (
+            "a third-party date library appeared in static/vendor: " + str(names)
+        )
+    adapter = _strip_comments(_src("time-adapter.js"))
+    # Matched on the IMPORT line, not the bare identifier: a local
+    # `const formatDate = ...` doing something else entirely would satisfy a
+    # substring check while quietly reintroducing the format this exists to
+    # prevent. (The behavioural half lives in tests/js/time-adapter.test.mjs,
+    # which asserts the output string itself.)
+    imports = [ln for ln in adapter.splitlines() if ln.startswith("import ")]
+    assert any("formatDate" in ln and "./format.js" in ln for ln in imports), (
+        "the adapter must import formatDate from format.js, so chart axes "
+        "inherit the same UK date format as everything else: " + str(imports)
+    )
+
+
+def test_both_progress_time_charts_share_one_axis_type():
+    """The knowledge and facts-added panels sit stacked over the same date
+    domain. A time axis on one and a category axis on the other labels the
+    same span two different ways, one panel apart."""
+    src = _strip_comments(_src("views/progress.js"))
+    for fn in ("function renderKnowledge", "function renderFactsAdded"):
+        block = _fn_block(src, fn)
+        assert "type: 'time'" in block, fn + " is not on a time scale"
+        assert "minUnit: 'day'" in block, (
+            fn + " must pin the minimum unit to a day - the data is one point "
+            "per calendar day, and without this a 7-day range fits inside 12 "
+            "hourly ticks and renders six different days as times of day"
+        )
+        assert "labels: rows.map((r) => r.date)" in block, (
+            fn + " must pass raw ISO dates: a time scale cannot parse "
+            "formatDate output, and '22-08-2026' is not a date to any parser"
+        )
+
+
 def test_uk_date_format_is_day_first():
     """DD-MM-YYYY, not MM-DD-YYYY or ISO."""
     src = _src("format.js")

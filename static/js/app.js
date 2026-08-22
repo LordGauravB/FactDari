@@ -1,5 +1,6 @@
 import { initTheme } from './theme.js';
 import { applyChartDefaults, restyleAllCharts } from './charts.js';
+import { installTimeAdapter } from './time-adapter.js';
 import { renderToday, showLoadError } from './views/today.js';
 import { renderProgress, initRange, showProgressLoadError } from './views/progress.js';
 import { renderExplore, initExploreControls, showExploreLoadError } from './views/explore.js';
@@ -60,6 +61,9 @@ function currentViewFromHash() {
 
 export function boot() {
   initTheme();
+  // Before applyChartDefaults and before any chart exists: a time scale is
+  // inert without an adapter, and Chart.js ships none.
+  installTimeAdapter();
   applyChartDefaults();
   document.addEventListener('factdari:themechange', restyleAllCharts);
 

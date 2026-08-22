@@ -126,7 +126,10 @@ function renderKnowledge(rows, truncated) {
   const chart = new Chart(canvas, {
     type: 'line',
     data: {
-      labels: rows.map((r) => formatDate(r.date)),
+      // Raw ISO dates, NOT formatDate output: a time scale parses these, and
+      // "22-08-2026" is not a date to any parser. The adapter renders them
+      // back through formatDate for display, so nothing user-facing changes.
+      labels: rows.map((r) => r.date),
       // One series only. "Added per day" used to share this axis, and because
       // it is a small daily count it dragged the scale down to zero - which
       // flattened a running total of ~104 into a straight line at the top of
@@ -143,8 +146,28 @@ function renderKnowledge(rows, truncated) {
       maintainAspectRatio: false,
       plugins: { legend: { display: false } },
       scales: {
-        x: { grid: { display: false }, border: { display: false },
-             ticks: { maxRotation: 0, autoSkip: true, maxTicksLimit: 12 } },
+        // A real time scale, not a list of labels. The series is zero-filled
+        // so spacing was already uniform; what this changes is TICK CHOICE -
+        // Chart.js lands ticks on month and week boundaries instead of every
+        // Nth row, so the ALL range reads "Jan 2026, Feb 2026, ..." rather
+        // than whichever 12 dates happened to fall at even indices. It also
+        // keeps the axis honest if the series ever stops being contiguous
+        // (MAX_SERIES_POINTS truncation, or a future change to the query).
+        //
+        // The adapter is ours - static/js/time-adapter.js - so every tick and
+        // tooltip formats through formatDate and stays UK-format.
+        x: {
+          type: 'time',
+          // minUnit day: the data is one point per calendar day, so an hour
+          // scale has nothing to say. Without it a 7-day range fits inside
+          // 12 hourly ticks and Chart.js picks them - producing "00:00,
+          // 13:00, 02:00, 15:00", which is not out of order, it is six
+          // different days all rendered as a time of day.
+          time: { unit: undefined, minUnit: 'day', tooltipFormat: 'dd-MM-yyyy' },
+          grid: { display: false },
+          border: { display: false },
+          ticks: { maxRotation: 0, autoSkip: true, maxTicksLimit: 12 },
+        },
         // NOT beginAtZero: a running total that starts at 103 would spend
         // 97% of the axis on empty space and flatten every real movement.
         y: { border: { display: false }, grid: { color: token('border') },
@@ -182,7 +205,8 @@ function renderFactsAdded(rows) {
   const chart = new Chart(canvas, {
     type: 'bar',
     data: {
-      labels: rows.map((r) => formatDate(r.date)),
+      // Raw ISO, parsed by the time scale below - see renderKnowledge.
+      labels: rows.map((r) => r.date),
       datasets: [{
         label: 'Facts added',
         data: rows.map((r) => r.added),
@@ -196,8 +220,17 @@ function renderFactsAdded(rows) {
       maintainAspectRatio: false,
       plugins: { legend: { display: false } },
       scales: {
-        x: { grid: { display: false }, border: { display: false },
-             ticks: { maxRotation: 0, autoSkip: true, maxTicksLimit: 12 } },
+        // Same time scale as the chart directly above it. These two panels
+        // share a date domain and sit stacked, so a categorical axis here
+        // against a time axis there would label the same span two different
+        // ways one panel apart.
+        x: {
+          type: 'time',
+          time: { minUnit: 'day', tooltipFormat: 'dd-MM-yyyy' },
+          grid: { display: false },
+          border: { display: false },
+          ticks: { maxRotation: 0, autoSkip: true, maxTicksLimit: 12 },
+        },
         y: { beginAtZero: true, border: { display: false },
              grid: { color: token('border') }, ticks: { precision: 0 } },
       },
