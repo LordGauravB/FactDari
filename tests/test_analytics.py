@@ -860,3 +860,25 @@ class TestExploreFactsEndpoint:
         """OFFSET -50 is a SQL error, and page=-1 is one keystroke away."""
         payload = self._payload('/api/explore/facts?page=-5')
         assert payload['page'] >= 0
+
+    def test_days_since_sorts_by_the_computed_count_not_the_raw_date(self):
+        """Ascending by LastViewedByUser is descending by days-since, which
+        inverts what the column header promises."""
+        import analytics_factdari as a
+        assert 'DATEDIFF' in a.FACT_SORTS['daysSince'], (
+            "daysSince must sort by the computed day-count"
+        )
+        assert 'LastViewedByUser' not in a.FACT_SORTS['daysSince'].replace('DATEDIFF(day, pf.LastViewedByUser', ''), (
+            "it must not fall back to the raw date"
+        )
+
+    def test_null_sort_values_order_last_in_both_directions(self):
+        import io, os
+        root = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+        src = io.open(os.path.join(root, 'analytics_factdari.py'), encoding='utf-8').read()
+        start = src.index('def explore_facts')
+        end = src.index('\ndef calculate_review_streak', start + 10)
+        block = src[start:end]
+        assert 'IS NULL THEN 1 ELSE 0 END' in block, (
+            "never-viewed facts must sort last, not first"
+        )

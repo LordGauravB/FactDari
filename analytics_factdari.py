@@ -2047,7 +2047,9 @@ FACT_SORTS = {
     'content': 'f.Content',
     'category': 'c.CategoryName',
     'reviews': 'COALESCE(pf.PersonalReviewCount, 0)',
-    'daysSince': 'pf.LastViewedByUser',
+    # The computed day-count, not the raw date: ascending by date is
+    # descending by days-since, which inverts the column header's meaning.
+    'daysSince': 'DATEDIFF(day, pf.LastViewedByUser, dbo.LondonNow())',
 }
 FACT_STATUSES = ('all', 'known', 'favorite', 'unseen')
 FACTS_PAGE_SIZE = 50
@@ -2118,7 +2120,8 @@ def explore_facts():
             CASE WHEN pf.LastViewedByUser IS NULL THEN NULL
                  ELSE DATEDIFF(day, pf.LastViewedByUser, dbo.LondonNow()) END AS DaysSince
         {base_from}
-        ORDER BY {order_by} {direction.upper()}, f.FactID
+        ORDER BY CASE WHEN {order_by} IS NULL THEN 1 ELSE 0 END,
+                 {order_by} {direction.upper()}, f.FactID
         OFFSET ? ROWS FETCH NEXT ? ROWS ONLY
     """, tuple(params) + (offset, FACTS_PAGE_SIZE)) or []
 
