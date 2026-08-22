@@ -1,5 +1,6 @@
 import { initTheme } from './theme.js';
 import { applyChartDefaults, restyleAllCharts } from './charts.js';
+import { renderToday } from './views/today.js';
 
 export const VIEWS = ['today', 'progress', 'explore', 'ai'];
 
@@ -28,6 +29,12 @@ export function boot() {
 
   showView(currentViewFromHash()) || showView(VIEWS[0]);
   window.addEventListener('hashchange', () => showView(currentViewFromHash()));
+
+  renderToday().catch((err) => {
+    console.error('FactDari: could not load Today', err);
+    const host = document.getElementById('today-kpis');
+    if (host) host.innerHTML = '<p class="empty-state">Could not load today’s data.</p>';
+  });
 
   const refresh = document.getElementById('refresh');
   if (refresh) {

@@ -58,7 +58,29 @@
           <h2>Today</h2>
           <span class="spacer"></span>
         </div>
-        <p class="empty-state">This view is built in Phase 3.</p>
+
+        <div class="kpi-strip" id="today-kpis"></div>
+
+        <div class="panel">
+          <div class="panel-head"><h3>Review activity</h3><span class="spacer"></span></div>
+          <div class="panel-body"><canvas id="today-activity" height="120"></canvas></div>
+        </div>
+
+        <div class="panel-grid">
+          <div class="panel">
+            <div class="panel-head"><h3>Due for refresh</h3><span class="spacer"></span></div>
+            <div class="panel-body"><div class="table-scroll" id="today-due"></div></div>
+          </div>
+          <div class="panel">
+            <div class="panel-head"><h3>Categories viewed today</h3><span class="spacer"></span></div>
+            <div class="panel-body"><div class="table-scroll" id="today-categories"></div></div>
+          </div>
+        </div>
+
+        <div class="panel">
+          <div class="panel-head"><h3>Recent activity</h3><span class="spacer"></span></div>
+          <div class="panel-body"><div class="feed" id="today-feed"></div></div>
+        </div>
       </section>
 
       <section class="view" id="view-progress" data-view="progress" hidden>

@@ -124,3 +124,16 @@ def test_old_bundle_is_gone():
     assert not os.path.exists(os.path.join(REPO_ROOT, "static", "js", "analytics.js")), (
         "analytics.js is superseded by the module set"
     )
+
+
+def test_today_view_has_its_panel_containers():
+    src = _template()
+    for container in ("today-kpis", "today-activity", "today-feed",
+                      "today-due", "today-categories"):
+        assert f'id="{container}"' in src, f"missing container: {container}"
+
+
+def test_today_view_no_longer_shows_the_phase_placeholder():
+    src = _template()
+    today = src[src.index('id="view-today"'):src.index('id="view-progress"')]
+    assert "built in Phase 3" not in today
