@@ -82,6 +82,55 @@ TOP_N_REVIEWS_EXPANDED = int(config.ANALYTICS_CONFIG.get('top_n_reviews_expanded
 TOP_N_HOURS = int(config.ANALYTICS_CONFIG.get('top_n_hours', 5) or 5)
 MONTHLY_PROGRESS_MONTHS = int(config.ANALYTICS_CONFIG.get('monthly_progress_months', 6) or 6)
 
+# One timeline replacing four separate "recent X" tables. Deleted facts are
+# INCLUDED here on purpose: the deleted-fact policy filters ghost rows out of
+# ranking tables, but this is a record of what happened, and a deletion is
+# itself an event. FactLogs.FactContentSnapshot exists to keep those readable.
+FEED_QUERY = """
+SELECT TOP {top_n} * FROM (
+    SELECT
+        rl.ReviewDate AS EventAt,
+        CASE
+            WHEN rl.Action IN ('add', 'edit', 'delete') THEN rl.Action
+            ELSE 'view'
+        END AS EventType,
+        COALESCE(f.Content, rl.FactContentSnapshot, 'Deleted fact') AS Title,
+        COALESCE(c.CategoryName, '') AS Detail
+    FROM FactLogs rl
+    JOIN ReviewSessions rs ON rs.SessionID = rl.SessionID
+    LEFT JOIN Facts f ON f.FactID = rl.FactID
+    LEFT JOIN Categories c
+           ON c.CategoryID = COALESCE(f.CategoryID, rl.CategoryIDSnapshot)
+    WHERE rs.ProfileID = ?
+      AND COALESCE(rl.TimedOut, 0) = 0
+
+    UNION ALL
+
+    SELECT
+        au.UnlockDate AS EventAt,
+        'achievement' AS EventType,
+        a.Name AS Title,
+        COALESCE(a.Category, '') AS Detail
+    FROM AchievementUnlocks au
+    JOIN Achievements a ON a.AchievementID = au.AchievementID
+    WHERE au.ProfileID = ?
+
+    UNION ALL
+
+    SELECT
+        ql.QuestionShownAt AS EventAt,
+        'question' AS EventType,
+        COALESCE(f.Content, 'Question') AS Title,
+        COALESCE(c.CategoryName, '') AS Detail
+    FROM QuestionLogs ql
+    JOIN Questions q ON q.QuestionID = ql.QuestionID
+    LEFT JOIN Facts f ON f.FactID = q.FactID
+    LEFT JOIN Categories c ON c.CategoryID = f.CategoryID
+    WHERE ql.ProfileID = ?
+) AS feed
+ORDER BY EventAt DESC
+"""
+
 def _format_latency_seconds(ms_value: int) -> str:
     seconds = ms_value / 1000.0
     return f"{seconds:g}"
@@ -1238,76 +1287,6 @@ def chart_data():
     total_reviews_from_logs = int((total_reviews_row or {}).get('TotalReviews', 0) or 0)
 
     # Compute level progression aligned with stored Level (gated at 99 unless all achievements unlocked)
-    def level_progress(xp_val: int, stored_level: int):
-        try:
-            xp_val = int(xp_val or 0)
-        except (ValueError, TypeError):
-            xp_val = 0
-        try:
-            stored_level = int(stored_level or 1)
-        except (ValueError, TypeError):
-            stored_level = 1
-
-        cfg = getattr(config, 'LEVELING_CONFIG', {})
-        b1_end = int(cfg.get('band1_end', 4))
-        b1_step = int(cfg.get('band1_step', 100))
-        b2_end = int(cfg.get('band2_end', 9))
-        b2_step = int(cfg.get('band2_step', 500))
-        b3_end = int(cfg.get('band3_end', 14))
-        b3_step = int(cfg.get('band3_step', 1000))
-        b4_end = int(cfg.get('band4_end', 19))
-        b4_step = int(cfg.get('band4_step', 5000))
-        const_end = int(cfg.get('const_end', 98))
-        total_target = int(cfg.get('total_xp_l100', 1_000_000))
-
-        def early_band_step(lvl: int) -> int:
-            if lvl <= b1_end:
-                return b1_step
-            if lvl <= b2_end:
-                return b2_step
-            if lvl <= b3_end:
-                return b3_step
-            if lvl <= b4_end:
-                return b4_step
-            return 0
-
-        EARLY_SUM = sum(early_band_step(l) for l in range(1, b4_end + 1))
-        const_start = b4_end + 1
-        const_levels = max(0, const_end - const_start + 1)
-        MID_CONST = (total_target - EARLY_SUM) // (const_levels + 1) if (const_levels + 1) > 0 else 0
-
-        def step_for_level(lvl: int) -> int:
-            if lvl >= 100:
-                return 0
-            if lvl <= b4_end:
-                return early_band_step(lvl)
-            if lvl <= const_end:
-                return int(MID_CONST)
-            # lvl == 99
-            sum_const = MID_CONST * const_levels
-            final_needed = total_target - (EARLY_SUM + sum_const)
-            return int(final_needed)
-
-        # Total XP required to reach stored_level
-        total_required = 0
-        cur = 1
-        while cur < stored_level:
-            total_required += step_for_level(cur)
-            cur += 1
-
-        need_next = step_for_level(stored_level)
-        xp_into = max(0, xp_val - total_required)
-        if stored_level < 100:
-            xp_into = min(xp_into, need_next)
-        xp_to_next = 0 if stored_level >= 100 else max(0, need_next - xp_into)
-        return {
-            'level': stored_level,
-            'xp': xp_val,
-            'xp_into_level': int(xp_into),
-            'xp_to_next': int(xp_to_next),
-            'next_level_requirement': 0 if stored_level >= 100 else int(need_next)
-        }
-
     gamify = level_progress(profile.get('XP') if profile else 0, profile.get('Level', 1) if profile else 1)
 
     # Achievements summary
@@ -1638,6 +1617,226 @@ def chart_data():
     formatted_data['session_actions_table'] = session_actions_rows
 
     return jsonify(formatted_data)
+
+
+def level_progress(xp_val: int, stored_level: int):
+    try:
+        xp_val = int(xp_val or 0)
+    except (ValueError, TypeError):
+        xp_val = 0
+    try:
+        stored_level = int(stored_level or 1)
+    except (ValueError, TypeError):
+        stored_level = 1
+
+    cfg = getattr(config, 'LEVELING_CONFIG', {})
+    b1_end = int(cfg.get('band1_end', 4))
+    b1_step = int(cfg.get('band1_step', 100))
+    b2_end = int(cfg.get('band2_end', 9))
+    b2_step = int(cfg.get('band2_step', 500))
+    b3_end = int(cfg.get('band3_end', 14))
+    b3_step = int(cfg.get('band3_step', 1000))
+    b4_end = int(cfg.get('band4_end', 19))
+    b4_step = int(cfg.get('band4_step', 5000))
+    const_end = int(cfg.get('const_end', 98))
+    total_target = int(cfg.get('total_xp_l100', 1_000_000))
+
+    def early_band_step(lvl: int) -> int:
+        if lvl <= b1_end:
+            return b1_step
+        if lvl <= b2_end:
+            return b2_step
+        if lvl <= b3_end:
+            return b3_step
+        if lvl <= b4_end:
+            return b4_step
+        return 0
+
+    EARLY_SUM = sum(early_band_step(l) for l in range(1, b4_end + 1))
+    const_start = b4_end + 1
+    const_levels = max(0, const_end - const_start + 1)
+    MID_CONST = (total_target - EARLY_SUM) // (const_levels + 1) if (const_levels + 1) > 0 else 0
+
+    def step_for_level(lvl: int) -> int:
+        if lvl >= 100:
+            return 0
+        if lvl <= b4_end:
+            return early_band_step(lvl)
+        if lvl <= const_end:
+            return int(MID_CONST)
+        # lvl == 99
+        sum_const = MID_CONST * const_levels
+        final_needed = total_target - (EARLY_SUM + sum_const)
+        return int(final_needed)
+
+    # Total XP required to reach stored_level
+    total_required = 0
+    cur = 1
+    while cur < stored_level:
+        total_required += step_for_level(cur)
+        cur += 1
+
+    need_next = step_for_level(stored_level)
+    xp_into = max(0, xp_val - total_required)
+    if stored_level < 100:
+        xp_into = min(xp_into, need_next)
+    xp_to_next = 0 if stored_level >= 100 else max(0, need_next - xp_into)
+    return {
+        'level': stored_level,
+        'xp': xp_val,
+        'xp_into_level': int(xp_into),
+        'xp_to_next': int(xp_to_next),
+        'next_level_requirement': 0 if stored_level >= 100 else int(need_next)
+    }
+
+
+@app.route('/api/today')
+@csrf.exempt  # Exempt from CSRF (read-only endpoint)
+@limiter.limit(f"{config.ANALYTICS_CONFIG['rate_limit_per_second']}/second")
+def today_data():
+    """Data for the Today view: KPIs, 14-day activity, feed, and two panels."""
+    profile_id = get_default_profile_id()
+
+    # Anchor the window to the SQL London date so the rightmost bar is the same
+    # day FactLogs.ReviewDate was written with.
+    try:
+        rows = fetch_query("SELECT CAST(dbo.LondonNow() AS DATE) AS today")
+        today = rows[0]['today'] if rows else datetime.now().date()
+    except Exception as e:
+        logger.warning(f"Could not fetch London date for Today window: {e}")
+        today = datetime.now().date()
+    if isinstance(today, datetime):
+        today = today.date()
+    elif isinstance(today, str):
+        try:
+            today = datetime.strptime(today, '%Y-%m-%d').date()
+        except ValueError:
+            today = datetime.now().date()
+    elif not isinstance(today, date):
+        today = datetime.now().date()
+
+    window_days = 14
+    window_start = today - timedelta(days=window_days - 1)
+
+    def one(query, params=None, default=None):
+        try:
+            rows = fetch_query(query, params)
+            return rows[0] if rows else (default or {})
+        except pyodbc.Error as e:
+            logger.warning(f"Today query failed: {e}")
+            return default or {}
+
+    profile = one("""
+        SELECT TOP 1 XP, Level, CurrentStreak, LongestStreak
+        FROM GamificationProfile
+        WHERE ProfileID = ?
+        ORDER BY ProfileID
+    """, (profile_id,))
+
+    viewed_today = one("""
+        SELECT COUNT(DISTINCT rl.FactID) as ViewedTodayCount
+        FROM FactLogs rl
+        JOIN ReviewSessions rs ON rs.SessionID = rl.SessionID
+        WHERE CONVERT(date, rl.ReviewDate) = CONVERT(date, dbo.LondonNow())
+          AND (rl.Action IS NULL OR rl.Action = 'view')
+          AND COALESCE(rl.TimedOut, 0) = 0
+          AND rs.ProfileID = ?
+    """, (profile_id,))
+
+    known = one("""
+        SELECT COUNT(*) as KnownCount
+        FROM ProfileFacts
+        WHERE ProfileID = ? AND IsEasy = 1
+    """, (profile_id,))
+
+    activity_rows = fetch_query("""
+        SELECT CONVERT(varchar, rl.ReviewDate, 23) as Date, COUNT(*) as Reviews
+        FROM FactLogs rl
+        JOIN ReviewSessions rs ON rs.SessionID = rl.SessionID
+        WHERE rl.ReviewDate >= ?
+          AND (rl.Action IS NULL OR rl.Action = 'view')
+          AND COALESCE(rl.TimedOut, 0) = 0
+          AND rs.ProfileID = ?
+        GROUP BY CONVERT(varchar, rl.ReviewDate, 23)
+    """, (window_start.strftime('%Y-%m-%d'), profile_id)) or []
+
+    by_date = {str(r['Date']): int(r['Reviews'] or 0) for r in activity_rows}
+    activity = []
+    for offset in range(window_days):
+        day = window_start + timedelta(days=offset)
+        key = day.strftime('%Y-%m-%d')
+        activity.append({'date': key, 'reviews': by_date.get(key, 0)})
+
+    due = fetch_query(f"""
+        SELECT TOP {TOP_N_DEFAULT}
+            f.Content, f.QuestionsRefreshCountdown, c.CategoryName
+        FROM Facts f
+        JOIN Categories c ON f.CategoryID = c.CategoryID
+        WHERE f.CreatedBy = ? AND c.IsActive = 1
+        ORDER BY f.QuestionsRefreshCountdown ASC
+    """, (profile_id,)) or []
+
+    categories_today = fetch_query("""
+        SELECT c.CategoryName, COUNT(DISTINCT rl.FactID) as ViewedCount
+        FROM Categories c
+        INNER JOIN Facts f ON c.CategoryID = f.CategoryID
+        INNER JOIN FactLogs rl ON f.FactID = rl.FactID
+        JOIN ReviewSessions rs ON rs.SessionID = rl.SessionID
+        WHERE CONVERT(date, rl.ReviewDate) = CONVERT(date, dbo.LondonNow())
+          AND (rl.Action IS NULL OR rl.Action = 'view')
+          AND COALESCE(rl.TimedOut, 0) = 0
+          AND rs.ProfileID = ?
+          AND c.CreatedBy = ?
+          AND f.CreatedBy = ?
+        GROUP BY c.CategoryName
+        ORDER BY COUNT(DISTINCT rl.FactID) DESC
+    """, (profile_id, profile_id, profile_id)) or []
+
+    feed_rows = fetch_query(
+        FEED_QUERY.format(top_n=TOP_N_REVIEWS),
+        (profile_id, profile_id, profile_id),
+    ) or []
+
+    xp = int((profile or {}).get('XP', 0) or 0)
+    level = int((profile or {}).get('Level', 1) or 1)
+    # level_progress is the module-level function shared with chart_data().
+    progress = level_progress(xp, level)
+    xp_into = int(progress.get('xp_into_level', 0) or 0)
+    xp_for = int(progress.get('next_level_requirement', 0) or 0)
+
+    return jsonify({
+        'kpis': {
+            'streak': int((profile or {}).get('CurrentStreak', 0) or 0),
+            'longestStreak': int((profile or {}).get('LongestStreak', 0) or 0),
+            'viewedToday': int((viewed_today or {}).get('ViewedTodayCount', 0) or 0),
+            'known': int((known or {}).get('KnownCount', 0) or 0),
+            'level': level,
+            'xp': xp,
+            'xpIntoLevel': xp_into,
+            'xpForLevel': xp_for,
+        },
+        'activity': activity,
+        'dueForRefresh': [
+            {
+                'content': r.get('Content'),
+                'category': r.get('CategoryName'),
+                'countdown': int(r.get('QuestionsRefreshCountdown') or 0),
+            } for r in due
+        ],
+        'categoriesToday': [
+            {'category': r.get('CategoryName'), 'count': int(r.get('ViewedCount') or 0)}
+            for r in categories_today
+        ],
+        'feed': [
+            {
+                'at': r.get('EventAt'),
+                'type': r.get('EventType'),
+                'title': r.get('Title'),
+                'detail': r.get('Detail'),
+            } for r in feed_rows
+        ],
+    })
+
 
 def calculate_review_streak(profile_id: int):
     """Calculate the current review streak for a profile"""

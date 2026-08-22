@@ -532,3 +532,117 @@ class TestAnalyticsHelpers:
 
         assert result['current_streak'] == 0
         assert result['last_review'] == old_date
+
+
+class TestTodayEndpoint:
+    """The first per-view endpoint split out of the chart_data monolith."""
+
+    def _client(self):
+        with patch('pyodbc.connect'):
+            from analytics_factdari import app
+            app.config['TESTING'] = True
+            return app.test_client()
+
+    def test_route_is_registered(self):
+        with patch('pyodbc.connect'):
+            from analytics_factdari import app
+            rules = [rule.rule for rule in app.url_map.iter_rules()]
+            assert '/api/today' in rules
+
+    def test_returns_the_documented_top_level_keys(self):
+        import analytics_factdari as a
+        with patch.object(a, 'fetch_query', return_value=[]), \
+             patch.object(a, 'get_default_profile_id', return_value=1), \
+             patch.object(a, 'calculate_review_streak', return_value={}):
+            a.app.config['TESTING'] = True
+            resp = a.app.test_client().get('/api/today')
+            assert resp.status_code == 200
+            payload = json.loads(resp.data)
+            for key in ('kpis', 'activity', 'dueForRefresh', 'categoriesToday', 'feed'):
+                assert key in payload, f"missing top-level key: {key}"
+
+    def test_kpis_have_every_documented_field(self):
+        import analytics_factdari as a
+        with patch.object(a, 'fetch_query', return_value=[]), \
+             patch.object(a, 'get_default_profile_id', return_value=1), \
+             patch.object(a, 'calculate_review_streak', return_value={}):
+            a.app.config['TESTING'] = True
+            payload = json.loads(a.app.test_client().get('/api/today').data)
+            for field in ('streak', 'longestStreak', 'viewedToday', 'known',
+                          'level', 'xp', 'xpIntoLevel', 'xpForLevel'):
+                assert field in payload['kpis'], f"missing kpi: {field}"
+
+    def test_activity_is_zero_filled_to_fourteen_days(self):
+        """A sparse review history must still draw a continuous 14-day axis."""
+        import analytics_factdari as a
+        with patch.object(a, 'fetch_query', return_value=[]), \
+             patch.object(a, 'get_default_profile_id', return_value=1), \
+             patch.object(a, 'calculate_review_streak', return_value={}):
+            a.app.config['TESTING'] = True
+            payload = json.loads(a.app.test_client().get('/api/today').data)
+            assert len(payload['activity']) == 14
+            assert all(row['reviews'] == 0 for row in payload['activity'])
+            dates = [row['date'] for row in payload['activity']]
+            assert dates == sorted(dates), "activity must be chronological"
+
+    def test_endpoint_carries_the_same_decorators_as_chart_data(self):
+        """Read-only API routes are CSRF-exempt and rate-limited."""
+        import io, os
+        root = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+        src = io.open(os.path.join(root, 'analytics_factdari.py'), encoding='utf-8').read()
+        start = src.index("@app.route('/api/today')")
+        block = src[start:src.index('def today_data')]
+        assert '@csrf.exempt' in block, "/api/today must be CSRF-exempt like /api/chart-data"
+        assert '@limiter.limit' in block, "/api/today must be rate-limited like /api/chart-data"
+
+
+class TestTodaySqlConventions:
+    """CLAUDE.md conventions the Today queries must honour."""
+
+    def _sources(self):
+        import io, os
+        root = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+        return io.open(os.path.join(root, 'analytics_factdari.py'), encoding='utf-8').read()
+
+    def test_today_queries_use_london_now_not_getdate(self):
+        src = self._sources()
+        start = src.index('def today_data')
+        end = src.index('def ', start + 10)
+        block = src[start:end]
+        assert 'GETDATE()' not in block, "use dbo.LondonNow(), never GETDATE()"
+
+    def test_feed_query_preserves_deleted_facts_via_snapshot(self):
+        """A deletion is itself a feed event; FactContentSnapshot keeps it readable."""
+        src = self._sources()
+        assert 'FactContentSnapshot' in src
+        assert 'Deleted fact' in src
+
+    def test_feed_query_scopes_every_union_branch_by_profile(self):
+        src = self._sources()
+        start = src.index('FEED_QUERY')
+        block = src[start:start + 4000]
+        assert block.count('ProfileID = ?') >= 3, (
+            "each UNION branch must be scoped: sessions, achievements, questions"
+        )
+
+
+def test_level_progress_is_module_level_and_shared():
+    """One curve, one implementation. Two copies would silently drift."""
+    import analytics_factdari as a
+    assert callable(getattr(a, 'level_progress', None)), (
+        "level_progress must be module-level so /api/today can reuse it"
+    )
+    result = a.level_progress(0, 1)
+    for key in ('level', 'xp', 'xp_into_level', 'xp_to_next', 'next_level_requirement'):
+        assert key in result
+
+
+def test_level_progress_matches_the_configured_total_at_level_99():
+    """The constant band is derived from total_xp_l100, not a const_step key."""
+    import analytics_factdari as a
+    import config
+    total = int(config.LEVELING_CONFIG['total_xp_l100'])
+    consumed = sum(a.level_progress(0, lvl)['next_level_requirement'] for lvl in range(1, 100))
+    assert consumed == total, (
+        f"levels 1-99 should require exactly {total} XP, got {consumed}"
+    )
