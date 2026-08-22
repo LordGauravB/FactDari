@@ -7,6 +7,7 @@
 /* Light is the base state: it applies when the root carries no
  * data-theme stamp and the OS is not in dark mode. */
 :root {
+  color-scheme: light;
   --bg: #FFFFFF;
   --surface: #FFFFFF;
   --surface-sunken: #F7F8FA;
@@ -73,6 +74,7 @@
 /* System dark, unless the viewer explicitly chose light. */
 @media (prefers-color-scheme: dark) {
   :root:not([data-theme="light"]) {
+    color-scheme: dark;
     --bg: #0A0C10;
     --surface: #10141A;
     --surface-sunken: #070910;
@@ -98,6 +100,7 @@
 
 /* An explicit dark choice wins over a light OS. */
 :root[data-theme="dark"] {
+  color-scheme: dark;
   --bg: #0A0C10;
   --surface: #10141A;
   --surface-sunken: #070910;
@@ -122,6 +125,7 @@
 
 /* An explicit light choice wins over a dark OS. */
 :root[data-theme="light"] {
+  color-scheme: light;
   --bg: #FFFFFF;
   --surface: #FFFFFF;
   --surface-sunken: #F7F8FA;

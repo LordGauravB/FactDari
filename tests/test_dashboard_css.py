@@ -91,9 +91,25 @@ def test_base_honours_reduced_motion():
     assert "prefers-reduced-motion" in _src("base.css")
 
 
-def test_base_sets_colour_scheme():
-    """Without this the browser paints native controls in the wrong theme."""
-    assert "color-scheme" in _src("base.css")
+def test_tokens_css_sets_colour_scheme():
+    """Without this the browser paints native controls in the wrong theme.
+
+    color-scheme moved from base.css into the generated tokens.css so it
+    tracks the same three-state theme resolution as the palette instead of
+    duplicating that logic (and drifting from it) in a second file.
+
+    A bare `"color-scheme" in src` substring check is trivially satisfied by
+    the unrelated `@media (prefers-color-scheme: dark)` media feature, which
+    ships regardless of whether the actual declarations are present - so
+    this checks for the declaration form (with its semicolon, which
+    `prefers-color-scheme: dark)` never has).
+    """
+    tokens_css = _src("tokens.css")
+    assert "color-scheme: light;" in tokens_css
+    assert "color-scheme: dark;" in tokens_css
+    assert "color-scheme" not in _src("base.css"), (
+        "color-scheme must have exactly one source of truth: tokens.css"
+    )
 
 
 def test_numerals_are_tabular():

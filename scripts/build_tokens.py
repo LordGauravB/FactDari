@@ -110,11 +110,20 @@ def render_css(tokens=None):
         tokens["palette"]["dark"], tokens["categorical"]["dark"], indent="    "
     )
     static = _static_block(tokens)
+    # color-scheme is a normal CSS declaration, not a custom property, so it
+    # is emitted directly in each theme block rather than routed through
+    # _palette_block. It must mirror the same four-state resolution as the
+    # palette itself - color-scheme: light dark (both) would let the OS
+    # override an explicit data-theme choice, which is exactly the bug this
+    # fixes: a user picking Light on a dark-OS machine got dark native
+    # scrollbars and <select> popups because color-scheme still said "dark
+    # is fine too".
     return (
         f"{CSS_HEADER}\n"
         "/* Light is the base state: it applies when the root carries no\n"
         " * data-theme stamp and the OS is not in dark mode. */\n"
         ":root {\n"
+        "  color-scheme: light;\n"
         f"{light}\n"
         f"{static}\n"
         "}\n"
@@ -122,17 +131,20 @@ def render_css(tokens=None):
         "/* System dark, unless the viewer explicitly chose light. */\n"
         "@media (prefers-color-scheme: dark) {\n"
         '  :root:not([data-theme="light"]) {\n'
+        "    color-scheme: dark;\n"
         f"{dark_indented}\n"
         "  }\n"
         "}\n"
         "\n"
         "/* An explicit dark choice wins over a light OS. */\n"
         ':root[data-theme="dark"] {\n'
+        "  color-scheme: dark;\n"
         f"{dark}\n"
         "}\n"
         "\n"
         "/* An explicit light choice wins over a dark OS. */\n"
         ':root[data-theme="light"] {\n'
+        "  color-scheme: light;\n"
         f"{light}\n"
         "}\n"
         "\n"

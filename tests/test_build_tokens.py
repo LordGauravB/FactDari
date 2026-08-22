@@ -49,6 +49,24 @@ def test_dark_overrides_exist_for_both_system_and_explicit():
     assert ':root[data-theme="light"]' in css
 
 
+def test_color_scheme_is_stamped_per_theme():
+    """color-scheme: light dark lets the OS override the chosen theme, so a
+    user picking Light on a dark OS gets dark scrollbars and dropdowns."""
+    css = bt.render_css()
+    dark_block = css.split(':root[data-theme="dark"] {', 1)[1].split('}', 1)[0]
+    light_block = css.split(':root[data-theme="light"] {', 1)[1].split('}', 1)[0]
+    assert 'color-scheme: dark' in dark_block
+    assert 'color-scheme: light' in light_block
+
+
+def test_base_css_does_not_also_set_color_scheme():
+    """One source of truth: the generator owns theme resolution."""
+    import io, os
+    root = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+    base = io.open(os.path.join(root, 'static', 'css', 'base.css'), encoding='utf-8').read()
+    assert 'color-scheme' not in base
+
+
 @pytest.mark.parametrize("token", sorted(TOKENS["palette"]["dark"]))
 def test_every_dark_token_is_overridden_by_the_explicit_stamp(token):
     css = bt.render_css()
