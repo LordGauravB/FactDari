@@ -25,6 +25,21 @@ pytest --cov=. --cov-report=html
 
 `pytest.ini`'s `addopts` passes `--html=templates/report.html --self-contained-html`, which needs `pytest-html`. If it is not installed in the environment (it is not in `FactDari-venv` as of this writing), bare `pytest` fails with `unrecognized arguments: --html`. Either `pip install pytest-html`, or override the addopts for a one-off run: `pytest -m "not integration" -o addopts=""`.
 
+The suite spans two languages. `tests/js/*.test.mjs` covers the pure JavaScript
+(`sortRows`, `pager`, and everything in `format.js`) with Node's built-in
+`node:test` runner — no `package.json`, no npm install, nothing vendored.
+[tests/test_js_suite.py](tests/test_js_suite.py) shells out to it so a single
+`pytest` runs both; it skips loudly if Node is absent rather than passing
+silently, and asserts a non-zero test count so a renamed directory cannot look
+like a pass. To run just that half: `node --test "tests/js/*.test.mjs"` — the
+glob matters, since passing the directory makes Node treat it as a CommonJS
+entry point on Windows.
+
+Prefer a behavioural test in `tests/js/` over a source-inspection test in
+`tests/test_dashboard_js.py` whenever the logic is pure: source inspection can
+tell you a comparator exists, not that it sorts correctly. Adding the runner
+immediately surfaced `formatNumber(null)` returning `'0'`.
+
 Custom markers: `slow`, `integration` (needs DB), `ui` (needs tkinter). [tests/conftest.py](tests/conftest.py) auto-blocks external HTTP (localhost only) and disables Flask-Limiter during tests.
 
 Database setup: run [database_setup/factdari_setup.sql](database_setup/factdari_setup.sql) against SQL Server / SQL Server Express. Schema reference: [database_setup/schema_definitions.md](database_setup/schema_definitions.md).
@@ -47,6 +62,7 @@ Three Python modules at the repo root form the system. They share one SQL Server
 - **Analytics scoping**: `Facts.CreatedBy` and `Categories.CreatedBy` scope rows to the active profile. New analytics queries must filter by the active `ProfileID` to match existing charts.
 - **Question refresh lifecycle**: `Facts.QuestionsRefreshCountdown` starts at 50 and decrements per review. Hitting 0 triggers deletion of old `Questions` for that fact, regeneration via OpenRouter, and reset to 50. Keep this contract if you touch question code.
 - **OpenRouter**: model/endpoint/pricing live in `AI_PRICING` / `AI_REQUEST_CONFIG` (provider `openrouter`, model `deepseek/deepseek-v4-pro`, endpoint `https://openrouter.ai/api/v1/chat/completions`); the API key comes from `config.get_openrouter_api_key()` (`FACTDARI_OPENROUTER_API_KEY` / `OPENROUTER_API_KEY`). Every call must log to `AIUsageLogs` with input/output tokens, cost, latency, status, and provider — analytics and `GamificationProfile.TotalAI*` counters depend on it. **Cost must come from `usage.cost` on the OpenRouter response**, captured via `_actual_cost_from_usage()`; OpenRouter routes one model id to different upstream providers, so the effective rate varies per call and the `AI_PRICING` per-1K figures are a fallback used only when a response omits `usage.cost`. Do not go back to always estimating from `_estimate_ai_cost()` — it drifted 2-3x in both directions in live testing.
+- **`analytics_factdari.london_today(context)` is the only way to read today's date.** Five endpoints each inlined the same fourteen-line block to query `SELECT CAST(dbo.LondonNow() AS DATE)` and normalise whatever the driver returned (a `date`, a `datetime`, or a string, depending on version and column type). They are one helper now; `context` names the caller in the warning, which was the only thing the copies varied. Never use Python's `date.today()` for a window that is compared against `FactLogs.ReviewDate`, `QuestionLogs.QuestionShownAt` or `Questions.GeneratedAt` — all three are written via `dbo.LondonNow()`, so a locally-derived window drifts by a day on a non-UK host. `tests/test_analytics.py::TestLondonTodayHelper` fails if a sixth copy appears.
 - **All DB datetimes use `dbo.LondonNow()`**, never `GETDATE()`. The scalar function is defined near the top of [database_setup/factdari_setup.sql](database_setup/factdari_setup.sql) (returns `SYSDATETIMEOFFSET() AT TIME ZONE 'GMT Standard Time'` cast to `DATETIME`) and must exist before any CREATE TABLE or write runs. Every column DEFAULT and every Python `INSERT ... VALUES (..., dbo.LondonNow(), ...)` depends on it.
 - **Flask emits naive ISO datetimes** via `NaiveDatetimeJSONProvider` at the top of [analytics_factdari.py](analytics_factdari.py). The browser parses via `new Date(...)` and renders through the UK formatters below. Do NOT revert to Flask's default `http_date()` serializer — it tags values as GMT and the browser then double-offsets BST.
 - **UK date format everywhere user-facing**: `DD-MM-YYYY` for dates, `DD-MM-YYYY HH:MM:SS` for datetimes (24-hour, space separator). This is enforced entirely in JS now — `formatDate(value)` / `formatDateTime(value)` in [static/js/format.js](static/js/format.js) — since the per-view endpoints in [analytics_factdari.py](analytics_factdari.py) return raw ISO dates/datetimes rather than building pre-formatted chart labels in Python (the old `_to_uk_date_label()` helper went away with the `chart_data()` monolith it supported). Never use `.toLocaleString()` / `.toLocaleDateString()` / `date.isoformat()` for display — called bare they take the **browser's** locale and leak en-US month-first or ISO format through. `format.js` is the one module allowed to call them, and only with `'en-GB'` pinned: `formatNumber(value, decimals)` there is where thousands grouping lives, and every other module goes through it. `tests/test_dashboard_js.py::test_no_locale_formatters` enforces both halves.

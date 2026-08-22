@@ -181,6 +181,39 @@ def index():
 # No favicon route; allow browser default or static hosting if desired
 
 
+def london_today(context):
+    """Today's date according to SQL Server, in London time.
+
+    Every window in this module is anchored to this rather than to the host's
+    local date. FactLogs.ReviewDate, QuestionLogs.QuestionShownAt and
+    Questions.GeneratedAt are all written via dbo.LondonNow(), so a window
+    built from date.today() drifts by a day on a non-UK host and the rightmost
+    bar of a chart stops meaning "today".
+
+    The driver returns this as a date, a datetime or a string depending on
+    version and column type, so all three are normalised here. `context` names
+    the caller in the warning, which is the only thing the four inlined copies
+    of this block ever varied.
+    """
+    try:
+        rows = fetch_query("SELECT CAST(dbo.LondonNow() AS DATE) AS today")
+        value = rows[0]['today'] if rows else None
+    except Exception as e:
+        logger.warning(f"Could not fetch London date for {context} window: {e}")
+        return datetime.now().date()
+
+    if isinstance(value, datetime):
+        return value.date()
+    if isinstance(value, str):
+        try:
+            return datetime.strptime(value, '%Y-%m-%d').date()
+        except ValueError:
+            return datetime.now().date()
+    if isinstance(value, date):
+        return value
+    return datetime.now().date()
+
+
 def level_progress(xp_val: int, stored_level: int):
     try:
         xp_val = int(xp_val or 0)
@@ -261,21 +294,7 @@ def today_data():
 
     # Anchor the window to the SQL London date so the rightmost bar is the same
     # day FactLogs.ReviewDate was written with.
-    try:
-        rows = fetch_query("SELECT CAST(dbo.LondonNow() AS DATE) AS today")
-        today = rows[0]['today'] if rows else datetime.now().date()
-    except Exception as e:
-        logger.warning(f"Could not fetch London date for Today window: {e}")
-        today = datetime.now().date()
-    if isinstance(today, datetime):
-        today = today.date()
-    elif isinstance(today, str):
-        try:
-            today = datetime.strptime(today, '%Y-%m-%d').date()
-        except ValueError:
-            today = datetime.now().date()
-    elif not isinstance(today, date):
-        today = datetime.now().date()
+    today = london_today('Today')
 
     window_days = 14
     window_start = today - timedelta(days=window_days - 1)
@@ -472,21 +491,7 @@ def progress_data():
     range_key = requested if requested in PROGRESS_RANGES else '30d'
     days = PROGRESS_RANGES[range_key]
 
-    try:
-        rows = fetch_query("SELECT CAST(dbo.LondonNow() AS DATE) AS today")
-        today = rows[0]['today'] if rows else datetime.now().date()
-    except Exception as e:
-        logger.warning(f"Could not fetch London date for Progress window: {e}")
-        today = datetime.now().date()
-    if isinstance(today, datetime):
-        today = today.date()
-    elif isinstance(today, str):
-        try:
-            today = datetime.strptime(today, '%Y-%m-%d').date()
-        except ValueError:
-            today = datetime.now().date()
-    elif not isinstance(today, date):
-        today = datetime.now().date()
+    today = london_today('Progress')
 
     start = None if days is None else today - timedelta(days=days - 1)
     start_str = start.strftime('%Y-%m-%d') if start else '1900-01-01'
@@ -963,21 +968,7 @@ def explore_timing():
     # Last 30 days, anchored to SQL's London date so the window lines up with
     # FactLogs.ReviewDate / QuestionLogs.QuestionShownAt / Questions.GeneratedAt
     # (all written via dbo.LondonNow()) rather than the host's local date.
-    try:
-        today_rows = fetch_query("SELECT CAST(dbo.LondonNow() AS DATE) AS today")
-        today = today_rows[0]['today'] if today_rows else datetime.now().date()
-    except Exception as e:
-        logger.warning(f"Could not fetch London date for timing window, falling back to local: {e}")
-        today = datetime.now().date()
-    if isinstance(today, datetime):
-        today = today.date()
-    elif isinstance(today, str):
-        try:
-            today = datetime.strptime(today, '%Y-%m-%d').date()
-        except ValueError:
-            today = datetime.now().date()
-    elif not isinstance(today, date):
-        today = datetime.now().date()
+    today = london_today('timing')
     window_start = today - timedelta(days=TIMING_WINDOW_DAYS - 1)
     window_start_str = window_start.strftime('%Y-%m-%d')
 
@@ -1061,21 +1052,7 @@ def ai_data():
     range_key = requested if requested in PROGRESS_RANGES else '30d'
     days = PROGRESS_RANGES[range_key]
 
-    try:
-        rows = fetch_query("SELECT CAST(dbo.LondonNow() AS DATE) AS today")
-        today = rows[0]['today'] if rows else datetime.now().date()
-    except Exception as e:
-        logger.warning(f"Could not fetch London date for AI window: {e}")
-        today = datetime.now().date()
-    if isinstance(today, datetime):
-        today = today.date()
-    elif isinstance(today, str):
-        try:
-            today = datetime.strptime(today, '%Y-%m-%d').date()
-        except ValueError:
-            today = datetime.now().date()
-    elif not isinstance(today, date):
-        today = datetime.now().date()
+    today = london_today('AI')
 
     start = None if days is None else today - timedelta(days=days - 1)
     start_str = start.strftime('%Y-%m-%d') if start else '1900-01-01'
@@ -1287,14 +1264,12 @@ def calculate_review_streak(profile_id: int):
 
     ordered_dates = [to_date(row['ReviewDate']) for row in review_dates]
 
-    # Use SQL's Europe/London date so "today" matches LastCheckinDate / FactLogs.ReviewDate
-    # (both populated from dbo.LondonNow()). Falls back to local date if the query fails.
-    try:
-        today_rows = fetch_query("SELECT CAST(dbo.LondonNow() AS DATE) AS today")
-        today = to_date(today_rows[0]['today']) if today_rows else datetime.now().date()
-    except Exception as e:
-        logger.warning(f"Could not fetch London date, falling back to local: {e}")
-        today = datetime.now().date()
+    # Use SQL's Europe/London date so "today" matches LastCheckinDate /
+    # FactLogs.ReviewDate (both populated from dbo.LondonNow()). This was the
+    # fifth hand-rolled copy of that lookup; london_today() is the one place
+    # it lives now, and it does the same driver-shape normalisation to_date
+    # does above.
+    today = london_today('review streak')
     yesterday = today - timedelta(days=1)
 
     # Longest run in the same log data. Previously this read the check-in

@@ -7,6 +7,7 @@ import os
 import sys
 import json
 from urllib.parse import quote
+from datetime import date, datetime
 import pytest
 
 sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
@@ -400,29 +401,20 @@ class TestTodayStreakMatchesProgress:
 
     def test_today_known_count_is_scoped_like_the_progress_category_query(self):
         """Both views label a number 'Known'. They must count the same thing."""
-        import io, os
-        root = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
-        src = io.open(os.path.join(root, 'analytics_factdari.py'), encoding='utf-8').read()
-        start = src.index('def today_data')
-        end = src.index('\n@app.route', start + 10)
-        block = src[start:end]
-        known = block[block.index('KnownCount') - 200:block.index('KnownCount') + 500]
+        known = _sql_containing('analytics_factdari.py', 'today_data', 'KnownCount')
+        assert 'IsEasy = 1' in known, "Today's known count must count known facts"
         assert 'IsActive = 1' in known, "Today's known count must exclude inactive categories"
+        assert 'CreatedBy = ?' in known, "Today's known count must be profile-scoped"
 
 
 def test_knowledge_series_is_scoped_like_the_category_query():
     """The chart's total sits beside the KPI that sums the category query.
     Different filters would put two contradicting numbers one panel apart.
     """
-    import io, os, re
-    root = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
-    src = io.open(os.path.join(root, 'analytics_factdari.py'), encoding='utf-8').read()
-    start = src.index('def progress_data')
-    end = src.index('\n@app.route', start + 10) if '\n@app.route' in src[start:] else len(src)
-    block = re.sub(r'(?m)#.*$', '', src[start:end])
-    known = block[block.index('as Known') - 600:block.index('as Known') + 350]
+    known = _sql_containing('analytics_factdari.py', 'progress_data', 'as Known')
     assert 'IsEasy = 1' in known
     assert 'IsActive = 1' in known
+    assert 'CreatedBy = ?' in known
 
 
 class TestExploreFactsEndpoint:
@@ -583,6 +575,95 @@ class TestExploreFactsEndpoint:
         assert 'IS NULL THEN 1 ELSE 0 END' in block, (
             "never-viewed facts must sort last, not first"
         )
+
+
+def _sql_containing(source, function_name, needle):
+    """The one SQL literal inside `function_name` that contains `needle`.
+
+    Tests below used a fixed character window around the needle instead
+    (block[i - 600:i + 350]). That window is a magic number: it silently
+    stopped covering the WHERE clause the moment an unrelated 14-line block
+    was extracted out of the same function, and the test failed for a reason
+    that had nothing to do with what it asserts. Scoping to the enclosing
+    triple-quoted literal makes the window mean "this query" no matter what
+    moves around it.
+    """
+    import io as _io
+    import os as _os
+    root = _os.path.dirname(_os.path.dirname(_os.path.abspath(__file__)))
+    src = _io.open(_os.path.join(root, source), encoding='utf-8').read()
+    start = src.index('def ' + function_name)
+    end = src.index('\n@app.route', start + 10) if '\n@app.route' in src[start:] else len(src)
+    block = src[start:end]
+    at = block.index(needle)
+    quote_start = block.rindex('"""', 0, at)
+    quote_end = block.index('"""', at)
+    literal = block[quote_start + 3:quote_end]
+    assert needle in literal, needle + ' is not inside a SQL literal'
+    return literal
+
+
+class TestLondonTodayHelper:
+    """Four endpoints inlined the same 14-line block to read SQL's London date
+    and normalise whatever the driver handed back. They are one helper now."""
+
+    def test_every_endpoint_goes_through_the_helper(self):
+        """A fifth inlined copy is how the five drift apart. This is a source
+        check because the property is 'nobody hand-rolls this again', which no
+        behavioural test can see."""
+        import io
+        import os
+        import re
+        root = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+        src = io.open(os.path.join(root, 'analytics_factdari.py'), encoding='utf-8').read()
+        body = re.sub(r'(?m)#.*$', '', src)
+        # The helper itself is the one legitimate site of the raw query.
+        helper_at = body.index('def london_today')
+        helper_end = body.index('\ndef ', helper_at + 10)
+        outside = body[:helper_at] + body[helper_end:]
+        assert 'CAST(dbo.LondonNow() AS DATE)' not in outside, (
+            'an endpoint is reading the London date directly again instead of '
+            'calling london_today()'
+        )
+        assert body.count('london_today(') >= 5, (
+            'expected the definition plus one call per endpoint'
+        )
+
+    @pytest.mark.parametrize("driver_value,expected", [
+        (date(2026, 8, 22), date(2026, 8, 22)),
+        (datetime(2026, 8, 22, 23, 30), date(2026, 8, 22)),
+        ('2026-08-22', date(2026, 8, 22)),
+    ])
+    def test_normalises_every_shape_the_driver_can_return(self, driver_value, expected):
+        """pyodbc hands back a date, a datetime or a string depending on
+        version and column type. A datetime that is never .date()'d compares
+        unequal to every date in the window and silently empties a chart."""
+        import analytics_factdari as a
+        with patch.object(a, 'fetch_query', return_value=[{'today': driver_value}]):
+            assert a.london_today('test') == expected
+
+    def test_falls_back_to_local_date_when_sql_is_unreachable(self):
+        """The window still has to be built; a raised exception here would
+        500 the whole endpoint over a date lookup."""
+        import analytics_factdari as a
+        with patch.object(a, 'fetch_query', side_effect=Exception('db down')):
+            assert a.london_today('test') == datetime.now().date()
+
+    @pytest.mark.parametrize("bad", [[], [{'today': None}], [{'today': 'not-a-date'}]])
+    def test_unusable_values_fall_back_rather_than_raising(self, bad):
+        import analytics_factdari as a
+        with patch.object(a, 'fetch_query', return_value=bad):
+            assert a.london_today('test') == datetime.now().date()
+
+    def test_the_context_argument_reaches_the_warning(self):
+        """Four callers share one helper now; a warning that does not say
+        which window failed sends you reading all four."""
+        import analytics_factdari as a
+        with patch.object(a, 'fetch_query', side_effect=Exception('db down')), \
+             patch.object(a.logger, 'warning') as warn:
+            a.london_today('Progress')
+        assert warn.called
+        assert 'Progress' in warn.call_args[0][0]
 
 
 class TestExploreFactsCoverageAndSearch:

@@ -23,7 +23,11 @@ export function sortRows(rows, key, dir) {
 // stashed on config would never survive to the next render.
 const pendingFocus = new Map();
 
-function pager(page) {
+// Exported solely so tests/js/table.test.mjs can reach it. Testing it through
+// renderTable would need a DOM, which would mean a jsdom dependency for one
+// pure string builder - the off-by-one arithmetic here (first/last page,
+// the 1-based "from-to of total" label) is exactly what wants direct testing.
+export function pager(page) {
   if (!page || page.total <= page.size) return '';
   const last = Math.max(0, Math.ceil(page.total / page.size) - 1);
   const from = page.index * page.size + 1;

@@ -49,6 +49,11 @@ export function escapeHtml(value) {
 // leaked into a UK-format UI before. tests/test_dashboard_js.py bans the bare
 // API across every module, and this is the single sanctioned exception.
 export function formatNumber(value, decimals = 0) {
+  // null, undefined and '' must NOT become 0. Number(null) is 0 and
+  // Number('') is 0, so a Number.isFinite check alone renders a missing
+  // token count or cost as a confident "0" - which is a different claim
+  // from "no data", and the one the reader will believe.
+  if (value === null || value === undefined || value === '') return '—';
   const n = Number(value);
   if (!Number.isFinite(n)) return '—';
   return n.toLocaleString('en-GB', {

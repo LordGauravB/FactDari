@@ -701,3 +701,117 @@ in the served file (verified with `fetch(href, {cache:'reload'})`) but absent
 from `document.styleSheets`, so a screenshot showed the pre-fix layout after
 the fix was already correct. Checking the served bytes is not enough — check
 `document.styleSheets` or hard-reload before trusting a screenshot.
+
+---
+
+## 14. Closing out §11.3, §11.4 and §12.5
+
+### 14.1 What shipped
+
+**§11.3 — the Explore filters that were missed, not deferred.** A coverage
+control (has questions / no questions / recently refreshed / due for refresh),
+an "Explained" column, and a "Refresh in" column.
+
+"Recently refreshed" is deliberately **not** `QuestionsRefreshCountdown`. That
+column cannot distinguish "refreshed recently" from "never refreshed" — a new
+fact starts at the same 50 as one just regenerated. On live data a countdown
+threshold matched **785 of 795 facts**, which is not a filter. `Questions.
+GeneratedAt` records when generation actually happened; it matches 7.
+
+The "Explained" count is scoped by `ai.ProfileID = f.CreatedBy`, not
+`pf.ProfileID`. `ProfileFacts` is LEFT JOINed, so `pf.ProfileID` is NULL for
+any fact the profile never interacted with, and `= NULL` is never true — it
+would have silently reported zero explanations for exactly those facts.
+
+**§11.4 — `LIKE` without `ESCAPE`.** A search for `%` matched all 795 rows;
+it now matches the 18 facts that contain a literal percent sign. The escape
+character is escaped first, or a user's literal backslash would swallow the
+character behind it.
+
+**§11.4 — the third London-date copy.** There were five, not three, and the
+fifth (in `calculate_review_streak`) carried its own `to_date` normaliser.
+All five now call `london_today(context)`.
+
+**§11.4 — `pager()` untested, and a JS test runner.** Node 18+ ships
+`node:test` in the standard library, so this needed no `package.json`, no npm
+install and no vendored dependency — which is exactly what kept making it easy
+to defer across three phases. `tests/js/` now covers `sortRows`, `pager` and
+all of `format.js`; `tests/test_js_suite.py` runs it from `pytest`.
+
+**§12.5 — the AI view's missing request-sequence guard, and the blocked
+retry.** Both defects existed identically in `views/progress.js`, which no
+list had recorded. Both files are fixed.
+
+**§12.5 — the dead `Chart.getChart` calls.** Six, not seven: the count
+included `views/today.js`, whose canvas is static template markup and is never
+replaced, so its call is live and correct. A new `destroyChart(key)` goes
+through the registry and runs before the first `innerHTML` write, so the
+empty-data path drops the previous chart too — the leak was never only about
+redraws.
+
+### 14.2 Two tests of mine that could not fail
+
+Both found by the §10.1 mutation gate, which is now the only reason I trust
+any of this.
+
+1. **`test_a_rejected_coverage_value_never_reaches_the_sql`** claimed the
+   coverage allowlist protected the SQL. It does not: `coverage` is only ever
+   compared with `==`, and each branch appends a fixed predicate, so deleting
+   the allowlist opens nothing. The allowlist's real job is normalising the
+   echoed value. Repointed at the property that can break — the code shape —
+   and the allowlist's real job is covered by `test_coverage_is_allowlisted`.
+
+2. **`pager disables Prev on the first page and Next on the last`** survived
+   `ceil` → `floor`. With 795 rows at 50/page the mutant computes `last = 14`
+   instead of 15, and `15 >= 14` is still true, so every assertion about page
+   0 and page 15 passed while the final 45 rows became unreachable. The
+   distinguishing case is the *second-to-last* page, which is now tested in
+   both directions (a remainder total and an exact multiple).
+
+### 14.3 A flaw in how I was running the mutation gate
+
+My first three mutation harnesses treated **any non-zero pytest exit code as
+"mutant killed"**. Pytest exits non-zero for an unknown node id too, so a
+mutant aimed at a test that did not exist yet — or at one I had since renamed —
+was reported as killed without ever running. This produced two false "killed"
+lines before I noticed.
+
+A mutation harness must confirm three things, not one: the node **passes on
+clean source**, the mutant makes it **fail**, and the failure is an
+**assertion failure** rather than a collection error. `scratchpad/mutate6.py`
+is the corrected shape.
+
+### 14.4 A defect the new JS suite found on its first run
+
+`formatNumber(null)` returned `'0'`. `Number(null)` is `0` and
+`Number.isFinite(0)` is true, so missing data rendered as a confident zero —
+a different claim from "no data", and the one a reader believes. `null`,
+`undefined` and `''` now return an em dash; a genuine `0` still renders as
+`0`. This is the argument for the runner in one line: the source-inspection
+test that "covered" `format.js` asserted it called `getDate`/`getMonth`/
+`getFullYear`, which says nothing about what it returns.
+
+### 14.5 Still open
+
+- **§12.4's "Facts added" panel** is not built. Deliberately: the Today view
+  now carries a Collection panel covering similar ground, and whether this is
+  still wanted is the user's call, not an assumption to build on.
+- **Sessions-table pagination** (§11.4). The table is bounded server-side by
+  `TOP_N_SESSIONS` and sorted client-side; it does not clip rows, it just
+  cannot reach past the cap.
+- **The `uniqueFacts` / `totalReviews` ghost-row asymmetry** (§11.4) in the
+  sessions query.
+- **`tests/js/` covers only pure functions.** `renderTable`'s focus
+  restoration and the reveal/count-up mechanics still rest on source
+  inspection plus a live browser check, because testing them needs a DOM and
+  that means a jsdom dependency — a bigger decision than adopting a runner
+  that was already in the standard library.
+
+### 14.6 Verification
+
+665 Python tests plus 27 JavaScript tests pass. 32 more mutants across this
+batch, all killed, each confirmed to die from a real assertion failure.
+Live-checked against the database: coverage filters return 668 / 127 / 7 / 0
+against a 795-fact collection (668 + 127 = 795), searching `%` returns 18 rows
+rather than 795, and sorting by the new Explained column returns facts with
+2 explanations at the top.
