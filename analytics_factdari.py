@@ -164,10 +164,14 @@ def index():
     """Render the main analytics page"""
     return render_template(
         'analytics_factdari.html',
+        # Not read by the current template; retained for Phase 6's AI cost
+        # view, which needs a rate source for format.js's convertCurrency().
         analytics_web_config=config.ANALYTICS_WEB_CONFIG
     )
 
-# No static resource route is needed; template uses CDN-only assets
+# No static resource route is needed; static assets (JS modules, CSS, the
+# Lucide sprite, vendored Chart.js) are served from static/ and referenced
+# with root-relative paths in the template - not CDN-only.
 
 # No favicon route; allow browser default or static hosting if desired
 

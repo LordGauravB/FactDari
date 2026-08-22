@@ -29,3 +29,15 @@ export function formatCurrency(amount, currency) {
   const symbol = currency === 'GBP' ? '£' : '$';
   return symbol + Number(amount).toFixed(4);
 }
+
+// Database content goes into innerHTML in the table renderers, so it must be
+// escaped first. Facts are self-authored, but that is not a security boundary.
+export function escapeHtml(value) {
+  if (value === null || value === undefined) return '';
+  return String(value)
+    .replace(/&/g, '&amp;')
+    .replace(/</g, '&lt;')
+    .replace(/>/g, '&gt;')
+    .replace(/"/g, '&quot;')
+    .replace(/'/g, '&#39;');
+}

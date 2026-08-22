@@ -20,6 +20,32 @@ export function categoricalRamp(count) {
   return ramp.slice(0, count);
 }
 
+// Live chart instances, so a theme change can restyle what is already drawn.
+// Chart.defaults only affects charts constructed AFTER it changes.
+const registry = new Map();
+
+export function registerChart(key, chart) {
+  registry.set(key, chart);
+  return chart;
+}
+
+export function unregisterChart(key) {
+  registry.delete(key);
+}
+
+export function restyleAllCharts() {
+  applyChartDefaults();
+  registry.forEach((chart) => {
+    if (!chart || !chart.config) return;
+    (chart.data.datasets || []).forEach((set) => {
+      if (Array.isArray(set.backgroundColor)) {
+        set.backgroundColor = categoricalRamp(set.backgroundColor.length);
+      }
+    });
+    chart.update('none');
+  });
+}
+
 export function applyChartDefaults() {
   if (typeof Chart === 'undefined') return;
   Chart.defaults.color = token('text-secondary');

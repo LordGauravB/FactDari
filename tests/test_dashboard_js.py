@@ -80,7 +80,14 @@ def test_theme_follows_the_os_when_unset():
 
 
 def test_charts_restyle_on_theme_change():
-    assert "applyChartDefaults" in _src("charts.js")
+    """Chart.defaults does not propagate to already-constructed instances."""
+    charts_src = _strip_comments(_src("charts.js"))
+    assert "registerChart" in charts_src and "restyleAllCharts" in charts_src
+    assert "update(" in charts_src, "restyleAllCharts must call chart.update()"
+    app_src = _strip_comments(_src("app.js"))
+    assert re.search(r"themechange['\"]\s*,\s*restyleAllCharts", app_src), (
+        "app.js must restyle live charts on theme change, not just reset defaults"
+    )
 
 
 def test_tooltips_are_token_driven_and_square():
@@ -118,3 +125,32 @@ def test_modules_are_es_modules():
         assert re.search(r"^\s*export\s", _src(name), flags=re.M), (
             f"{name} must export at least one binding"
         )
+
+
+def test_router_ignores_unknown_hashes():
+    """The skip link sets #main; that must not reset the visible view."""
+    src = _strip_comments(_src("app.js"))
+    assert re.search(r"if\s*\(\s*!\s*VIEWS\.includes\([^)]*\)\s*\)\s*return", src), (
+        "showView must bail out on an unknown hash rather than falling back"
+    )
+
+
+def test_escape_html_exists_for_table_renderers():
+    """Phase 3 interpolates DB content into innerHTML; it must be escaped."""
+    src = _src("format.js")
+    assert "export function escapeHtml" in src
+    for entity in ("&amp;", "&lt;", "&gt;", "&quot;"):
+        assert entity in src
+
+
+def test_refresh_control_is_wired():
+    src = _strip_comments(_src("app.js"))
+    assert "getElementById('refresh')" in src or 'getElementById("refresh")' in src
+
+
+def test_sort_direction_is_not_colour_alone():
+    """Spec 4.5: never convey meaning by colour alone."""
+    css_path = os.path.join(REPO_ROOT, "static", "css", "components.css")
+    src = _strip_comments(io.open(css_path, encoding="utf-8").read())
+    assert re.search(r'th\[aria-sort="ascending"\]::after', src)
+    assert re.search(r'th\[aria-sort="descending"\]::after', src)

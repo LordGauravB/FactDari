@@ -1,23 +1,20 @@
 import { initTheme } from './theme.js';
-import { applyChartDefaults } from './charts.js';
+import { applyChartDefaults, restyleAllCharts } from './charts.js';
 
 export const VIEWS = ['today', 'progress', 'explore', 'ai'];
 
 export function showView(name) {
-  const target = VIEWS.includes(name) ? name : VIEWS[0];
+  if (!VIEWS.includes(name)) return null;   // unknown hash (e.g. #main from the skip link) - leave the view alone
   VIEWS.forEach((view) => {
     const section = document.getElementById('view-' + view);
-    if (section) section.hidden = view !== target;
+    if (section) section.hidden = view !== name;
     const link = document.querySelector('.nav-item[data-view="' + view + '"]');
     if (link) {
-      if (view === target) {
-        link.setAttribute('aria-current', 'page');
-      } else {
-        link.removeAttribute('aria-current');
-      }
+      if (view === name) link.setAttribute('aria-current', 'page');
+      else link.removeAttribute('aria-current');
     }
   });
-  return target;
+  return name;
 }
 
 function currentViewFromHash() {
@@ -27,10 +24,15 @@ function currentViewFromHash() {
 export function boot() {
   initTheme();
   applyChartDefaults();
-  document.addEventListener('factdari:themechange', applyChartDefaults);
+  document.addEventListener('factdari:themechange', restyleAllCharts);
 
-  showView(currentViewFromHash());
+  showView(currentViewFromHash()) || showView(VIEWS[0]);
   window.addEventListener('hashchange', () => showView(currentViewFromHash()));
+
+  const refresh = document.getElementById('refresh');
+  if (refresh) {
+    refresh.addEventListener('click', () => window.location.reload());
+  }
 }
 
 document.addEventListener('DOMContentLoaded', boot);
