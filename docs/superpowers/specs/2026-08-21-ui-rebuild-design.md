@@ -512,3 +512,48 @@ Each asserted `payload['sort']` / `['page']` / `['pageSize']`, which are compute
 - **`test_null_sort_values_order_last_in_both_directions` still spans three endpoint functions.** It kills its mutant today only because the string happens to be unique in that span — the same unbounded-window shape as §10.1's refinement warns about.
 - **Ruling 5's limitation stands:** `sortRows` was verified behaviourally in a browser because pytest has no JS runtime. A regression in its comparator arithmetic would not be caught by CI. Adopting a JS test runner is a Phase 6+ decision.
 - **Documentation debt:** Tasks 3–5 of the Phase 5 plan were written too tersely to implement from; the detail lived in dispatch prompts instead. The plan self-review's placeholder scan missed it because it matched on wording, not on task length.
+
+---
+
+## 12. Carried forward from Phase 6 — and the state of the rebuild
+
+Phase 6 is complete. All four views render real data, no placeholder remains, and **§7.1 is closed**.
+
+### 12.1 §7.1 was declared closed once before it actually was
+
+Worth recording precisely, because the near-miss is instructive. Four filled controls were fixed and verified at 5.62–7.47:1. A follow-up check then found three more at 2.99:1 (`INK_MUTED` Cancel buttons), which §7.1 had never enumerated. Both rounds were verified with scans matching `bg=` and `fg=`.
+
+The final review found **two more at 2.07:1** — the worst ratio in the whole table — on the Manage-Categories listbox (`selectforeground`) and the category dropdown opened every session (`option_add('*...selectBackground')` with no matching `selectForeground`). Neither line contains the substring `bg=` or `fg=`. The scanning machinery was sound; the **token vocabulary** was too narrow, twice.
+
+The test now covers `fg`/`bg`, `selectforeground`/`selectbackground` and the `option_add` pair. **The lesson: when auditing for a pattern, enumerate the ways the platform can express it, not the way the code you happened to read expresses it.**
+
+### 12.2 The weak-test tally
+
+**Twelve tests across this rebuild proved unable to fail.** Five were written by the planner. Three were found *inside fixes written to close earlier weak-test gaps*. The causes, in order of discovery:
+
+1. An identifier appearing in a **comment** (`toLocaleDateString` in a docstring).
+2. A window **spilling into a neighbouring function**.
+3. A **substring collision** (`color-scheme` inside `prefers-color-scheme`; `ReadingDurationSec` inside `QuestionReadingDurationSec`; `ai-category` inside `ai-category-chart`; `fg=self.INK` inside `fg=self.INK_MUTED`).
+4. An assertion on an **echoed response field** while the docstring claimed a property of the SQL — the shape that left the entire injection surface unguarded.
+5. **Prose satisfying the test** — a comment containing the literal the test searched for.
+6. A name claiming **exhaustiveness** while the body checked a sample (2 of 7 containers; 5 of 8 ids).
+7. A **threshold with slack** (`>= 5` where the real count was 7).
+8. A window running to **end of file** because the function under test was the last route.
+
+Every one was caught by mutation, never by reading. **The rule that survives: break the thing the test guards, watch it go red, restore. A green suite is not evidence until you have seen it turn red on purpose.**
+
+### 12.3 `/api/chart-data` is now dead code — roughly half the file
+
+Nothing in `templates/` or `static/` fetches it. `analytics_factdari.py:227-1692` and the `format_*` helpers at ~2644-3296 exist only to serve it. §5.1 replaced it and §5.4 said old routes serve "until the final phase" — which has now passed. Deleting it is a substantial, self-contained cleanup: it should halve the file, and `tests/test_analytics.py` still covers many of those helpers, so their tests go with them. Worth its own pass rather than being rushed in here.
+
+### 12.4 §2.2's "Facts added" panel was never built
+
+`/api/progress` returns no key for it, the template has no panel, `views/progress.js` has no renderer. Unlike the §2.2 achievement grid — recorded in §10.5 — this one appeared in no deferral list until now. "Learning velocity" from the same section *did* ship, as a Progress KPI tile.
+
+### 12.5 Minor, optional
+
+- **`views/ai.js` has no request-sequence guard**, unlike `views/explore.js`. Rapid range clicks can render a slow `ALL` response beneath a pressed `7D`.
+- **After a failed AI load, retry is blocked**: `currentRange` rolls back, so re-clicking the still-pressed button hits the `=== currentRange` early return.
+- **Two more dead `Chart.getChart(canvas)` calls** in `views/ai.js` — the canvas was just replaced by `innerHTML`, so it always returns `undefined` and the old instance leaks. §10.5 and §11.4 recorded the same on five other charts; the count is now seven.
+- The §11.4 items all remain: `pager()` untested, sessions-table pagination, the third London-date copy, `LIKE` without `ESCAPE`, the `uniqueFacts`/`totalReviews` ghost-row asymmetry, and adopting a JS test runner so `sortRows`-style comparator logic is covered by CI rather than by a browser check.
+- §11.3's missing facts-table filters (coverage, recently-refreshed) are still open.
