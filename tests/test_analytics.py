@@ -788,3 +788,75 @@ def test_knowledge_series_is_scoped_like_the_category_query():
     known = block[block.index('as Known') - 600:block.index('as Known') + 350]
     assert 'IsEasy = 1' in known
     assert 'IsActive = 1' in known
+
+
+class TestExploreFactsEndpoint:
+    def _payload(self, url='/api/explore/facts'):
+        import analytics_factdari as a
+        with patch.object(a, 'fetch_query', return_value=[]), \
+             patch.object(a, 'get_default_profile_id', return_value=1):
+            a.app.config['TESTING'] = True
+            return json.loads(a.app.test_client().get(url).data)
+
+    def test_route_is_registered(self):
+        with patch('pyodbc.connect'):
+            from analytics_factdari import app
+            assert '/api/explore/facts' in [r.rule for r in app.url_map.iter_rules()]
+
+    def test_returns_the_documented_keys(self):
+        payload = self._payload()
+        for key in ('rows', 'total', 'page', 'pageSize', 'sort', 'dir', 'categories'):
+            assert key in payload
+
+    @pytest.mark.parametrize("value,expected", [
+        ('reviews', 'reviews'), ('category', 'category'), ('content', 'content'),
+        ('daysSince', 'daysSince'),
+        ('bogus', 'reviews'), ('', 'reviews'),
+        ("content; DROP TABLE Facts--", 'reviews'),
+    ])
+    def test_sort_is_allowlisted(self, value, expected):
+        """A sort key reaching SQL as a string is an injection vector."""
+        payload = self._payload(f'/api/explore/facts?sort={value}')
+        assert payload['sort'] == expected
+
+    @pytest.mark.parametrize("value,expected", [
+        ('asc', 'asc'), ('desc', 'desc'), ('sideways', 'desc'), ('', 'desc'),
+    ])
+    def test_direction_is_allowlisted(self, value, expected):
+        payload = self._payload(f'/api/explore/facts?dir={value}')
+        assert payload['dir'] == expected
+
+    def test_search_term_is_never_interpolated(self):
+        """The term must arrive as a bound parameter, not inside the SQL text."""
+        import analytics_factdari as a
+        captured = []
+
+        def spy(query, params=None):
+            captured.append((query, params))
+            return []
+
+        with patch.object(a, 'fetch_query', side_effect=spy), \
+             patch.object(a, 'get_default_profile_id', return_value=1):
+            a.app.config['TESTING'] = True
+            a.app.test_client().get("/api/explore/facts?search=O'Brien%25--")
+        assert captured, "no query ran"
+        for query, params in captured:
+            assert "O'Brien" not in query, "search term was interpolated into SQL"
+        assert any(params and any("O'Brien" in str(p) for p in params) for _, params in captured), (
+            "search term never reached the parameters"
+        )
+
+    def test_page_size_is_not_client_controlled(self):
+        """A client-supplied pageSize is a denial-of-service lever: one request
+        for 1,000,000 rows would pull the whole table into memory.
+
+        Asserting the constant alone would pass trivially, so this asserts the
+        request cannot move it.
+        """
+        payload = self._payload('/api/explore/facts?pageSize=1000000')
+        assert payload['pageSize'] <= 200, "pageSize must not be client-controlled"
+
+    def test_negative_page_does_not_produce_a_negative_offset(self):
+        """OFFSET -50 is a SQL error, and page=-1 is one keystroke away."""
+        payload = self._payload('/api/explore/facts?page=-5')
+        assert payload['page'] >= 0

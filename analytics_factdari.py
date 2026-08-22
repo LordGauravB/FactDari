@@ -2043,6 +2043,112 @@ def progress_data():
     })
 
 
+FACT_SORTS = {
+    'content': 'f.Content',
+    'category': 'c.CategoryName',
+    'reviews': 'COALESCE(pf.PersonalReviewCount, 0)',
+    'daysSince': 'pf.LastViewedByUser',
+}
+FACT_STATUSES = ('all', 'known', 'favorite', 'unseen')
+FACTS_PAGE_SIZE = 50
+
+
+@app.route('/api/explore/facts')
+@csrf.exempt  # Exempt from CSRF (read-only endpoint)
+@limiter.limit(f"{config.ANALYTICS_CONFIG['rate_limit_per_second']}/second")
+def explore_facts():
+    """Searchable, sortable, paginated facts. All three happen in SQL."""
+    profile_id = get_default_profile_id()
+
+    search = (request.args.get('search') or '').strip()[:200]
+    category = (request.args.get('category') or '').strip()[:100]
+    status = (request.args.get('status') or 'all').strip()
+    if status not in FACT_STATUSES:
+        status = 'all'
+
+    sort_key = (request.args.get('sort') or '').strip()
+    if sort_key not in FACT_SORTS:
+        sort_key = 'reviews'
+    order_by = FACT_SORTS[sort_key]          # allowlisted fragment, never user text
+
+    direction = (request.args.get('dir') or '').strip().lower()
+    if direction not in ('asc', 'desc'):
+        direction = 'desc'
+
+    try:
+        page = max(0, int(request.args.get('page') or 0))
+    except (TypeError, ValueError):
+        page = 0
+
+    where = ["f.CreatedBy = ?", "c.CreatedBy = ?", "c.IsActive = 1"]
+    params = [profile_id, profile_id, profile_id]   # first is the ProfileFacts join
+    if search:
+        where.append("f.Content LIKE ?")
+        params.append('%' + search + '%')
+    if category:
+        where.append("c.CategoryName = ?")
+        params.append(category)
+    if status == 'known':
+        where.append("COALESCE(pf.IsEasy, 0) = 1")
+    elif status == 'favorite':
+        where.append("COALESCE(pf.IsFavorite, 0) = 1")
+    elif status == 'unseen':
+        where.append("COALESCE(pf.PersonalReviewCount, 0) = 0")
+
+    where_sql = " AND ".join(where)
+    base_from = f"""
+        FROM Facts f
+        JOIN Categories c ON f.CategoryID = c.CategoryID
+        LEFT JOIN ProfileFacts pf ON pf.FactID = f.FactID AND pf.ProfileID = ?
+        WHERE {where_sql}
+    """
+
+    total_rows = fetch_query(f"SELECT COUNT(*) as Total {base_from}", tuple(params)) or []
+    total = int(total_rows[0]['Total']) if total_rows else 0
+
+    offset = page * FACTS_PAGE_SIZE
+    rows = fetch_query(f"""
+        SELECT
+            f.Content,
+            c.CategoryName,
+            COALESCE(pf.PersonalReviewCount, 0) AS Reviews,
+            COALESCE(pf.IsEasy, 0) AS IsKnown,
+            COALESCE(pf.IsFavorite, 0) AS IsFavorite,
+            (SELECT COUNT(*) FROM Questions q WHERE q.FactID = f.FactID) AS Questions,
+            CASE WHEN pf.LastViewedByUser IS NULL THEN NULL
+                 ELSE DATEDIFF(day, pf.LastViewedByUser, dbo.LondonNow()) END AS DaysSince
+        {base_from}
+        ORDER BY {order_by} {direction.upper()}, f.FactID
+        OFFSET ? ROWS FETCH NEXT ? ROWS ONLY
+    """, tuple(params) + (offset, FACTS_PAGE_SIZE)) or []
+
+    categories = fetch_query("""
+        SELECT c.CategoryName FROM Categories c
+        WHERE c.CreatedBy = ? AND c.IsActive = 1
+        ORDER BY c.CategoryName
+    """, (profile_id,)) or []
+
+    return jsonify({
+        'rows': [
+            {
+                'content': r.get('Content'),
+                'category': r.get('CategoryName'),
+                'reviews': int(r.get('Reviews') or 0),
+                'isKnown': bool(r.get('IsKnown')),
+                'isFavorite': bool(r.get('IsFavorite')),
+                'questions': int(r.get('Questions') or 0),
+                'daysSince': r.get('DaysSince'),
+            } for r in rows
+        ],
+        'total': total,
+        'page': page,
+        'pageSize': FACTS_PAGE_SIZE,
+        'sort': sort_key,
+        'dir': direction,
+        'categories': [r.get('CategoryName') for r in categories],
+    })
+
+
 def calculate_review_streak(profile_id: int):
     """Calculate the current review streak for a profile"""
     query = """
