@@ -25,7 +25,7 @@ function renderKpis(kpis) {
       ? kpis.xpIntoLevel + ' / ' + kpis.xpForLevel + ' XP'
       : 'max level');
   host.innerHTML = [
-    kpi('Streak', kpis.streak, streakDelta),
+    kpi('Review streak', kpis.streak, streakDelta),
     kpi('Facts today', kpis.viewedToday, 'distinct'),
     kpi('Known', kpis.known),
     kpi('Level', kpis.level, levelDelta),

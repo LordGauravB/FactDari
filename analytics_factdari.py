@@ -1727,11 +1727,16 @@ def today_data():
             return default or {}
 
     profile = one("""
-        SELECT TOP 1 XP, Level, CurrentStreak, LongestStreak
+        SELECT TOP 1 XP, Level
         FROM GamificationProfile
         WHERE ProfileID = ?
         ORDER BY ProfileID
     """, (profile_id,))
+
+    # Same source as /api/progress - days actually reviewed, not the
+    # check-in high-water mark on GamificationProfile. One streak definition
+    # across the app; see calculate_review_streak.
+    review_streak = calculate_review_streak(profile_id)
 
     # DISTINCT facts, not review events - the activity chart counts events, so
     # these two numbers legitimately differ when a fact is reviewed more than
@@ -1809,8 +1814,8 @@ def today_data():
 
     return jsonify({
         'kpis': {
-            'streak': int((profile or {}).get('CurrentStreak', 0) or 0),
-            'longestStreak': int((profile or {}).get('LongestStreak', 0) or 0),
+            'streak': int(review_streak.get('current_streak', 0) or 0),
+            'longestStreak': int(review_streak.get('longest_streak', 0) or 0),
             'viewedToday': int((viewed_today or {}).get('ViewedTodayCount', 0) or 0),
             'known': int((known or {}).get('KnownCount', 0) or 0),
             'level': level,

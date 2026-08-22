@@ -1,9 +1,44 @@
 import { fetchJson } from '../api.js';
-import { formatDate, escapeHtml } from '../format.js';
+import { formatDate, formatDateTime, escapeHtml } from '../format.js';
 import { registerChart, token } from '../charts.js';
 import { chartFrame, setChartFallback } from '../chart-frame.js';
 
 let currentRange = '30d';
+
+function renderProgressKpis(data) {
+  const host = document.getElementById('progress-kpis');
+  if (!host) return;
+  const v = data.velocity.medianDays;
+  const tiles = [
+    ['Review streak', data.streak.current, 'best ' + data.streak.longest],
+    ['Known', data.categories.reduce((s, c) => s + c.known, 0), ''],
+    ['Median days to know', v === null ? '—' : v, data.velocity.count + ' facts'],
+    ['Achievements', data.achievements.unlocked + ' / ' + data.achievements.total, ''],
+  ];
+  host.innerHTML = tiles.map(([label, value, delta]) =>
+    '<div class="kpi">' +
+    '<div class="kpi-label">' + escapeHtml(label) + '</div>' +
+    '<div class="kpi-value">' + escapeHtml(String(value)) + '</div>' +
+    (delta ? '<div class="kpi-delta">' + escapeHtml(delta) + '</div>' : '') +
+    '</div>').join('');
+}
+
+function renderAchievements(ach) {
+  const host = document.getElementById('progress-achievements');
+  if (!host) return;
+  const recent = ach.recent.length
+    ? '<div class="feed">' + ach.recent.map((a) =>
+        '<div class="feed-item" data-type="achievement">' +
+        '<span class="feed-time">' + escapeHtml(formatDateTime(a.at)) + '</span>' +
+        '<span class="feed-type">unlocked</span>' +
+        '<span class="feed-title">' + escapeHtml(a.name || '') + '</span>' +
+        '<span class="feed-detail">' + escapeHtml(a.category || '') + '</span>' +
+        '</div>').join('') + '</div>'
+    : '<p class="empty-state">No achievements unlocked yet.</p>';
+  host.innerHTML = recent +
+    '<p class="panel-note">Streak achievements are awarded on daily check-in, ' +
+    'which can differ from the review streak shown above.</p>';
+}
 
 function renderKnowledge(rows) {
   const host = document.getElementById('progress-knowledge');
@@ -152,10 +187,12 @@ function renderHeatmap(grid) {
 export async function renderProgress(range) {
   currentRange = range || currentRange;
   const data = await fetchJson('/api/progress?range=' + encodeURIComponent(currentRange));
+  renderProgressKpis(data);
   renderKnowledge(data.knowledge);
   renderCategoryBar(data.categories);
   renderCategoryTable(data.categories);
   renderHeatmap(data.heatmap);
+  renderAchievements(data.achievements);
   return data;
 }
 
