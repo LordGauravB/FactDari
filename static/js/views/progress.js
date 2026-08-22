@@ -12,6 +12,14 @@ function renderKnowledge(rows) {
     host.innerHTML = '<p class="empty-state">Nothing learned in this range yet.</p>';
     return;
   }
+  if (rows.length < 2) {
+    const only = rows.length === 1
+      ? ' Only ' + escapeHtml(formatDate(rows[0].date)) + ' has data in this range.'
+      : '';
+    host.innerHTML = '<p class="empty-state">Not enough data to plot a trend.' + only +
+      ' Try a wider range.</p>';
+    return;
+  }
   const total = rows.reduce((sum, r) => sum + r.known, 0);
   host.innerHTML = chartFrame({
     id: 'progress-knowledge-chart',

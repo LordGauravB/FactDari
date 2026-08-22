@@ -485,6 +485,9 @@
    colour is never the only channel. */
 
 .heatmap {
+  width: auto;              /* base.css sets table { width: 100% }; a fixed-cell
+                               grid must not stretch, or the slack lands in the
+                               label column and shunts the grid to the right */
   border-collapse: collapse;
   font-size: var(--fs-label);
 }

@@ -119,6 +119,17 @@ def test_component_class_is_defined(cls):
     )
 
 
+def test_heatmap_does_not_inherit_the_global_full_width_table_rule():
+    """base.css sets table { width: 100% }. A fixed-cell grid must opt out,
+    or its cells are pushed to the right of an over-wide table."""
+    src = _strip_comments(_src("components.css"))
+    block = re.search(r"\.heatmap\s*\{([^}]*)\}", src)
+    assert block, ".heatmap is not defined"
+    assert re.search(r"width\s*:\s*auto", block.group(1)), (
+        ".heatmap must set width:auto to override the global table rule"
+    )
+
+
 def test_sidebar_becomes_a_bottom_bar_on_narrow_screens():
     """Spec 4.8: below 900px the rail collapses to a 4-item bottom bar."""
     src = _src("components.css")
