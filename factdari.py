@@ -770,7 +770,7 @@ class FactDariApp:
         btns = tk.Frame(win, bg=self.GROUND)
         btns.pack(pady=(0, 10))
         tk.Button(btns, text="Close", command=on_close,
-                  bg=self.INK_MUTED, fg=self.INK, cursor="hand2", borderwidth=0, highlightthickness=0, padx=10, pady=5).pack(side='left', padx=6)
+                  bg=self.INK_MUTED, fg=self.ON_FILL, cursor="hand2", borderwidth=0, highlightthickness=0, padx=10, pady=5).pack(side='left', padx=6)
 
     def confirm_dialog(self, title, message, ok_text="OK", cancel_text="Cancel"):
         """Custom modal confirmation dialog positioned via UI config. Returns True/False."""
@@ -802,7 +802,7 @@ class FactDariApp:
         btn_frame = tk.Frame(dlg, bg=self.GROUND)
         btn_frame.pack(pady=10)
         tk.Button(btn_frame, text=ok_text, command=on_ok, bg=self.DANGER if ok_text.lower()=="delete" else self.ACCENT, fg=self.ON_FILL, borderwidth=0, highlightthickness=0, padx=12, pady=5).pack(side='left', padx=6)
-        tk.Button(btn_frame, text=cancel_text, command=on_cancel, bg=self.INK_MUTED, fg=self.INK, borderwidth=0, highlightthickness=0, padx=12, pady=5).pack(side='left', padx=6)
+        tk.Button(btn_frame, text=cancel_text, command=on_cancel, bg=self.INK_MUTED, fg=self.ON_FILL, borderwidth=0, highlightthickness=0, padx=12, pady=5).pack(side='left', padx=6)
 
         dlg.bind('<Return>', lambda e: on_ok())
         dlg.bind('<Escape>', lambda e: on_cancel())
@@ -844,7 +844,7 @@ class FactDariApp:
         btn_frame = tk.Frame(dlg, bg=self.GROUND)
         btn_frame.pack(pady=10)
         tk.Button(btn_frame, text="OK", command=on_ok, bg=self.ACCENT, fg=self.ON_FILL, borderwidth=0, highlightthickness=0, padx=12, pady=5).pack(side='left', padx=6)
-        tk.Button(btn_frame, text="Cancel", command=on_cancel, bg=self.INK_MUTED, fg=self.INK, borderwidth=0, highlightthickness=0, padx=12, pady=5).pack(side='left', padx=6)
+        tk.Button(btn_frame, text="Cancel", command=on_cancel, bg=self.INK_MUTED, fg=self.ON_FILL, borderwidth=0, highlightthickness=0, padx=12, pady=5).pack(side='left', padx=6)
 
         dlg.bind('<Return>', lambda e: on_ok())
         dlg.bind('<Escape>', lambda e: on_cancel())

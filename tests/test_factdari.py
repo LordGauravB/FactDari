@@ -1067,9 +1067,14 @@ class TestWidgetFilledControlsMeetAA:
     the current dark palette, below the 4.5:1 AA text threshold. The fix
     exposes tokens_generated.DARK['accent_ink'] to the widget as
     UI_CONFIG['on_fill'] and re-points every filled control's fg at it.
+
+    Round 1 fix: a fixed-width scan found three Cancel/Close buttons filled
+    with bg=self.INK_MUTED at 2.99:1 (fg=INK on INK_MUTED) — spec 7.1 only
+    ever enumerated accent/success/danger/warning, but a muted-fill button
+    fails AA by the same mechanism, so ink_muted is covered here too.
     """
 
-    FILLS = ('accent', 'success', 'danger', 'warning')
+    FILLS = ('accent', 'success', 'danger', 'warning', 'ink_muted')
 
     def test_on_fill_ink_is_exposed_to_the_widget(self):
         assert 'on_fill' in config.UI_CONFIG
@@ -1081,22 +1086,30 @@ class TestWidgetFilledControlsMeetAA:
         assert ratio >= 4.5, f"on_fill on {fill} is {ratio:.2f}:1"
 
     def test_no_filled_control_still_paints_ink(self):
-        """Every bg=self.<FILL> button must use fg=self.ON_FILL, not
-        fg=self.INK. Comments are stripped first (via tokenize, so string
-        literals containing '#' are untouched) and each candidate is checked
-        against the whole enclosing call statement, not a fixed character
-        window, so a wrapped fg= argument on a later line is still found and
-        a match inside a comment can never count. The offending pattern is
-        matched with a trailing word boundary so a legitimate
-        fg=self.INK_MUTED can never be mistaken for the forbidden
-        fg=self.INK (the same class of bug as an 'ai-category' substring
-        matching inside 'ai-category-chart').
+        """Every bg=self.<FILL> button (accent/success/danger/warning, and
+        ink_muted — a muted fill is still a filled control) must use
+        fg=self.ON_FILL, not fg=self.INK.
+
+        Comments are stripped first (via tokenize, so string literals
+        containing '#' are untouched) and each candidate is checked against
+        the whole enclosing call statement, found by walking out to the
+        nearest unmatched '(' and forward to its matching ')' — not a fixed
+        character window. A fixed window is exactly what produced a false
+        positive during review: it spilled past a filled button into the
+        next line's text, at 260 chars. It also happened to point at a real
+        bug (three bg=self.INK_MUTED Cancel/Close buttons at 2.99:1), but
+        that was luck, not the scan being correct — a real regression must
+        not depend on a window happening to be wide enough. The offending
+        pattern is matched with a trailing word boundary so a legitimate
+        fg=self.INK_MUTED can never be mistaken for the forbidden fg=self.INK
+        (the same class of bug as an 'ai-category' substring matching inside
+        'ai-category-chart').
         """
         import re
 
         source = _blank_out_comments(_factdari_source())
         offenders = []
-        for match in re.finditer(r'bg=self\.(?:ACCENT|SUCCESS|DANGER|WARNING)\b', source):
+        for match in re.finditer(r'bg=self\.(?:ACCENT|SUCCESS|DANGER|WARNING|INK_MUTED)\b', source):
             statement = _enclosing_call_statement(source, match.start())
             if re.search(r'fg=self\.INK\b', statement):
                 line = source[:match.start()].count('\n') + 1
