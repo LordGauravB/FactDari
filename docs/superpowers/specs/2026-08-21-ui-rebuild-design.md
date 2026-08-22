@@ -542,9 +542,16 @@ The test now covers `fg`/`bg`, `selectforeground`/`selectbackground` and the `op
 
 Every one was caught by mutation, never by reading. **The rule that survives: break the thing the test guards, watch it go red, restore. A green suite is not evidence until you have seen it turn red on purpose.**
 
-### 12.3 `/api/chart-data` is now dead code — roughly half the file
+### 12.3 `/api/chart-data` removed — DONE
 
-Nothing in `templates/` or `static/` fetches it. `analytics_factdari.py:227-1692` and the `format_*` helpers at ~2644-3296 exist only to serve it. §5.1 replaced it and §5.4 said old routes serve "until the final phase" — which has now passed. Deleting it is a substantial, self-contained cleanup: it should halve the file, and `tests/test_analytics.py` still covers many of those helpers, so their tests go with them. Worth its own pass rather than being rushed in here.
+Nothing in `templates/` or `static/` fetched it. A reachability analysis with `chart_data` excluded from the call graph showed **27 module-level functions unreachable, totalling 2,048 lines**: the route itself, twenty `format_*` helpers, and six date/latency utilities including `_to_uk_date_label`.
+
+All 27 are gone, along with 20 tests that covered only them and four now-unused constants. `analytics_factdari.py` went from **3,296 to 1,210 lines** — a 63% reduction — and `tests/test_analytics.py` from 1,422 to 1,056. Verified afterwards: all seven surviving routes return 200 with unchanged values (known 104, 795 facts, $0.1163 over 757 AI calls, 16 categories, 7×24 heatmap, 43 sessions), `/api/chart-data` returns 404, the module imports cleanly, all four views render, and the suite stands at 576 passed.
+
+One test needed repair rather than deletion: `test_longest_streak_is_derived_from_the_same_log_data` bounded its window on a following `
+def `, which no longer exists now that `calculate_review_streak` is the last function in the file — the same end-of-file window bug §12.2 lists as cause 8, surfacing one last time as a consequence of the deletion.
+
+**Note for future work:** `_to_uk_date_label` is gone, so the UK date convention now lives entirely in JavaScript (`formatDate` / `formatDateTime` in `static/js/format.js`). CLAUDE.md has been updated accordingly.
 
 ### 12.4 §2.2's "Facts added" panel was never built
 
