@@ -2152,6 +2152,58 @@ def explore_facts():
     })
 
 
+@app.route('/api/explore/sessions')
+@csrf.exempt  # Exempt from CSRF (read-only endpoint)
+@limiter.limit(f"{config.ANALYTICS_CONFIG['rate_limit_per_second']}/second")
+def explore_sessions():
+    """Bounded, sortable session list.
+
+    Replaces three old panels ('Recent Sessions', 'Session Efficiency
+    Analysis', 'Session Timeout Analysis') - efficiency and timeout become
+    columns here rather than separate charts/tables. A timed-out session is
+    exactly what the TimedOut column exists to show, so it is never filtered
+    out on that basis.
+    """
+    profile_id = get_default_profile_id()
+
+    rows = fetch_query(f"""
+        SELECT TOP {TOP_N_SESSIONS}
+            s.SessionID,
+            s.StartTime,
+            s.DurationSeconds,
+            COUNT(DISTINCT rl.FactID) as UniqueFactsReviewed,
+            COUNT(rl.FactLogID) as TotalReviews,
+            CASE
+                WHEN s.DurationSeconds > 0
+                THEN CAST(COUNT(DISTINCT rl.FactID) * 60.0 / s.DurationSeconds as DECIMAL(10,2))
+                ELSE 0
+            END as FactsPerMinute,
+            s.TimedOut
+        FROM ReviewSessions s
+        LEFT JOIN FactLogs rl ON s.SessionID = rl.SessionID
+            AND (rl.Action IS NULL OR rl.Action = 'view')
+            AND COALESCE(rl.TimedOut, 0) = 0
+        WHERE s.DurationSeconds IS NOT NULL AND s.DurationSeconds > 0
+          AND s.ProfileID = ?
+        GROUP BY s.SessionID, s.StartTime, s.DurationSeconds, s.TimedOut
+        ORDER BY s.StartTime DESC
+    """, (profile_id,)) or []
+
+    return jsonify({
+        'rows': [
+            {
+                'sessionId': int(r.get('SessionID')),
+                'startTime': r.get('StartTime'),
+                'durationSeconds': int(r.get('DurationSeconds') or 0),
+                'uniqueFacts': int(r.get('UniqueFactsReviewed') or 0),
+                'totalReviews': int(r.get('TotalReviews') or 0),
+                'factsPerMinute': float(r.get('FactsPerMinute') or 0),
+                'timedOut': bool(r.get('TimedOut')),
+            } for r in rows
+        ],
+    })
+
+
 def calculate_review_streak(profile_id: int):
     """Calculate the current review streak for a profile"""
     query = """

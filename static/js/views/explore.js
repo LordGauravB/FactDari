@@ -1,5 +1,6 @@
 import { fetchJson } from '../api.js';
-import { renderTable } from '../table.js';
+import { renderTable, sortRows } from '../table.js';
+import { formatDateTime } from '../format.js';
 
 // Columns for the Explore facts table (spec 4.5: isKnown/isFavorite render
 // as a word, never a colour or an icon alone).
@@ -114,8 +115,57 @@ async function loadFacts() {
   renderCount(data.total);
 }
 
+// --- Sessions (Task 4) --------------------------------------------------
+// Bounded to TOP_N_SESSIONS server-side, so sorting happens client-side via
+// sortRows rather than round-tripping to the server on every header click.
+const SESSION_COLUMNS = [
+  { key: 'startTime', label: 'Started', sortable: true,
+    format: (v) => formatDateTime(v) },
+  { key: 'durationSeconds', label: 'Duration', numeric: true, sortable: true,
+    format: (v) => Math.floor((v || 0) / 60) + 'm ' + ((v || 0) % 60) + 's' },
+  { key: 'uniqueFacts', label: 'Unique facts', numeric: true, sortable: true },
+  { key: 'totalReviews', label: 'Reviews', numeric: true, sortable: true },
+  { key: 'factsPerMinute', label: 'Facts/min', numeric: true, sortable: true,
+    format: (v) => Number(v || 0).toFixed(1) },
+  // Spec 4.5: never convey timedOut by colour or icon alone.
+  { key: 'timedOut', label: 'Timed out', sortable: true,
+    format: (v) => (v ? 'Yes' : '') },
+];
+
+let sessionsData = [];
+let sessionsSort = { key: 'startTime', dir: 'desc' };
+
+function renderSessionsTable() {
+  const sorted = sortRows(sessionsData, sessionsSort.key, sessionsSort.dir);
+  renderTable('explore-sessions', {
+    columns: SESSION_COLUMNS,
+    rows: sorted,
+    emptyText: 'No sessions recorded yet.',
+    sort: sessionsSort,
+    onSort: (key, dir) => {
+      sessionsSort = { key, dir };
+      renderSessionsTable();
+    },
+    page: null,
+  });
+}
+
+async function loadSessions() {
+  let data;
+  try {
+    data = await fetchJson('/api/explore/sessions');
+  } catch (err) {
+    console.error('FactDari: could not load Explore sessions', err);
+    const host = document.getElementById('explore-sessions');
+    if (host) host.innerHTML = '<p class="empty-state">Could not load sessions.</p>';
+    return;
+  }
+  sessionsData = data.rows || [];
+  renderSessionsTable();
+}
+
 export function renderExplore() {
-  return loadFacts();
+  return Promise.all([loadFacts(), loadSessions()]);
 }
 
 export function initExploreControls() {

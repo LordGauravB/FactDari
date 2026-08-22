@@ -202,3 +202,26 @@ def test_explore_search_input_has_an_associated_label():
     assert match, "search input has no associated <label for=\"explore-search\">"
     input_match = re.search(r'<input[^>]*id="explore-search"[^>]*>', explore)
     assert input_match, "no #explore-search input in the Explore view"
+
+
+def test_explore_view_has_a_sessions_container():
+    """Task 4: the Sessions panel's mount point."""
+    src = _rendered_index()
+    explore = _explore_section(src)
+    assert 'id="explore-sessions"' in explore, "missing container: explore-sessions"
+
+
+def test_explore_sessions_container_is_not_pre_wrapped_in_table_scroll():
+    """Same trap as #explore-facts: renderTable() supplies its own
+    .table-scroll, so a template-level wrapper would clip every row inside a
+    second, height-bounded scroller nested in the first."""
+    src = _rendered_index()
+    explore = _explore_section(src)
+    assert re.search(r'<div[^>]*class="[^"]*table-scroll[^"]*"[^>]*>\s*'
+                      r'<div[^>]*id="explore-sessions"', explore) is None, (
+        "#explore-sessions must be a plain div - table.js supplies the scroller"
+    )
+    assert '<div id="explore-sessions">' in explore or \
+        re.search(r'<div id="explore-sessions"[^>]*></div>', explore), (
+        "#explore-sessions must exist as a bare, empty div"
+    )

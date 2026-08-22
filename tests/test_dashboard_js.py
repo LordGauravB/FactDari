@@ -508,3 +508,84 @@ def test_explore_populates_categories_only_once():
         "populateCategories must guard against running more than once"
     )
     assert "categoriesPopulated = true" in block
+
+
+# --- Task 4: the Explore sessions table -----------------------------------
+
+def test_sessions_timed_out_renders_as_a_word_not_colour_or_icon():
+    """Spec 4.5: never convey timedOut by colour or icon alone."""
+    src = _strip_comments(_src("views/explore.js"))
+    block = _explore_column(src, 'timedOut')
+    assert "'Yes'" in block or '"Yes"' in block, (
+        f"timedOut must format to the word Yes, found: {block!r}"
+    )
+    assert "token(" not in block and "icon" not in block.lower(), (
+        "timedOut must not render as a colour or icon"
+    )
+
+
+def test_sessions_duration_formats_as_minutes_and_seconds():
+    src = _strip_comments(_src("views/explore.js"))
+    block = _explore_column(src, 'durationSeconds')
+    assert "'m '" in block or '"m "' in block, (
+        "durationSeconds must format with a minutes unit"
+    )
+    assert "'s'" in block or '"s"' in block, (
+        "durationSeconds must format with a seconds unit"
+    )
+
+
+def test_sessions_table_is_sorted_client_side_with_sort_rows():
+    """The sessions endpoint returns a bounded, unsorted-by-request list
+    (Task 4's brief: 'Client-side sortable via sortRows, since the row count
+    is bounded'). A bare `import { sortRows }` would satisfy a loose
+    substring check without ever calling it against the sessions data."""
+    src = _strip_comments(_src("views/explore.js"))
+    src_no_imports = re.sub(r"(?m)^\s*import\b.*$", "", src)
+    assert re.search(r"sortRows\s*\(\s*sessionsData", src_no_imports), (
+        "the sessions table must be sorted client-side via sortRows(sessionsData, ...)"
+    )
+
+
+def test_sessions_table_onsort_re_renders_without_refetching():
+    """A client-side sort must re-render from the already-fetched data, not
+    hit the network again - the whole point of sorting client-side. Checking
+    only for a literal `fetchJson` call is too weak: a handler that calls
+    `loadSessions()` (which itself fetches) would slip through that check
+    while still re-hitting the network on every header click."""
+    src = _strip_comments(_src("views/explore.js"))
+    block = _fn_block(src, "function renderSessionsTable")
+    assert "onSort" in block
+    sort_handler = block[block.index("onSort"):]
+    handler_body = sort_handler.split("},")[0]
+    assert "fetchJson" not in handler_body, (
+        "the sessions onSort handler must not re-fetch from the network"
+    )
+    assert "loadSessions(" not in handler_body, (
+        "the sessions onSort handler must not call loadSessions() - that "
+        "would re-fetch instead of re-rendering the already-fetched data"
+    )
+    assert "renderSessionsTable(" in handler_body, (
+        "the sessions onSort handler must re-render from sessionsData"
+    )
+
+
+def test_render_explore_loads_both_facts_and_sessions():
+    """Task 3 wired only loadFacts(); Task 4 adds the sessions panel. If
+    renderExplore() stops awaiting loadSessions(), the panel goes stale on
+    every view switch since nothing else calls it."""
+    src = _strip_comments(_src("views/explore.js"))
+    block = _fn_block(src, "export function renderExplore")
+    assert "loadFacts" in block
+    assert "loadSessions" in block
+
+
+def test_sessions_failed_fetch_renders_a_visible_empty_state():
+    src = _strip_comments(_src("views/explore.js"))
+    block = _fn_block(src, "async function loadSessions")
+    assert "catch" in block
+    catch_body = block[block.index("catch"):]
+    assert "empty-state" in catch_body, (
+        "a failed sessions fetch must render a visible empty state, not a blank panel"
+    )
+

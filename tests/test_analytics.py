@@ -882,3 +882,81 @@ class TestExploreFactsEndpoint:
         assert 'IS NULL THEN 1 ELSE 0 END' in block, (
             "never-viewed facts must sort last, not first"
         )
+
+
+class TestExploreSessionsEndpoint:
+    def _payload(self, rows=None):
+        import analytics_factdari as a
+        with patch.object(a, 'fetch_query', return_value=[] if rows is None else rows), \
+             patch.object(a, 'get_default_profile_id', return_value=1):
+            a.app.config['TESTING'] = True
+            return json.loads(a.app.test_client().get('/api/explore/sessions').data)
+
+    def test_route_is_registered(self):
+        with patch('pyodbc.connect'):
+            from analytics_factdari import app
+            assert '/api/explore/sessions' in [r.rule for r in app.url_map.iter_rules()]
+
+    def test_returns_the_documented_shape(self):
+        rows = [{
+            'SessionID': 42, 'StartTime': '2026-08-01T10:00:00',
+            'DurationSeconds': 125, 'UniqueFactsReviewed': 7, 'TotalReviews': 9,
+            'FactsPerMinute': 3.36, 'TimedOut': True,
+        }]
+        payload = self._payload(rows)
+        assert 'rows' in payload
+        row = payload['rows'][0]
+        for key in ('sessionId', 'startTime', 'durationSeconds', 'uniqueFacts',
+                    'totalReviews', 'factsPerMinute', 'timedOut'):
+            assert key in row
+        assert row['sessionId'] == 42
+        assert row['durationSeconds'] == 125
+        assert row['uniqueFacts'] == 7
+        assert row['totalReviews'] == 9
+        assert row['factsPerMinute'] == 3.36
+        assert row['timedOut'] is True
+
+    def test_timed_out_sessions_are_not_filtered_out(self):
+        """A timed-out session is exactly what the timeout column exists to
+        show - the query must not carry a WHERE TimedOut = 0 filter that
+        would silently drop the row a new column is meant to render."""
+        import io, os, re
+        root = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+        src = io.open(os.path.join(root, 'analytics_factdari.py'), encoding='utf-8').read()
+        start = src.index('def explore_sessions')
+        end = src.index('\n@app.route', start + 10) if '\n@app.route' in src[start:] else \
+            src.index('\ndef ', start + 30)
+        block = re.sub(r'--.*$', '', src[start:end], flags=re.M)
+        assert 'TimedOut = 0' not in block and 'TimedOut=0' not in block
+
+    def test_uses_top_n_sessions_and_orders_by_start_time_desc(self):
+        import io, os
+        root = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+        src = io.open(os.path.join(root, 'analytics_factdari.py'), encoding='utf-8').read()
+        start = src.index('def explore_sessions')
+        end = src.index('\ndef ', start + 30)
+        block = src[start:end]
+        assert 'TOP_N_SESSIONS' in block or 'TOP {TOP_N_SESSIONS}' in block
+        assert 'ORDER BY s.StartTime DESC' in block
+
+    def test_scoped_by_profile_id(self):
+        import analytics_factdari as a
+        captured = []
+
+        def spy(query, params=None):
+            captured.append((query, params))
+            return []
+
+        with patch.object(a, 'fetch_query', side_effect=spy), \
+             patch.object(a, 'get_default_profile_id', return_value=7):
+            a.app.config['TESTING'] = True
+            a.app.test_client().get('/api/explore/sessions')
+        assert captured
+        query, params = captured[0]
+        assert 's.ProfileID = ?' in query
+        assert 7 in params
+
+    def test_empty_rows_produce_an_empty_list_not_an_error(self):
+        payload = self._payload([])
+        assert payload['rows'] == []
+
