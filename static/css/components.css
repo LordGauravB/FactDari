@@ -511,4 +511,9 @@
   padding: 0;
   border: 1px solid var(--bg);
   background: var(--surface-sunken);
+  overflow: hidden;   /* the visually-hidden count span is position: absolute,
+                          but table cells otherwise let content stretch their
+                          row height past the fixed 14px - clip it here */
+  position: relative; /* anchor the visually-hidden span to this cell so it
+                          does not escape into the row/table's box height */
 }

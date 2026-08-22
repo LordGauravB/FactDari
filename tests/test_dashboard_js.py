@@ -276,7 +276,10 @@ def test_heatmap_is_a_real_table_with_headers():
     assert "<th" in src and "heatmap" in src.lower()
 
 
-def test_heatmap_cells_carry_a_numeric_label_not_only_colour():
-    """Spec 4.5: colour must never be the only channel."""
+def test_heatmap_cells_carry_a_readable_count_not_only_colour():
+    """Spec 4.5. aria-label on a bare <td> is inconsistently announced and
+    title only appears on mouse hover, so the count goes in visually-hidden
+    text inside the cell."""
     src = _strip_comments(_src("views/progress.js"))
-    assert re.search(r"aria-label|title=", src)
+    assert "visually-hidden" in src, "heatmap cells need visually-hidden count text"
+    assert "reviews" in src

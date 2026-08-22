@@ -134,13 +134,14 @@ function renderHeatmap(grid) {
   const body = grid.map((row, d) =>
     '<tr><th scope="row">' + DAYS[d] + '</th>' +
     row.map((count, h) => {
-      const intensity = count === 0 ? 0 : 0.15 + 0.85 * (count / peak);
+      const intensity = count === 0 ? 0 : 0.15 + 0.85 * Math.sqrt(count / peak);
       const style = count === 0
         ? ''
         : ' style="background-color: var(--accent); opacity: ' + intensity.toFixed(2) + '"';
       return '<td class="heat-cell"' + style +
-        ' title="' + escapeHtml(DAYS[d] + ' ' + h + ':00 — ' + count + ' reviews') + '"' +
-        ' aria-label="' + escapeHtml(DAYS[d] + ' ' + h + ':00, ' + count + ' reviews') + '"></td>';
+        ' title="' + escapeHtml(DAYS[d] + ' ' + h + ':00 — ' + count + ' reviews') + '">' +
+        '<span class="visually-hidden">' + escapeHtml(DAYS[d] + ' ' + h + ':00, ' + count + ' reviews') + '</span>' +
+        '</td>';
     }).join('') + '</tr>').join('');
   host.innerHTML =
     '<table class="heatmap"><caption class="visually-hidden">' +
