@@ -7,7 +7,7 @@ import pytest
 
 REPO_ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 JS_DIR = os.path.join(REPO_ROOT, "static", "js")
-MODULES = ("theme.js", "charts.js", "format.js", "app.js")
+MODULES = ("theme.js", "charts.js", "format.js", "app.js", "api.js", "views/today.js")
 
 
 def _src(name):
@@ -154,3 +154,16 @@ def test_sort_direction_is_not_colour_alone():
     src = _strip_comments(io.open(css_path, encoding="utf-8").read())
     assert re.search(r'th\[aria-sort="ascending"\]::after', src)
     assert re.search(r'th\[aria-sort="descending"\]::after', src)
+
+
+def test_api_module_throws_on_http_error():
+    """A 500 must not resolve as though it were data."""
+    src = _strip_comments(_src("api.js"))
+    assert "response.ok" in src or "res.ok" in src
+    assert re.search(r"throw\s+new\s+Error", src)
+
+
+def test_api_module_has_no_hardcoded_host():
+    """Endpoints are same-origin; a hardcoded host breaks offline use."""
+    src = _strip_comments(_src("api.js"))
+    assert "http://" not in src and "https://" not in src
