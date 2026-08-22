@@ -2245,6 +2245,19 @@ def explore_timing():
         WHERE QuestionReadingDurationSec > 0 AND ProfileID = ?
     """, (profile_id,)) or []
 
+    # Spec 2.4: AI explanation reading time folds into this panel rather than
+    # getting its own chart. A failed call has no reading time and a
+    # question-generation call has no reader, so both are excluded alongside
+    # the zero/negative-duration guard the other two tiles already use.
+    ai_reading = fetch_query("""
+        SELECT AVG(CAST(ReadingDurationSec AS FLOAT)) as AvgSeconds, COUNT(*) as Samples
+        FROM AIUsageLogs
+        WHERE ProfileID = ?
+          AND OperationType = 'EXPLANATION'
+          AND Status = 'SUCCESS'
+          AND ReadingDurationSec > 0
+    """, (profile_id,)) or []
+
     action_rows = fetch_query("""
         SELECT rl.Action, COUNT(*) as Cnt
         FROM FactLogs rl
@@ -2310,6 +2323,8 @@ def explore_timing():
     fact_samples = fact_reading[0].get('Samples') if fact_reading else 0
     question_avg = question_reading[0].get('AvgSeconds') if question_reading else None
     question_samples = question_reading[0].get('Samples') if question_reading else 0
+    ai_avg = ai_reading[0].get('AvgSeconds') if ai_reading else None
+    ai_samples = ai_reading[0].get('Samples') if ai_reading else 0
 
     return jsonify({
         'reviewTimeByCategory': [
@@ -2322,8 +2337,10 @@ def explore_timing():
         'readingTimes': {
             'factAvgSeconds': float(fact_avg) if fact_avg is not None else None,
             'questionAvgSeconds': float(question_avg) if question_avg is not None else None,
+            'aiAvgSeconds': float(ai_avg) if ai_avg is not None else None,
             'factSamples': int(fact_samples or 0),
             'questionSamples': int(question_samples or 0),
+            'aiSamples': int(ai_samples or 0),
         },
         'actions': actions,
         'questions': questions,

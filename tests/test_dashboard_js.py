@@ -750,12 +750,24 @@ def test_timing_failed_fetch_renders_a_visible_empty_state():
 
 def test_reading_summary_reports_null_average_as_a_dash_not_zero():
     """Spec 5: an average over zero samples must read as 'no data', not 0 -
-    reporting 0 would look like 'people read instantly'. Both tiles (fact and
-    question reading time) must guard independently - a bare single count of
-    `=== null` would pass even if only one tile were fixed."""
+    reporting 0 would look like 'people read instantly'. All three tiles
+    (fact, question and AI-explanation reading time) must guard
+    independently - a bare single count of `=== null` would pass even if
+    only one tile were fixed."""
     src = _strip_comments(_src("views/explore.js"))
     block = _fn_block(src, "function renderReadingSummary")
-    assert block.count("=== null") == 2, (
-        "both the fact and question reading-time tiles must guard against null"
+    assert block.count("=== null") == 3, (
+        "the fact, question and AI reading-time tiles must each guard against null"
     )
     assert "samples" in block, "the sample count must be shown alongside the average"
+
+
+def test_reading_summary_includes_the_ai_explanation_tile():
+    """Spec 2.4/2.3: AI explanation reading time is folded into this panel
+    (Task 1 of Phase 6), labelled distinctly from the fact/question tiles
+    the panel already had."""
+    src = _strip_comments(_src("views/explore.js"))
+    block = _fn_block(src, "function renderReadingSummary")
+    assert "aiAvgSeconds" in block
+    assert "aiSamples" in block
+    assert "AI explanation" in block

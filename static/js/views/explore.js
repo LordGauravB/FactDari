@@ -246,6 +246,8 @@ function renderReadingSummary(readingTimes) {
       : readingTimes.factAvgSeconds.toFixed(1) + 's', readingTimes.factSamples + ' samples'],
     ['Question reading, avg', readingTimes.questionAvgSeconds === null ? '—'
       : readingTimes.questionAvgSeconds.toFixed(1) + 's', readingTimes.questionSamples + ' samples'],
+    ['AI explanation, avg', readingTimes.aiAvgSeconds === null ? '—'
+      : readingTimes.aiAvgSeconds.toFixed(1) + 's', readingTimes.aiSamples + ' samples'],
   ];
   host.innerHTML = tiles.map(([label, value, delta]) =>
     '<div class="kpi">' +
@@ -326,8 +328,10 @@ async function loadTiming() {
     return;
   }
   renderTimingChart(data.reviewTimeByCategory || []);
-  renderReadingSummary(data.readingTimes ||
-    { factAvgSeconds: null, questionAvgSeconds: null, factSamples: 0, questionSamples: 0 });
+  renderReadingSummary(data.readingTimes || {
+    factAvgSeconds: null, questionAvgSeconds: null, aiAvgSeconds: null,
+    factSamples: 0, questionSamples: 0, aiSamples: 0,
+  });
   renderActions(data.actions || { add: 0, edit: 0, delete: 0 });
   renderQuestionsChart(data.questions || []);
 }

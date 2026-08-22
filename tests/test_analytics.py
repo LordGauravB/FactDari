@@ -1073,7 +1073,8 @@ class TestExploreTimingEndpoint:
         payload = self._payload()
         for key in ('reviewTimeByCategory', 'readingTimes', 'actions', 'questions'):
             assert key in payload
-        for key in ('factAvgSeconds', 'questionAvgSeconds', 'factSamples', 'questionSamples'):
+        for key in ('factAvgSeconds', 'questionAvgSeconds', 'aiAvgSeconds',
+                    'factSamples', 'questionSamples', 'aiSamples'):
             assert key in payload['readingTimes']
         for key in ('add', 'edit', 'delete'):
             assert key in payload['actions']
@@ -1084,8 +1085,10 @@ class TestExploreTimingEndpoint:
         payload = self._payload()
         assert payload['readingTimes']['factAvgSeconds'] is None
         assert payload['readingTimes']['questionAvgSeconds'] is None
+        assert payload['readingTimes']['aiAvgSeconds'] is None
         assert payload['readingTimes']['factSamples'] == 0
         assert payload['readingTimes']['questionSamples'] == 0
+        assert payload['readingTimes']['aiSamples'] == 0
 
     def test_reading_time_average_passes_through_when_samples_exist(self):
         def side_effect(query, params=None):
@@ -1099,6 +1102,46 @@ class TestExploreTimingEndpoint:
         assert payload['readingTimes']['factSamples'] == 40
         assert payload['readingTimes']['questionAvgSeconds'] == 8.25
         assert payload['readingTimes']['questionSamples'] == 15
+
+    def test_timing_includes_ai_reading_time(self):
+        """Spec 2.4 folds AI explanation reading time into this panel."""
+        payload = self._payload()
+        assert 'aiAvgSeconds' in payload['readingTimes']
+        assert 'aiSamples' in payload['readingTimes']
+
+    def test_ai_reading_time_average_is_null_with_zero_samples(self):
+        """Same null-vs-zero contract as the fact/question tiles: an average
+        over zero rows must read as 'no data', never 0 ('instant')."""
+        payload = self._payload()
+        assert payload['readingTimes']['aiAvgSeconds'] is None
+        assert payload['readingTimes']['aiSamples'] == 0
+
+    def test_ai_reading_time_query_filters_to_successful_explanations(self):
+        """A failed call has no reading time; a question-generation call has no
+        reader. Only successful EXPLANATION rows carry a meaningful duration.
+
+        Bounded to explore_timing itself (same reasoning as the category/
+        questions source-inspection tests below): explore_timing is the last
+        route in the file, so the boundary is the next top-level def rather
+        than the next `@app.route`, which does not recur after this function.
+
+        Anchored on 'FROM AIUsageLogs' rather than 'ReadingDurationSec': the
+        latter is also a substring of QuestionLogs' own
+        QuestionReadingDurationSec column, used a few lines above in the
+        question-reading query, so index() on the bare column name would
+        find that earlier, unrelated query first and never actually look at
+        the AI query's own filters.
+        """
+        import io, os, re
+        root = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+        src = io.open(os.path.join(root, 'analytics_factdari.py'), encoding='utf-8').read()
+        start = src.index('def explore_timing')
+        end = src.index('\ndef calculate_review_streak', start + 10)
+        block = re.sub(r'(?m)#.*$', '', src[start:end])
+        anchor = block.index('FROM AIUsageLogs')
+        ai = block[max(0, anchor - 200):anchor + 400]
+        assert "OperationType = 'EXPLANATION'" in ai
+        assert "Status = 'SUCCESS'" in ai
 
     def test_actions_default_missing_action_types_to_zero(self):
         """Only one action type existing in the data must not silently drop
