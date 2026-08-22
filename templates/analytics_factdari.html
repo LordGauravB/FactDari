@@ -128,7 +128,26 @@
           <h2>Explore</h2>
           <span class="spacer"></span>
         </div>
-        <p class="empty-state">This view is built in Phase 5.</p>
+
+        <div class="panel">
+          <div class="panel-head"><h3>Facts</h3><span class="spacer"></span></div>
+          <div class="table-controls">
+            <label class="visually-hidden" for="explore-search">Search facts</label>
+            <input type="search" id="explore-search" placeholder="Search facts">
+            <label class="visually-hidden" for="explore-category">Category</label>
+            <select id="explore-category"><option value="">All categories</option></select>
+            <label class="visually-hidden" for="explore-status">Status</label>
+            <select id="explore-status">
+              <option value="all">All</option>
+              <option value="known">Known</option>
+              <option value="favorite">Favourite</option>
+              <option value="unseen">Never reviewed</option>
+            </select>
+            <span class="spacer"></span>
+            <span class="num" id="explore-count"></span>
+          </div>
+          <div class="panel-body"><div id="explore-facts"></div></div>
+        </div>
       </section>
 
       <section class="view" id="view-ai" data-view="ai" hidden>

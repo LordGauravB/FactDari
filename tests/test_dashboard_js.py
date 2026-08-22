@@ -9,7 +9,7 @@ REPO_ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 JS_DIR = os.path.join(REPO_ROOT, "static", "js")
 MODULES = (
     "theme.js", "charts.js", "format.js", "app.js", "api.js", "views/today.js",
-    "chart-frame.js", "views/progress.js", "table.js",
+    "chart-frame.js", "views/progress.js", "table.js", "views/explore.js",
 )
 
 
@@ -394,3 +394,117 @@ def test_sort_rows_compares_numeric_strings_numerically():
     assert "Number(" in block and "isNaN" in block.replace("Number.isNaN", "isNaN"), (
         "sortRows must coerce numeric strings before comparing"
     )
+
+
+# --- Task 3: the Explore facts table -------------------------------------
+
+def _explore_column(src, key):
+    """Slice the single COLUMNS entry for one column key, e.g. 'isKnown'."""
+    marker = "key: '" + key + "'"
+    start = src.index(marker)
+    end = src.index("},", start)
+    return src[start:end]
+
+
+def test_explore_known_and_favorite_render_as_a_word_not_colour_or_icon():
+    """Spec 4.5: never convey isKnown/isFavorite by colour or icon alone."""
+    src = _strip_comments(_src("views/explore.js"))
+    for key in ("isKnown", "isFavorite"):
+        block = _explore_column(src, key)
+        assert "'Yes'" in block or '"Yes"' in block, (
+            f"{key} must format to the word Yes, found: {block!r}"
+        )
+        assert "token(" not in block and "icon" not in block.lower(), (
+            f"{key} must not render as a colour or icon"
+        )
+
+
+def test_explore_uses_render_table():
+    """A bare `import { renderTable }` line alone would satisfy a loose
+    substring check without ever calling it. Strip imports and require a
+    call site."""
+    src = _strip_comments(_src("views/explore.js"))
+    src = re.sub(r"(?m)^\s*import\b.*$", "", src)
+    assert re.search(r"renderTable\s*\(", src), (
+        "views/explore.js must call renderTable(...), not just import it"
+    )
+
+
+def test_explore_search_is_debounced_and_cancels_the_previous_timer():
+    """A `setTimeout` with no matching `clearTimeout` fires once per
+    keystroke instead of once ~250ms after the user stops typing."""
+    src = _strip_comments(_src("views/explore.js"))
+    assert re.search(r"setTimeout\(\s*\(\s*\)\s*=>\s*\{[\s\S]*?\}\s*,\s*250\s*\)", src), (
+        "search input must be debounced by ~250ms"
+    )
+    assert "clearTimeout(" in src, (
+        "the previous pending search timer must be cancelled, not left to also fire"
+    )
+
+
+def _block_between(src, start_marker, end_marker):
+    start = src.index(start_marker)
+    end = src.index(end_marker, start + len(start_marker))
+    return src[start:end]
+
+
+def test_explore_filters_and_sort_reset_the_page():
+    """Sorting or filtering a table whose current page no longer exists
+    under the new order/results must not be allowed to happen silently.
+
+    A bare count of `state.page = 0` occurrences across the whole file can
+    be satisfied by unrelated resets (e.g. the past-the-end guard) while one
+    specific handler quietly stops resetting the page - so each handler's
+    own block is sliced and checked individually.
+    """
+    src = _strip_comments(_src("views/explore.js"))
+
+    search_block = _block_between(src, "searchTimer = setTimeout(", "250)")
+    assert "state.page = 0" in search_block, "the search handler must reset state.page"
+
+    category_block = _block_between(
+        src, "category.addEventListener('change', () => {", "});")
+    assert "state.page = 0" in category_block, "the category handler must reset state.page"
+
+    status_block = _block_between(
+        src, "status.addEventListener('change', () => {", "});")
+    assert "state.page = 0" in status_block, "the status handler must reset state.page"
+
+    sort_block = _block_between(src, "onSort: (key, dir) => {", "page:")
+    assert "state.page = 0" in sort_block, "the onSort handler must reset state.page"
+
+
+def test_explore_guards_against_the_past_the_end_page():
+    """Task 2's review: a page beyond the last returns rows: [] with total
+    unchanged. Explore must detect that and reset to page 0 exactly once,
+    not loop."""
+    src = _strip_comments(_src("views/explore.js"))
+    block = _fn_block(src, "async function loadFacts")
+    assert "rows.length === 0" in block, (
+        "loadFacts must check for an empty page of rows"
+    )
+    assert "state.page > 0" in block, (
+        "the empty-page check must be guarded by state.page > 0 so it cannot loop forever"
+    )
+    assert "state.page = 0" in block
+
+
+def test_explore_failed_fetch_renders_a_visible_empty_state():
+    src = _strip_comments(_src("views/explore.js"))
+    block = _fn_block(src, "async function loadFacts")
+    assert "catch" in block
+    catch_body = block[block.index("catch"):]
+    assert "empty-state" in catch_body, (
+        "a failed fetch must render a visible empty state, not a blank panel"
+    )
+
+
+def test_explore_populates_categories_only_once():
+    """Re-populating the <select> on every fetch would reset whatever the
+    user currently has selected mid-typing."""
+    src = _strip_comments(_src("views/explore.js"))
+    block = _fn_block(src, "function populateCategories")
+    assert re.search(r"if\s*\(\s*categoriesPopulated\s*\)\s*return", block), (
+        "populateCategories must guard against running more than once"
+    )
+    assert "categoriesPopulated = true" in block

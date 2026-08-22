@@ -2,11 +2,13 @@ import { initTheme } from './theme.js';
 import { applyChartDefaults, restyleAllCharts } from './charts.js';
 import { renderToday, showLoadError } from './views/today.js';
 import { renderProgress, initRange } from './views/progress.js';
+import { renderExplore, initExploreControls } from './views/explore.js';
 
 export const VIEWS = ['today', 'progress', 'explore', 'ai'];
 
-// initRange() only needs to wire its click listener once; renderProgress()
-// re-fetches every time the Progress view becomes visible.
+// initRange() / initExploreControls() only need to wire their listeners
+// once; renderProgress() / renderExplore() re-fetch every time their view
+// becomes visible.
 let progressRangeReady = false;
 
 export function showView(name) {
@@ -29,6 +31,14 @@ export function showView(name) {
       console.error('FactDari: could not load Progress', err);
       const host = document.getElementById('progress-knowledge');
       if (host) host.innerHTML = '<p class="empty-state">Could not load progress data.</p>';
+    });
+  }
+  if (name === 'explore') {
+    initExploreControls();
+    renderExplore().catch((err) => {
+      console.error('FactDari: could not load Explore', err);
+      const host = document.getElementById('explore-facts');
+      if (host) host.innerHTML = '<p class="empty-state">Could not load facts.</p>';
     });
   }
   return name;

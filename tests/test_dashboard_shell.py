@@ -145,3 +145,60 @@ def test_every_canvas_has_an_accessible_name():
     for tag in re.findall(r"<canvas[^>]*>", src):
         assert 'aria-label=' in tag, f"canvas without an accessible name: {tag}"
         assert 'role="img"' in tag, f"canvas without role=img: {tag}"
+
+
+def _rendered_index():
+    """The '/' route needs no DB access, so render it through the real Flask
+    app rather than reading the .html file straight off disk - this is what
+    a browser actually receives."""
+    import analytics_factdari as a
+    a.app.config["TESTING"] = True
+    return a.app.test_client().get("/").data.decode("utf-8", "replace")
+
+
+def _explore_section(src):
+    return src[src.index('id="view-explore"'):src.index('id="view-ai"')]
+
+
+def test_explore_view_has_its_panel_containers():
+    """Task 3: the five controls the facts table depends on."""
+    src = _rendered_index()
+    for container in ("explore-search", "explore-category", "explore-status",
+                       "explore-facts", "explore-count"):
+        assert f'id="{container}"' in src, f"missing container: {container}"
+
+
+def test_explore_view_no_longer_shows_the_phase_placeholder():
+    """The placeholder must be gone from Explore only - Progress has none,
+    and AI's Phase 6 placeholder must survive untouched."""
+    src = _rendered_index()
+    explore = _explore_section(src)
+    assert "built in Phase 5" not in explore
+
+    ai = src[src.index('id="view-ai"'):]
+    assert "built in Phase 6" in ai, "AI's own placeholder must not be collateral damage"
+
+
+def test_explore_facts_container_is_not_pre_wrapped_in_table_scroll():
+    """renderTable() emits its own .table-scroll; a template that already
+    wraps #explore-facts in one would clip every row inside a second,
+    height-bounded scroller nested in the first."""
+    src = _rendered_index()
+    explore = _explore_section(src)
+    assert re.search(r'<div[^>]*class="[^"]*table-scroll[^"]*"[^>]*>\s*'
+                      r'<div[^>]*id="explore-facts"', explore) is None, (
+        "#explore-facts must be a plain div - table.js supplies the scroller"
+    )
+    assert '<div id="explore-facts">' in explore or \
+        re.search(r'<div id="explore-facts"[^>]*></div>', explore), (
+        "#explore-facts must exist as a bare, empty div"
+    )
+
+
+def test_explore_search_input_has_an_associated_label():
+    src = _rendered_index()
+    explore = _explore_section(src)
+    match = re.search(r'<label[^>]*for="explore-search"[^>]*>', explore)
+    assert match, "search input has no associated <label for=\"explore-search\">"
+    input_match = re.search(r'<input[^>]*id="explore-search"[^>]*>', explore)
+    assert input_match, "no #explore-search input in the Explore view"
