@@ -300,12 +300,17 @@ def today_data():
     window_start = today - timedelta(days=window_days - 1)
 
     def one(query, params=None, default=None):
-        try:
-            rows = fetch_query(query, params)
-            return rows[0] if rows else (default or {})
-        except pyodbc.Error as e:
-            logger.warning(f"Today query failed: {e}")
-            return default or {}
+        """First row, or `default` when the query legitimately returns none.
+
+        A DRIVER ERROR is deliberately NOT swallowed. Returning {} on failure
+        meant a transient error on GamificationProfile rendered "Level 1 -
+        0 / 100 XP" as though it were real data, with nothing to tell the
+        reader it was fiction. Letting it propagate 500s the route, which the
+        frontend already handles: Today's catch shows the whole view's error
+        state. An empty result set is a fact; a failed query is not.
+        """
+        rows = fetch_query(query, params)
+        return rows[0] if rows else (default or {})
 
     profile = one("""
         SELECT TOP 1 XP, Level
@@ -866,7 +871,13 @@ def explore_sessions():
             s.StartTime,
             s.DurationSeconds,
             COUNT(DISTINCT rl.FactID) as UniqueFactsReviewed,
-            COUNT(rl.FactLogID) as TotalReviews,
+            -- COUNT(rl.FactID), not COUNT(rl.FactLogID): the FactLogID form
+            -- counts rows whose fact has since been deleted, while the
+            -- DISTINCT count above already excludes them (COUNT ignores
+            -- NULLs). One row of this table was reporting more views than
+            -- unique facts on that basis alone. Sessions is a ranking/audit
+            -- table, so per the deleted-fact policy both exclude ghosts.
+            COUNT(rl.FactID) as TotalReviews,
             CASE
                 WHEN s.DurationSeconds > 0
                 THEN CAST(COUNT(DISTINCT rl.FactID) * 60.0 / s.DurationSeconds as DECIMAL(10,2))
@@ -1058,12 +1069,17 @@ def ai_data():
     start_str = start.strftime('%Y-%m-%d') if start else '1900-01-01'
 
     def one(query, params=None, default=None):
-        try:
-            rows = fetch_query(query, params)
-            return rows[0] if rows else (default or {})
-        except pyodbc.Error as e:
-            logger.warning(f"AI query failed: {e}")
-            return default or {}
+        """First row, or `default` when the query legitimately returns none.
+
+        A DRIVER ERROR is deliberately NOT swallowed. Returning {} on failure
+        meant a transient error on GamificationProfile rendered "Level 1 -
+        0 / 100 XP" as though it were real data, with nothing to tell the
+        reader it was fiction. Letting it propagate 500s the route, which the
+        frontend already handles: AI's catch shows the whole view's error
+        state. An empty result set is a fact; a failed query is not.
+        """
+        rows = fetch_query(query, params)
+        return rows[0] if rows else (default or {})
 
     # Aggregate over all rows for this profile in the window - no join to
     # Facts, so a deleted fact's spend still counts here.

@@ -31,6 +31,19 @@ test('formatDateTime is 24-hour with a space separator', () => {
   assert.equal(formatDateTime('2026-08-22T12:00:00'), '22-08-2026 12:00:00');
 });
 
+test('formatDate reads a date-only string as that calendar day', () => {
+  // ISO 8601 makes a bare YYYY-MM-DD mean midnight UTC, which is the previous
+  // day in every negative-offset zone - so /api/progress' CONVERT(...,23)
+  // dates rendered one day early west of Greenwich while the datetime
+  // endpoints rendered correctly. tests/test_js_suite.py runs this whole file
+  // a second time under TZ=America/Los_Angeles, which is what makes this
+  // assertion mean anything.
+  assert.equal(formatDate('2026-08-22'), '22-08-2026');
+  assert.equal(formatDate('2026-01-01'), '01-01-2026');
+  // Year boundaries are where an off-by-one day is most visible.
+  assert.equal(formatDate('2026-12-31'), '31-12-2026');
+});
+
 test('formatDate and formatDateTime return empty for unusable input', () => {
   for (const bad of [null, undefined, '', 'not-a-date']) {
     assert.equal(formatDate(bad), '');

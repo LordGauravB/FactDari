@@ -14,6 +14,10 @@ import { formatNumber } from './format.js';
 
 const REDUCED = '(prefers-reduced-motion: reduce)';
 
+// Long enough that the rAF pair normally wins the race and the transition
+// plays; short enough that a reader never sees a blank view if it does not.
+const RELEASE_FALLBACK_MS = 120;
+
 export function prefersReducedMotion() {
   return typeof window.matchMedia === 'function'
     && window.matchMedia(REDUCED).matches;
@@ -82,9 +86,15 @@ export function reveal(root) {
   // .reveal-group just armed, the second changes it. Releasing in the same
   // frame the class was added gives the engine nothing to transition between,
   // and the elements simply appear.
-  requestAnimationFrame(() => {
-    requestAnimationFrame(() => root.classList.add('is-revealed'));
-  });
+  //
+  // The setTimeout is not a duplicate - it is the safety net. requestAnimationFrame
+  // is throttled to a crawl (or stopped outright) in a background tab, so a
+  // dashboard opened in one and read later would sit at opacity 0 with no
+  // frame ever arriving to release it. A timer still fires there. Adding the
+  // class twice is harmless; never adding it hides the whole view.
+  const release = () => root.classList.add('is-revealed');
+  requestAnimationFrame(() => requestAnimationFrame(release));
+  setTimeout(release, RELEASE_FALLBACK_MS);
 }
 
 // Grows the segments of a .split bar from zero to their data-width share.
@@ -93,12 +103,11 @@ export function growSplit(root) {
     seg.style.setProperty('--i', String(i));
     seg.style.width = '0';
     // Assigned in a later frame than the 0-width rest state so there is a
-    // value to transition from.
-    requestAnimationFrame(() => {
-      requestAnimationFrame(() => {
-        seg.style.width = seg.dataset.width;
-      });
-    });
+    // value to transition from - with the same background-tab fallback as
+    // reveal(), or the bar stays at zero width instead of merely unanimated.
+    const grow = () => { seg.style.width = seg.dataset.width; };
+    requestAnimationFrame(() => requestAnimationFrame(grow));
+    setTimeout(grow, RELEASE_FALLBACK_MS);
   });
 }
 

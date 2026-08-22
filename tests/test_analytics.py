@@ -7,6 +7,7 @@ import os
 import sys
 import json
 from urllib.parse import quote
+import pyodbc
 from datetime import date, datetime
 import pytest
 
@@ -566,14 +567,15 @@ class TestExploreFactsEndpoint:
         )
 
     def test_null_sort_values_order_last_in_both_directions(self):
-        import io, os
-        root = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
-        src = io.open(os.path.join(root, 'analytics_factdari.py'), encoding='utf-8').read()
-        start = src.index('def explore_facts')
-        end = src.index('\ndef calculate_review_streak', start + 10)
-        block = src[start:end]
-        assert 'IS NULL THEN 1 ELSE 0 END' in block, (
-            "never-viewed facts must sort last, not first"
+        """The window used to run from explore_facts all the way to
+        calculate_review_streak - two whole endpoint functions - and killed
+        its mutant only because the string happened to be unique across that
+        span. Scoped to the ORDER BY of the one query it is about."""
+        query = _sql_containing('analytics_factdari.py', 'explore_facts', 'ORDER BY')
+        order_by = query[query.index('ORDER BY'):]
+        assert 'IS NULL THEN 1 ELSE 0 END' in order_by, (
+            "never-viewed facts must sort last, not first - in both "
+            "directions, which is what the leading CASE achieves"
         )
 
 
@@ -664,6 +666,52 @@ class TestLondonTodayHelper:
             a.london_today('Progress')
         assert warn.called
         assert 'Progress' in warn.call_args[0][0]
+
+
+class TestFailedQueriesAreNotReportedAsData:
+    """A query that FAILS and a query that returns NO ROWS are different
+    facts, and one() was collapsing them into the same empty dict."""
+
+    def test_a_failed_kpi_query_is_not_reported_as_real_data(self):
+        """one() used to swallow pyodbc.Error and return {}, so a transient
+        failure on GamificationProfile rendered "Level 1 - 0 / 100 XP" as
+        though it were the truth, with nothing on screen to say otherwise.
+        Propagating 500s the route, which every view already handles with a
+        whole-view error state.
+        """
+        import analytics_factdari as a
+
+        # ONLY the GamificationProfile query fails. A blanket side_effect
+        # 500s the route through one of the UNGUARDED fetch_query calls
+        # instead, so the assertion holds whether one() swallows the error
+        # or not - it would prove nothing about the thing it names. Caught
+        # by the mutation gate, which is the only reason this is here.
+        def selective(query, params=None):
+            if 'GamificationProfile' in query:
+                raise pyodbc.Error('driver went away')
+            return []
+
+        with patch.object(a, 'fetch_query', side_effect=selective), \
+             patch.object(a, 'get_default_profile_id', return_value=1):
+            a.app.config['TESTING'] = True
+            a.app.config['PROPAGATE_EXCEPTIONS'] = False
+            response = a.app.test_client().get('/api/today')
+
+        assert response.status_code >= 500, (
+            'a failed XP/Level query must not return 200 with a fabricated '
+            + chr(34) + 'Level 1 - 0 / 100 XP' + chr(34) + '; got %s' % response.status_code
+        )
+
+    def test_an_empty_result_set_is_still_a_legitimate_default(self):
+        """The other half: no rows is a fact about the data, not an error,
+        and must keep returning the default rather than 500ing."""
+        import analytics_factdari as a
+        with patch.object(a, 'fetch_query', return_value=[]), \
+             patch.object(a, 'get_default_profile_id', return_value=1):
+            a.app.config['TESTING'] = True
+            response = a.app.test_client().get('/api/today')
+        assert response.status_code == 200
+        assert json.loads(response.data)['kpis']['known'] == 0
 
 
 class TestExploreFactsCoverageAndSearch:
@@ -961,6 +1009,27 @@ class TestExploreSessionsEndpoint:
         assert 'DurationSeconds > 0' not in where_clause, (
             "the WHERE clause must not exclude zero-duration sessions"
         )
+
+    def test_view_and_unique_counts_treat_deleted_facts_the_same_way(self):
+        """One row was reporting more views than unique facts purely because
+        the two counts disagreed about ghost rows: COUNT(DISTINCT rl.FactID)
+        ignores NULLs, COUNT(rl.FactLogID) counts them. Sessions is a
+        ranking/audit table, so per the deleted-fact policy both exclude
+        them - the aggregate totals elsewhere are where ghosts belong."""
+        import analytics_factdari as a
+        import inspect
+        import re as _re
+        # Strip SQL comments first: the query carries a comment EXPLAINING
+        # why COUNT(rl.FactLogID) is wrong, and a bare substring check fails
+        # on that explanation - the identifier-in-a-comment failure mode from
+        # the spec 12.2 tally, hit again by the fix's own documentation.
+        src = _re.sub(r'(?m)--.*$', '', inspect.getsource(a.explore_sessions))
+        assert 'COUNT(rl.FactLogID)' not in src, (
+            'COUNT(rl.FactLogID) counts rows whose fact was deleted, while '
+            'the unique count beside it does not'
+        )
+        assert 'COUNT(rl.FactID) as TotalReviews' in src
+        assert 'COUNT(DISTINCT rl.FactID) as UniqueFactsReviewed' in src
 
 
 class TestExploreTimingEndpoint:

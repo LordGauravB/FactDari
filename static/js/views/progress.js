@@ -221,6 +221,18 @@ export async function renderProgress(range) {
   return data;
 }
 
+// A failed fetch must not leave some panels showing data from a range that
+// never loaded while others go blank. Every panel this view owns gets the
+// same visible message - the same contract views/ai.js already had.
+export function showProgressLoadError() {
+  const message = '<p class="empty-state">Could not load progress data.</p>';
+  ['progress-kpis', 'progress-knowledge', 'progress-categories-bar',
+    'progress-categories', 'progress-heatmap', 'progress-achievements'].forEach((id) => {
+    const host = document.getElementById(id);
+    if (host) host.innerHTML = message;
+  });
+}
+
 export function initRange() {
   const group = document.getElementById('progress-range');
   if (!group) return;
@@ -243,8 +255,7 @@ export function initRange() {
       group.querySelectorAll('button[data-range]').forEach((b) => {
         b.setAttribute('aria-pressed', String(b.dataset.range === previous));
       });
-      const host = document.getElementById('progress-knowledge');
-      if (host) host.innerHTML = '<p class="empty-state">Could not load that range.</p>';
+      showProgressLoadError();
     });
   });
 }

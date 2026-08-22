@@ -37,11 +37,26 @@ def test_the_js_test_directory_exists_and_is_not_empty():
     assert files, "tests/js/ contains no .test.mjs files"
 
 
+# The suite runs twice. The UK is a non-negative-offset zone all year, which
+# is precisely why a date-only string parsed as UTC midnight looked correct
+# here and rendered a day early everywhere west of Greenwich. A timezone the
+# developer never sits in is the only thing that catches that class of bug,
+# and V8 caches the zone on first use so it cannot be switched mid-process.
+TIMEZONES = [
+    None,                     # whatever the machine is set to
+    "America/Los_Angeles",    # UTC-7/8: where date-only parsing breaks
+]
+
+
 @pytest.mark.skipif(_node() is None, reason="Node.js is not installed")
-def test_javascript_suite_passes():
+@pytest.mark.parametrize("tz", TIMEZONES, ids=lambda t: t or "local")
+def test_javascript_suite_passes(tz):
+    env = dict(os.environ)
+    if tz:
+        env["TZ"] = tz
     result = subprocess.run(
         [_node(), "--test", JS_TEST_GLOB],
-        cwd=REPO_ROOT, capture_output=True, text=True,
+        cwd=REPO_ROOT, capture_output=True, text=True, env=env,
     )
     combined = result.stdout + result.stderr
 

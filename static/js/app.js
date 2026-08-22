@@ -1,8 +1,8 @@
 import { initTheme } from './theme.js';
 import { applyChartDefaults, restyleAllCharts } from './charts.js';
 import { renderToday, showLoadError } from './views/today.js';
-import { renderProgress, initRange } from './views/progress.js';
-import { renderExplore, initExploreControls } from './views/explore.js';
+import { renderProgress, initRange, showProgressLoadError } from './views/progress.js';
+import { renderExplore, initExploreControls, showExploreLoadError } from './views/explore.js';
 import { renderAi, initAiRange, showAiLoadError } from './views/ai.js';
 
 export const VIEWS = ['today', 'progress', 'explore', 'ai'];
@@ -31,16 +31,14 @@ export function showView(name) {
     }
     renderProgress().catch((err) => {
       console.error('FactDari: could not load Progress', err);
-      const host = document.getElementById('progress-knowledge');
-      if (host) host.innerHTML = '<p class="empty-state">Could not load progress data.</p>';
+      showProgressLoadError();
     });
   }
   if (name === 'explore') {
     initExploreControls();
     renderExplore().catch((err) => {
       console.error('FactDari: could not load Explore', err);
-      const host = document.getElementById('explore-facts');
-      if (host) host.innerHTML = '<p class="empty-state">Could not load facts.</p>';
+      showExploreLoadError();
     });
   }
   if (name === 'ai') {

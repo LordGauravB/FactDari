@@ -304,6 +304,54 @@ def test_today_keeps_its_live_getchart_because_its_canvas_is_static():
     assert template is None or 'id="today-activity"' in template
 
 
+def test_every_view_has_a_whole_view_error_state():
+    """A failed fetch must not leave some panels showing data from a load
+    that never completed while others go blank. Today and AI had a
+    show*LoadError from the start; Progress messaged a single panel and
+    Explore messaged one per loader, so four panels each kept stale content.
+    """
+    app = _strip_comments(_src("app.js"))
+    for name, fn in (("today", "showLoadError"),
+                     ("progress", "showProgressLoadError"),
+                     ("explore", "showExploreLoadError"),
+                     ("ai", "showAiLoadError")):
+        assert fn + "()" in app, (
+            "app.js does not call " + fn + " when the " + name + " view fails"
+        )
+
+    for module, fn, ids in (
+        ("views/progress.js", "showProgressLoadError",
+         ("progress-kpis", "progress-knowledge", "progress-categories",
+          "progress-heatmap", "progress-achievements")),
+        ("views/explore.js", "showExploreLoadError",
+         ("explore-facts", "explore-sessions", "explore-timing",
+          "explore-actions", "explore-questions")),
+    ):
+        block = _fn_block(_strip_comments(_src(module)), "export function " + fn)
+        for host in ids:
+            assert host in block, (
+                fn + " leaves #" + host + " showing whatever was there before"
+            )
+
+
+def test_the_reveal_does_not_depend_on_requestAnimationFrame_alone():
+    """rAF is throttled to a crawl, and in some browsers stopped entirely, in
+    a background tab. The rest state is opacity 0, so a dashboard opened in a
+    background tab and read later would show nothing at all until it was
+    focused - not merely unanimated, blank. A timer still fires there.
+
+    Applies to the split bar too: without the fallback its segments stay at
+    width 0 rather than simply appearing at full width.
+    """
+    src = _strip_comments(_src("motion.js"))
+    for fn in ("export function reveal", "export function growSplit"):
+        block = _fn_block(src, fn)
+        assert "requestAnimationFrame" in block, fn + " should still prefer a frame"
+        assert "setTimeout" in block, (
+            fn + " has no fallback for a tab where rAF never fires"
+        )
+
+
 def test_uk_date_format_is_day_first():
     """DD-MM-YYYY, not MM-DD-YYYY or ISO."""
     src = _src("format.js")
@@ -452,8 +500,16 @@ def test_restyle_re_resolves_border_as_well_as_background():
     start = src.index("export function restyleAllCharts")
     end = src.index("export function", start + 10) if "export function" in src[start + 10:] else len(src)
     block = src[start:end]
-    assert re.search(r"set\.borderColor\s*=", block), (
-        "restyleAllCharts must assign set.borderColor from the token"
+    # Matched on `.borderColor =` rather than `set.borderColor =`: the old
+    # form keyed on the forEach parameter's NAME, so renaming `set` to
+    # `dataset` - a change with no behavioural effect at all - broke the test
+    # while a real regression could still slip past under the same name.
+    assert re.search(r"\.borderColor\s*=", block), (
+        "restyleAllCharts must assign borderColor from the token, not only "
+        "backgroundColor - a line chart's visible stroke is the former"
+    )
+    assert re.search(r"\.backgroundColor\s*=", block), (
+        "restyleAllCharts must also re-resolve backgroundColor"
     )
 
 

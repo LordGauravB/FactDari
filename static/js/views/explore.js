@@ -357,6 +357,20 @@ export function renderExplore() {
     });
 }
 
+// The three loaders each message their own panel on failure, which leaves
+// the other panels showing whatever the last successful load put there.
+// This is the whole-view fallback app.js uses when the Promise.all rejects.
+export function showExploreLoadError() {
+  const message = '<p class="empty-state">Could not load Explore data.</p>';
+  ['explore-facts', 'explore-sessions', 'explore-timing',
+    'explore-reading-summary', 'explore-actions', 'explore-questions'].forEach((id) => {
+    const host = document.getElementById(id);
+    if (host) host.innerHTML = message;
+  });
+  const count = document.getElementById('explore-count');
+  if (count) count.textContent = '';
+}
+
 export function initExploreControls() {
   if (listenersReady) return;
   listenersReady = true;

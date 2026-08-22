@@ -81,8 +81,27 @@ def test_asset_links_are_cache_busted():
 
     assert response.headers.get("Cache-Control") == "no-store, must-revalidate"
     for asset in ("css/fonts.css", "css/tokens.css", "css/base.css",
-                  "css/components.css", "js/app.js", "vendor/chart.umd.js"):
+                  "css/components.css", "js/app.js", "vendor/chart.umd.js",
+                  # The sprite was the one asset with no stamp, and this list
+                  # was the reason nobody noticed: a cached sprite renders an
+                  # empty box for every symbol added after it was cached.
+                  "img/icons.svg"):
         assert f"/static/{asset}?v=" in html, f"{asset} is not cache-busted"
+
+
+def test_no_static_asset_is_referenced_without_a_stamp():
+    """The list above only covers assets someone remembered to add to it.
+    This covers whatever the page actually references, so the next asset
+    cannot be forgotten the way the icon sprite was."""
+    import re
+    import analytics_factdari as a
+    a.app.config["TESTING"] = True
+    html = a.app.test_client().get("/").data.decode("utf-8", "replace")
+    unstamped = [
+        url for url in re.findall(r'(?:href|src)="(/static/[^"#]+)(?:#[^"]*)?"', html)
+        if "?v=" not in url
+    ]
+    assert unstamped == [], f"referenced without a cache-busting stamp: {unstamped}"
 
 
 def test_every_stamped_asset_resolves():

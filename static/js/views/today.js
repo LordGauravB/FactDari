@@ -196,10 +196,6 @@ export async function renderToday() {
   return data;
 }
 
-export function invalidate() {
-  cache = null;
-}
-
 export function showLoadError() {
   const message = '<p class="empty-state">Could not load today’s data.</p>';
   ['today-kpis', 'today-due', 'today-collection', 'today-feed', 'today-activity-table'].forEach((id) => {

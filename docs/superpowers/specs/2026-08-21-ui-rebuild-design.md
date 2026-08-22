@@ -815,3 +815,104 @@ Live-checked against the database: coverage filters return 668 / 127 / 7 / 0
 against a 795-fact collection (668 + 127 = 795), searching `%` returns 18 rows
 rather than 795, and sorting by the new Explained column returns facts with
 2 explanations at the top.
+
+---
+
+## 15. The long tail — §7.4, §8.3, §9.4, §10.5
+
+An audit of every "Minor, optional" list across §7–§12 against current source:
+**26 items, 10 already closed** by §13/§14, 16 open. This section closes the
+ones that were real defects and names the rest as decisions.
+
+### 15.1 Real defects, now fixed
+
+- **`one()` fabricated KPIs out of failed queries** (§9.4). It swallowed
+  `pyodbc.Error` and returned `{}`, so a transient failure on
+  `GamificationProfile` rendered **"Level 1 · 0 / 100 XP" as though it were
+  real**, with nothing on screen to say otherwise. It now propagates: the
+  route 500s and the view shows the error state it already had. An empty
+  result set is a fact; a failed query is not, and collapsing them was the
+  bug.
+
+- **Progress and Explore had no whole-view error state** (§10.5). Today and AI
+  each had a `show*LoadError` from the start; Progress messaged one panel and
+  Explore messaged one per loader, leaving four panels showing data from a
+  load that never completed. All four views now share the contract.
+
+- **`formatDate` read date-only strings as UTC** (§9.4). ISO 8601 makes a bare
+  `YYYY-MM-DD` mean midnight **UTC**, while the same string with a time
+  component is **local** — so `/api/progress`' `CONVERT(...,23)` dates rendered
+  **one day early everywhere west of Greenwich** while the datetime endpoints
+  rendered correctly. Inert in the UK, which is exactly why it survived six
+  phases. `tests/test_js_suite.py` now runs the whole JS suite a second time
+  under `TZ=America/Los_Angeles`; with the fix reverted, the local run passes
+  and the LA run fails, which is the only way this class of bug is visible.
+
+- **The sessions row disagreed with itself about ghost rows** (§11.4).
+  `COUNT(DISTINCT rl.FactID)` ignores NULLs; `COUNT(rl.FactLogID)` counted
+  them, so a session could report more views than unique facts on that basis
+  alone. Sessions is a ranking/audit table, so per the deleted-fact policy
+  both exclude them now.
+
+- **The icon sprite was the one asset with no cache-busting stamp** (§8.3), so
+  a cached sprite renders an empty box for every symbol added after it. Fixed,
+  and `test_no_static_asset_is_referenced_without_a_stamp` now covers whatever
+  the page actually references rather than a hand-maintained list — the list
+  was the reason nobody noticed.
+
+- **The reveal depended on `requestAnimationFrame` alone.** Not on any list;
+  found while probing the live page. rAF is throttled to a crawl, and in some
+  browsers stopped outright, in a background tab — and the rest state is
+  `opacity: 0`, so a dashboard opened in a background tab and read later would
+  show **nothing at all** until focused. Not merely unanimated: blank. Both
+  `reveal()` and `growSplit()` now also release on a 120ms timer.
+
+- **Two brittle tests rebounded.** `test_restyle_re_resolves_border_as_well_as_background`
+  keyed on the `forEach` parameter's *name*, so renaming `set` to `dataset` —
+  no behavioural change at all — would break it. `test_null_sort_values_order_last_in_both_directions`
+  spanned two whole endpoint functions and killed its mutant only because the
+  string happened to be unique across that span; it is scoped to one ORDER BY
+  now. Both are the same shape as the §12.2 tally's causes 2 and 8.
+
+- Dead `invalidate()` removed; `.sidebar-brand`'s duplicated visually-hidden
+  block documented and given the modern `clip-path` half.
+
+### 15.2 Two more tests of mine that could not fail
+
+Both caught by the mutation gate, both written in this batch:
+
+1. **`test_a_failed_kpi_query_is_not_reported_as_real_data`** used a blanket
+   `fetch_query` side_effect. That 500s the route through one of the
+   *unguarded* calls, so the assertion held whether `one()` swallowed the
+   error or not — it proved nothing about the thing it names. Only the
+   `GamificationProfile` query may fail now.
+
+2. **`test_view_and_unique_counts_treat_deleted_facts_the_same_way`** tripped
+   on the SQL comment *explaining why* `COUNT(rl.FactLogID)` is wrong — the
+   identifier-in-a-comment failure mode from §12.2 cause 1, hit again by the
+   fix's own documentation. It strips comments first.
+
+### 15.3 Deliberately not done — these are product decisions
+
+- **§12.4's "Facts added" panel.** The Today view now carries a Collection
+  panel covering similar ground.
+- **§10.5's achievement grid.** Only the recent-unlocks feed shipped, which
+  also leaves §4.6's "unlocked tiles use `surface_sunken`" unexercised.
+- **§11.4's sessions-table pagination.** Bounded server-side by
+  `TOP_N_SESSIONS`; it degrades to scrolling, never clips.
+- **§10.5's knowledge chart** is categorical (only days with data) and plots
+  per-day deltas under the title "Knowledge over time". Either zero-fill the
+  window and go cumulative, or retitle — both are judgement calls about what
+  the chart is *for*.
+- **§8.3's breakpoints.** One 900px breakpoint against §4.8's four. Verified
+  working at 420px and 1600px; more breakpoints without a device to test on
+  is speculation.
+- **§7.4's `pytest-html`** is still absent from `FactDari-venv`, so bare
+  `pytest` fails on `--html`. An environment choice, not a code one.
+
+### 15.4 Verification
+
+672 Python tests, 28 JavaScript tests across two timezones. 8 more mutants
+this batch, all killed by real assertion failures. All seven routes return
+200 with unchanged values (795 facts, 1510 reviews, 104 known, level 11), and
+zero of the 43 session rows now report more views than unique facts.
