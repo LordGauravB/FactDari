@@ -1,0 +1,284 @@
+import { fetchJson } from '../api.js';
+import { formatDate, formatDateTime, escapeHtml, formatCurrency } from '../format.js';
+import { registerChart, token } from '../charts.js';
+import { chartFrame, setChartFallback } from '../chart-frame.js';
+import { renderTable, sortRows } from '../table.js';
+
+let currentRange = '30d';
+
+let operationsSort = { key: 'cost', dir: 'desc' };
+let currentOperations = [];
+
+let categorySort = { key: 'cost', dir: 'desc' };
+let currentCategories = [];
+
+let providerSort = { key: 'cost', dir: 'desc' };
+let currentProviders = [];
+
+let recentSort = { key: 'at', dir: 'desc' };
+let currentRecent = [];
+
+const OPERATION_COLUMNS = [
+  { key: 'operation', label: 'Operation', sortable: true },
+  { key: 'calls', label: 'Calls', numeric: true, sortable: true },
+  { key: 'cost', label: 'Cost', numeric: true, sortable: true, format: (v) => formatCurrency(v) },
+  { key: 'tokens', label: 'Tokens', numeric: true, sortable: true },
+];
+
+const CATEGORY_COLUMNS = [
+  { key: 'category', label: 'Category', sortable: true },
+  { key: 'calls', label: 'Calls', numeric: true, sortable: true },
+  { key: 'cost', label: 'Cost', numeric: true, sortable: true, format: (v) => formatCurrency(v) },
+];
+
+const PROVIDER_COLUMNS = [
+  { key: 'provider', label: 'Provider', sortable: true },
+  { key: 'calls', label: 'Calls', numeric: true, sortable: true },
+  { key: 'cost', label: 'Cost', numeric: true, sortable: true, format: (v) => formatCurrency(v) },
+  { key: 'avgLatencyMs', label: 'Avg latency', numeric: true, sortable: true,
+    format: (v) => (v === null || v === undefined ? '—' : Math.round(v) + ' ms') },
+];
+
+const RECENT_COLUMNS = [
+  { key: 'at', label: 'When', sortable: true, format: (v) => formatDateTime(v) },
+  { key: 'fact', label: 'Fact', sortable: true },
+  { key: 'operation', label: 'Operation', sortable: true },
+  { key: 'tokens', label: 'Tokens', numeric: true, sortable: true },
+  { key: 'cost', label: 'Cost', numeric: true, sortable: true, format: (v) => formatCurrency(v) },
+  { key: 'latencyMs', label: 'Latency', numeric: true, sortable: true,
+    format: (v) => (v === null || v === undefined ? '—' : Math.round(v) + ' ms') },
+  { key: 'status', label: 'Status', sortable: true },
+  { key: 'model', label: 'Model', sortable: true },
+];
+
+function renderAiKpis(kpis) {
+  const host = document.getElementById('ai-kpis');
+  if (!host) return;
+  const tiles = [
+    ['Total cost', formatCurrency(kpis.totalCost)],
+    ['Total tokens', String(kpis.totalTokens)],
+    ['Calls', String(kpis.calls)],
+    ['Avg latency', kpis.avgLatencyMs === null || kpis.avgLatencyMs === undefined
+      ? '—' : Math.round(kpis.avgLatencyMs) + ' ms'],
+    ['Success rate', kpis.successRate === null || kpis.successRate === undefined
+      ? '—' : kpis.successRate + '%'],
+  ];
+  host.innerHTML = tiles.map(([label, value]) =>
+    '<div class="kpi">' +
+    '<div class="kpi-label">' + escapeHtml(label) + '</div>' +
+    '<div class="kpi-value">' + escapeHtml(value) + '</div>' +
+    '</div>').join('');
+}
+
+function renderCostChart(rows) {
+  const host = document.getElementById('ai-cost');
+  if (!host) return;
+  if (!rows.length) {
+    host.innerHTML = '<p class="empty-state">No AI usage recorded in this range.</p>';
+    return;
+  }
+  host.innerHTML = chartFrame({
+    id: 'ai-cost-chart',
+    label: 'AI cost and tokens per day',
+    height: 240,
+  });
+  const canvas = document.getElementById('ai-cost-chart');
+  const existing = Chart.getChart(canvas);
+  if (existing) existing.destroy();
+  const chart = new Chart(canvas, {
+    type: 'line',
+    data: {
+      labels: rows.map((r) => formatDate(r.date)),
+      datasets: [
+        { label: 'Cost', data: rows.map((r) => r.cost), yAxisID: 'y',
+          borderColor: token('accent'), backgroundColor: token('accent'),
+          factdariToken: 'accent', fill: false },
+        { label: 'Tokens', data: rows.map((r) => r.tokens), yAxisID: 'y1',
+          borderColor: token('text-muted'), backgroundColor: token('text-muted'),
+          factdariToken: 'text-muted', fill: false },
+      ],
+    },
+    options: {
+      responsive: true,
+      maintainAspectRatio: false,
+      scales: {
+        y: { beginAtZero: true, position: 'left' },
+        y1: { beginAtZero: true, position: 'right', grid: { drawOnChartArea: false } },
+        x: { ticks: { maxRotation: 0, autoSkip: true }, grid: { display: false } },
+      },
+    },
+  });
+  registerChart('ai-cost', chart);
+  setChartFallback('ai-cost-chart', ['Date', 'Cost', 'Tokens', 'Calls'],
+    rows.map((r) => [formatDate(r.date), formatCurrency(r.cost), r.tokens, r.calls]),
+    'AI cost and tokens per day');
+}
+
+function renderOperationsTable(operations) {
+  currentOperations = operations;
+  const sorted = sortRows(operations, operationsSort.key, operationsSort.dir);
+  renderTable('ai-operations', {
+    columns: OPERATION_COLUMNS,
+    rows: sorted,
+    emptyText: 'No AI usage recorded in this range.',
+    sort: operationsSort,
+    onSort: (key, dir) => {
+      operationsSort = { key, dir };
+      renderOperationsTable(currentOperations);
+    },
+    page: null,
+  });
+}
+
+function renderCategoryChart(categories) {
+  const host = document.getElementById('ai-category-chart');
+  if (!host) return;
+  if (!categories.length) {
+    host.innerHTML = '<p class="empty-state">No categorised AI usage yet.</p>';
+    return;
+  }
+  // Capped at the top 6 by cost; the full list (including the "(deleted)"
+  // bucket, which may not make the cut) still renders in the table below.
+  const top = [...categories].sort((a, b) => b.cost - a.cost).slice(0, 6);
+  host.innerHTML = chartFrame({
+    id: 'ai-category-chart-canvas',
+    label: 'Top ' + top.length + ' categories by AI cost',
+    height: 200,
+  });
+  const canvas = document.getElementById('ai-category-chart-canvas');
+  const existing = Chart.getChart(canvas);
+  if (existing) existing.destroy();
+  const chart = new Chart(canvas, {
+    type: 'bar',
+    data: {
+      labels: top.map((c) => c.category),
+      datasets: [{ label: 'Cost', data: top.map((c) => c.cost),
+                   backgroundColor: token('accent'), factdariToken: 'accent' }],
+    },
+    options: {
+      indexAxis: 'y',
+      responsive: true,
+      maintainAspectRatio: false,
+      plugins: { legend: { display: false } },
+      scales: { x: { beginAtZero: true }, y: { grid: { display: false } } },
+    },
+  });
+  registerChart('ai-category', chart);
+  setChartFallback('ai-category-chart-canvas', ['Category', 'Cost'],
+    top.map((c) => [c.category, formatCurrency(c.cost)]), 'Top categories by AI cost');
+}
+
+function renderCategoryTable(categories) {
+  currentCategories = categories;
+  const sorted = sortRows(categories, categorySort.key, categorySort.dir);
+  renderTable('ai-category', {
+    columns: CATEGORY_COLUMNS,
+    rows: sorted,
+    emptyText: 'No categorised AI usage yet.',
+    sort: categorySort,
+    onSort: (key, dir) => {
+      categorySort = { key, dir };
+      renderCategoryTable(currentCategories);
+    },
+    page: null,
+  });
+}
+
+function renderLatencyPanel(latency, providers) {
+  const host = document.getElementById('ai-latency');
+  if (!host) return;
+  const avg = latency.avgMs === null || latency.avgMs === undefined ? '—' : Math.round(latency.avgMs) + ' ms';
+  const p95 = latency.p95Ms === null || latency.p95Ms === undefined ? '—' : Math.round(latency.p95Ms) + ' ms';
+  // An average or p95 without the sample count it rests on overstates its
+  // own authority - both tiles carry it, not just a note beneath.
+  const samples = latency.samples + ' sample' + (latency.samples === 1 ? '' : 's');
+  host.innerHTML =
+    '<div class="kpi-strip">' +
+    '<div class="kpi"><div class="kpi-label">Average latency</div>' +
+    '<div class="kpi-value">' + escapeHtml(avg) + '</div>' +
+    '<div class="kpi-delta">' + escapeHtml(samples) + '</div></div>' +
+    '<div class="kpi"><div class="kpi-label">p95 latency</div>' +
+    '<div class="kpi-value">' + escapeHtml(p95) + '</div>' +
+    '<div class="kpi-delta">' + escapeHtml(samples) + '</div></div>' +
+    '</div>' +
+    '<div id="ai-providers"></div>';
+  currentProviders = providers;
+  const sorted = sortRows(providers, providerSort.key, providerSort.dir);
+  renderTable('ai-providers', {
+    columns: PROVIDER_COLUMNS,
+    rows: sorted,
+    emptyText: 'No provider data in this range.',
+    sort: providerSort,
+    onSort: (key, dir) => {
+      providerSort = { key, dir };
+      renderLatencyPanel(latency, currentProviders);
+    },
+    page: null,
+  });
+}
+
+function renderRecentTable(recent) {
+  currentRecent = recent;
+  const sorted = sortRows(recent, recentSort.key, recentSort.dir);
+  renderTable('ai-recent', {
+    columns: RECENT_COLUMNS,
+    rows: sorted,
+    emptyText: 'No AI usage recorded in this range.',
+    sort: recentSort,
+    onSort: (key, dir) => {
+      recentSort = { key, dir };
+      renderRecentTable(currentRecent);
+    },
+    page: null,
+  });
+}
+
+export async function renderAi(range) {
+  currentRange = range || currentRange;
+  const data = await fetchJson('/api/ai?range=' + encodeURIComponent(currentRange));
+  renderAiKpis(data.kpis);
+  renderCostChart(data.costOverTime);
+  renderOperationsTable(data.byOperation);
+  renderCategoryChart(data.byCategory);
+  renderCategoryTable(data.byCategory);
+  renderLatencyPanel(data.latency, data.byProvider);
+  renderRecentTable(data.recent);
+  return data;
+}
+
+// A failed fetch must not leave some panels showing stale data from a
+// previous successful range while others go blank - every panel this view
+// owns gets the same visible message.
+export function showAiLoadError() {
+  const message = '<p class="empty-state">Could not load AI usage data.</p>';
+  ['ai-kpis', 'ai-cost', 'ai-operations', 'ai-category-chart', 'ai-category',
+    'ai-latency', 'ai-recent'].forEach((id) => {
+    const host = document.getElementById(id);
+    if (host) host.innerHTML = message;
+  });
+}
+
+export function initAiRange() {
+  const group = document.getElementById('ai-range');
+  if (!group) return;
+  group.addEventListener('click', (event) => {
+    const button = event.target.closest('button[data-range]');
+    if (!button) return;
+    if (button.dataset.range === currentRange) return;   // already showing this range - no refetch
+    const previous = currentRange;
+    group.querySelectorAll('button[data-range]').forEach((b) => {
+      b.setAttribute('aria-pressed', String(b === button));
+    });
+    renderAi(button.dataset.range).catch((err) => {
+      console.error('FactDari: could not load AI usage', err);
+      // Roll back the optimistic aria-pressed move: a stale panel under a
+      // pressed button that claims a range which never loaded is a silent
+      // mismatch, not a harmless no-op.
+      currentRange = previous;
+      group.querySelectorAll('button[data-range]').forEach((b) => {
+        b.setAttribute('aria-pressed', String(b.dataset.range === previous));
+      });
+      showAiLoadError();
+    });
+  });
+}

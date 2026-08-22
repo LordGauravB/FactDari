@@ -180,8 +180,41 @@
         <div class="page-header">
           <h2>AI</h2>
           <span class="spacer"></span>
+          <div class="range-selector" id="ai-range" role="group" aria-label="Time range">
+            <button type="button" data-range="7d" aria-pressed="false">7D</button>
+            <button type="button" data-range="30d" aria-pressed="true">30D</button>
+            <button type="button" data-range="6m" aria-pressed="false">6M</button>
+            <button type="button" data-range="all" aria-pressed="false">ALL</button>
+          </div>
         </div>
-        <p class="empty-state">This view is built in Phase 6.</p>
+
+        <div class="kpi-strip" id="ai-kpis"></div>
+
+        <div class="panel">
+          <div class="panel-head"><h3>Cost over time</h3><span class="spacer"></span></div>
+          <div class="panel-body" id="ai-cost"></div>
+        </div>
+
+        <div class="panel-grid">
+          <div class="panel">
+            <div class="panel-head"><h3>By operation</h3><span class="spacer"></span></div>
+            <div class="panel-body"><div id="ai-operations"></div></div>
+          </div>
+          <div class="panel">
+            <div class="panel-head"><h3>By category</h3><span class="spacer"></span></div>
+            <div class="panel-body" id="ai-category-chart"></div>
+            <div class="panel-body"><div id="ai-category"></div></div>
+          </div>
+          <div class="panel">
+            <div class="panel-head"><h3>Latency and providers</h3><span class="spacer"></span></div>
+            <div class="panel-body" id="ai-latency"></div>
+          </div>
+        </div>
+
+        <div class="panel">
+          <div class="panel-head"><h3>Recent AI usage</h3><span class="spacer"></span></div>
+          <div class="panel-body"><div id="ai-recent"></div></div>
+        </div>
       </section>
     </main>
   </div>

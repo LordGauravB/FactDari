@@ -3,13 +3,15 @@ import { applyChartDefaults, restyleAllCharts } from './charts.js';
 import { renderToday, showLoadError } from './views/today.js';
 import { renderProgress, initRange } from './views/progress.js';
 import { renderExplore, initExploreControls } from './views/explore.js';
+import { renderAi, initAiRange, showAiLoadError } from './views/ai.js';
 
 export const VIEWS = ['today', 'progress', 'explore', 'ai'];
 
-// initRange() / initExploreControls() only need to wire their listeners
-// once; renderProgress() / renderExplore() re-fetch every time their view
-// becomes visible.
+// initRange() / initExploreControls() / initAiRange() only need to wire
+// their listeners once; renderProgress() / renderExplore() / renderAi()
+// re-fetch every time their view becomes visible.
 let progressRangeReady = false;
+let aiRangeReady = false;
 
 export function showView(name) {
   if (!VIEWS.includes(name)) return null;   // unknown hash (e.g. #main from the skip link) - leave the view alone
@@ -39,6 +41,16 @@ export function showView(name) {
       console.error('FactDari: could not load Explore', err);
       const host = document.getElementById('explore-facts');
       if (host) host.innerHTML = '<p class="empty-state">Could not load facts.</p>';
+    });
+  }
+  if (name === 'ai') {
+    if (!aiRangeReady) {
+      initAiRange();
+      aiRangeReady = true;
+    }
+    renderAi().catch((err) => {
+      console.error('FactDari: could not load AI usage', err);
+      showAiLoadError();
     });
   }
   return name;

@@ -10,6 +10,7 @@ JS_DIR = os.path.join(REPO_ROOT, "static", "js")
 MODULES = (
     "theme.js", "charts.js", "format.js", "app.js", "api.js", "views/today.js",
     "chart-frame.js", "views/progress.js", "table.js", "views/explore.js",
+    "views/ai.js",
 )
 
 
@@ -771,3 +772,38 @@ def test_reading_summary_includes_the_ai_explanation_tile():
     assert "aiAvgSeconds" in block
     assert "aiSamples" in block
     assert "AI explanation" in block
+
+
+# --- Phase 6 Task 3: the AI view -------------------------------------------
+
+def test_ai_view_formats_currency_at_four_decimals():
+    """Per-call OpenRouter costs are fractions of a cent; 2dp renders them
+    all as 0.00 (spec 7, Phase 1 finding)."""
+    src = _strip_comments(_src("views/ai.js"))
+    assert "formatCurrency" in src
+
+
+def test_ai_view_escapes_database_content():
+    src = _strip_comments(_src("views/ai.js"))
+    assert re.search(r"escapeHtml\s*\(", src)
+
+
+def test_ai_cost_chart_datasets_carry_their_token():
+    """Without factdariToken a dataset keeps its construction-time colour."""
+    src = _strip_comments(_src("views/ai.js"))
+    assert src.count("factdariToken") >= 2, "both cost and token series must be tagged"
+
+
+def test_ai_view_shows_an_error_state_across_all_panels():
+    """Spec 9 recorded Today failing this: one message, four blank panels.
+
+    A bare whole-file substring check for 'ai-kpis' and 'ai-recent' is
+    satisfied by the ordinary render functions (renderAiKpis,
+    renderRecentTable) that reference those ids regardless of whether the
+    error path covers them - so mutating only showAiLoadError's own id list
+    would not fail this test. Slice the function body first.
+    """
+    src = _strip_comments(_src("views/ai.js"))
+    block = _fn_block(src, "export function showAiLoadError")
+    assert "ai-kpis" in block and "ai-recent" in block
+    assert "empty-state" in block

@@ -169,14 +169,45 @@ def test_explore_view_has_its_panel_containers():
 
 
 def test_explore_view_no_longer_shows_the_phase_placeholder():
-    """The placeholder must be gone from Explore only - Progress has none,
-    and AI's Phase 6 placeholder must survive untouched."""
+    """The placeholder must be gone from Explore.
+
+    This test used to also assert that AI's Phase 6 placeholder survived
+    untouched - true while Explore (Phase 5) was the task at hand, but
+    Phase 6 Task 3 is the one that replaces AI's placeholder with real
+    content, so that half of the assertion is now obsolete. See
+    test_no_view_still_shows_a_phase_placeholder for the current, whole-app
+    version of that check.
+    """
     src = _rendered_index()
     explore = _explore_section(src)
     assert "built in Phase 5" not in explore
 
+
+def test_ai_view_has_its_panel_containers():
+    src = _template()
+    for container in ("ai-kpis", "ai-cost", "ai-operations", "ai-latency", "ai-recent"):
+        assert f'id="{container}"' in src, f"missing container: {container}"
+
+
+def test_no_view_still_shows_a_phase_placeholder():
+    """Phase 6 is the last: every view must now render real content."""
+    src = _template()
+    assert "built in Phase" not in src
+
+
+def test_ai_range_selector_is_a_labelled_group():
+    src = _template()
     ai = src[src.index('id="view-ai"'):]
-    assert "built in Phase 6" in ai, "AI's own placeholder must not be collateral damage"
+    ai = ai[:ai.index('</section>')]
+    assert 'id="ai-range"' in ai
+    idx = ai.index('id="ai-range"')
+    # max(0, ...) matters: idx is often well under 200 here (the range
+    # selector sits near the top of the section), and a bare `idx - 200`
+    # goes negative - which Python then treats as a valid negative index
+    # from the end of the string, silently slicing out an empty/wrong
+    # window instead of raising, so the assertion below would trivially fail
+    # against '' rather than checking the actual markup.
+    assert 'aria-label=' in ai[max(0, idx - 200):idx + 200]
 
 
 def test_explore_facts_container_is_not_pre_wrapped_in_table_scroll():
