@@ -476,3 +476,39 @@ Category mastery's `Reviews` column is `SUM(ProfileFacts.PersonalReviewCount)` �
 - **The Progress KPI strip duplicates two Today tiles** (Review streak, Known). §2.1 says the strip appears only on Today and §2.2's IA lists none. Accept as a deviation or drop those two tiles.
 - **The achievement grid from §2.2 is missing** — only the recent-unlocks feed shipped. That also leaves §4.6's "unlocked tiles use `surface_sunken`, the only fill in the system" unexercised.
 - One repaired test keys on the `forEach` parameter name `set` in `charts.js`; a harmless rename would break it.
+
+---
+
+## 11. Carried forward from Phase 5
+
+Phase 5 (Explore) is complete. `table.js` replaced both bespoke renderers, discharging §9.3 and §10.4, and eleven clipped top-10 previews are retired.
+
+### 11.1 The mutation gate must cover behavioural tests, not just source-inspection ones
+
+§10.1 required mutation-testing every test that asserts on **file contents**. That rule was followed, and it caught four weak tests mid-phase. But the final review found **three tests guarding the SQL-injection surface that could not fail** — and they were exempt, because they assert on an *echoed response field* rather than on source text.
+
+Each asserted `payload['sort']` / `['page']` / `['pageSize']`, which are computed from the sanitised variable. The SQL could use a different one. Mutating `order_by` to interpolate the raw `sort` parameter left the whole suite green at 548 passed. The shipped code was always correct — a live penetration run with eleven payloads confirmed that — but nothing in CI held it there.
+
+**The rule is now: any test whose docstring claims a property of code it does not directly read must be mutation-tested.** The working pattern, already in `tests/test_analytics.py`, is to spy `fetch_query` and assert on the query text and bound parameters. Six weak tests have now been found across Phases 2–5; three were written by me.
+
+**A refinement from Ruling 10:** a test with two assertions needs **two separate mutations**. One half can otherwise hide behind the other — that is exactly how `test_category_query_filters_timed_out_and_active_categories` was recorded as passing its mutation while its `TimedOut` half was never exercised.
+
+### 11.2 AI explanation reading time has no home — Phase 6 must resolve it first
+
+§2.4 states it is "Folded into the Explore timing panel" and §2.3 lists it among that panel's replacements. `/api/explore/timing` returns fact and question reading times only; `AIUsageLogs.ReadingDurationSec` is never queried. Phase 6 therefore builds the AI view against a §2.4 table that has already delegated the metric away. Either add a third tile to `/api/explore/timing` — the reading-time summary takes it for free — or amend §2.4.
+
+### 11.3 Two §2.3 facts-table filters are silently missing
+
+§2.3 requires filtering by "category / status / **coverage**", and lists "Recently refreshed — becomes a filter on the facts table". `FACT_STATUSES` is `all/known/favorite/unseen`; there is no coverage filter, no recently-refreshed filter, and `Facts.QuestionsRefreshCountdown` is never read by the endpoint. "Most Explained Facts" is likewise named as replaced by this table but has no column. None of these were deferred by a ruling — they were simply missed.
+
+### 11.4 Minor, optional
+
+- **`pager()` in `table.js` has no tests at all** — the only §4.4 clause with zero coverage. Its arithmetic is correct today (795/50 → last page 15), but a regression in Prev/Next disabling is invisible to CI.
+- **The sessions table renders up to 100 rows with no pagination**, against §4.4's "pagination beyond 50 rows". It degrades to scrolling rather than clipping, so it is not a defect — just unmet.
+- **The `Chart.getChart(canvas)` destroy is dead code on three charts now.** `host.innerHTML` already replaced the canvas, so it always returns `undefined` and the old instance leaks on every re-visit. §10.5 predicted this; Phase 5 added two more.
+- **A third verbatim copy of the ~18-line London-date coercion block.** §10.5 flagged it at two and predicted the third. Extract it.
+- **`f.Content LIKE '%'+search+'%'` has no `ESCAPE` clause** — searching `50%` or `snake_case` treats `%` and `_` as wildcards. A correctness nit, not an injection vector.
+- **`uniqueFacts` excludes ghost rows while `totalReviews` counts them** in the same sessions row. Per the deleted-fact policy this is an audit table, so both should arguably exclude them.
+- **`test_null_sort_values_order_last_in_both_directions` still spans three endpoint functions.** It kills its mutant today only because the string happens to be unique in that span — the same unbounded-window shape as §10.1's refinement warns about.
+- **Ruling 5's limitation stands:** `sortRows` was verified behaviourally in a browser because pytest has no JS runtime. A regression in its comparator arithmetic would not be caught by CI. Adopting a JS test runner is a Phase 6+ decision.
+- **Documentation debt:** Tasks 3–5 of the Phase 5 plan were written too tersely to implement from; the detail lived in dispatch prompts instead. The plan self-review's placeholder scan missed it because it matched on wording, not on task length.
