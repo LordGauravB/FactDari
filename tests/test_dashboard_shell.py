@@ -225,3 +225,12 @@ def test_explore_sessions_container_is_not_pre_wrapped_in_table_scroll():
         re.search(r'<div id="explore-sessions"[^>]*></div>', explore), (
         "#explore-sessions must exist as a bare, empty div"
     )
+
+
+def test_explore_view_has_the_task_5_panel_containers():
+    """Task 5: timing, reading-time summary, actions and questions."""
+    src = _rendered_index()
+    explore = _explore_section(src)
+    for container in ("explore-timing", "explore-reading-summary",
+                       "explore-actions", "explore-questions"):
+        assert f'id="{container}"' in explore, f"missing container: {container}"

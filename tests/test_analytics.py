@@ -960,3 +960,130 @@ class TestExploreSessionsEndpoint:
         payload = self._payload([])
         assert payload['rows'] == []
 
+
+class TestExploreTimingEndpoint:
+    def _payload(self, side_effect=None):
+        import analytics_factdari as a
+        if side_effect is None:
+            side_effect = lambda query, params=None: []
+        with patch.object(a, 'fetch_query', side_effect=side_effect), \
+             patch.object(a, 'get_default_profile_id', return_value=1):
+            a.app.config['TESTING'] = True
+            return json.loads(a.app.test_client().get('/api/explore/timing').data)
+
+    def test_route_is_registered(self):
+        with patch('pyodbc.connect'):
+            from analytics_factdari import app
+            assert '/api/explore/timing' in [r.rule for r in app.url_map.iter_rules()]
+
+    def test_returns_the_documented_keys(self):
+        payload = self._payload()
+        for key in ('reviewTimeByCategory', 'readingTimes', 'actions', 'questions'):
+            assert key in payload
+        for key in ('factAvgSeconds', 'questionAvgSeconds', 'factSamples', 'questionSamples'):
+            assert key in payload['readingTimes']
+        for key in ('add', 'edit', 'delete'):
+            assert key in payload['actions']
+
+    def test_reading_time_average_is_null_with_zero_samples(self):
+        """An average over zero rows is not zero - it is undefined. Reporting
+        0 would look like 'people read instantly', which is a lie."""
+        payload = self._payload()
+        assert payload['readingTimes']['factAvgSeconds'] is None
+        assert payload['readingTimes']['questionAvgSeconds'] is None
+        assert payload['readingTimes']['factSamples'] == 0
+        assert payload['readingTimes']['questionSamples'] == 0
+
+    def test_reading_time_average_passes_through_when_samples_exist(self):
+        def side_effect(query, params=None):
+            if 'FactReadingTime' in query and 'AvgSeconds' in query:
+                return [{'AvgSeconds': 12.5, 'Samples': 40}]
+            if 'QuestionReadingDurationSec' in query:
+                return [{'AvgSeconds': 8.25, 'Samples': 15}]
+            return []
+        payload = self._payload(side_effect)
+        assert payload['readingTimes']['factAvgSeconds'] == 12.5
+        assert payload['readingTimes']['factSamples'] == 40
+        assert payload['readingTimes']['questionAvgSeconds'] == 8.25
+        assert payload['readingTimes']['questionSamples'] == 15
+
+    def test_actions_default_missing_action_types_to_zero(self):
+        """Only one action type existing in the data must not silently drop
+        the other two keys the frontend's KPI strip depends on."""
+        def side_effect(query, params=None):
+            if 'Action' in query and 'IN (' in query:
+                return [{'Action': 'add', 'Cnt': 3}]
+            return []
+        payload = self._payload(side_effect)
+        assert payload['actions'] == {'add': 3, 'edit': 0, 'delete': 0}
+
+    def test_actions_query_is_scoped_by_profile_via_review_sessions(self):
+        """Behavioural, not source-inspection: the query text alone proves
+        nothing about which bound parameter actually reaches SQL. A prior
+        version of this test asserted only the IN-clause text and would have
+        passed even with the ProfileID filter deleted."""
+        import analytics_factdari as a
+        captured = []
+
+        def spy(query, params=None):
+            captured.append((query, params))
+            return []
+
+        with patch.object(a, 'fetch_query', side_effect=spy), \
+             patch.object(a, 'get_default_profile_id', return_value=9):
+            a.app.config['TESTING'] = True
+            a.app.test_client().get('/api/explore/timing')
+        assert captured
+        action_calls = [(q, p) for q, p in captured if "rl.Action IN (" in q]
+        assert action_calls, "no query selected rl.Action"
+        query, params = action_calls[0]
+        assert "rs.ProfileID = ?" in query
+        assert 9 in (params or ())
+
+    def test_reading_time_by_category_reports_sample_count(self):
+        def side_effect(query, params=None):
+            if 'CategoryName' in query and 'AvgSeconds' in query:
+                return [{'CategoryName': 'History', 'AvgSeconds': 5.0, 'Samples': 3}]
+            return []
+        payload = self._payload(side_effect)
+        assert payload['reviewTimeByCategory'] == [
+            {'category': 'History', 'avgSeconds': 5.0, 'samples': 3}
+        ]
+
+    def test_category_query_filters_timed_out_and_active_categories(self):
+        import io, os
+        root = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+        src = io.open(os.path.join(root, 'analytics_factdari.py'), encoding='utf-8').read()
+        start = src.index('def explore_timing')
+        block = src[start:len(src)]
+        assert "COALESCE(rl.TimedOut, 0) = 0" in block
+        assert "c.IsActive = 1" in block
+
+    def test_questions_uses_the_real_generated_at_column(self):
+        """Questions has no CreatedDate column - GeneratedAt is the actual
+        creation timestamp (schema_definitions.md / factdari_setup.sql)."""
+        import io, os
+        root = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+        src = io.open(os.path.join(root, 'analytics_factdari.py'), encoding='utf-8').read()
+        start = src.index('def explore_timing')
+        block = src[start:len(src)]
+        assert 'GeneratedAt' in block
+        assert 'CreatedDate' not in block
+
+    def test_questions_series_is_zero_filled_across_the_window(self):
+        def side_effect(query, params=None):
+            if 'GeneratedAt' in query:
+                return [{'Date': '2026-08-10', 'Generated': 4}]
+            if 'QuestionShownAt' in query:
+                return [{'Date': '2026-08-12', 'Shown': 2}]
+            return []
+        payload = self._payload(side_effect)
+        dates = [row['date'] for row in payload['questions']]
+        assert '2026-08-10' in dates
+        assert '2026-08-12' in dates
+        for row in payload['questions']:
+            assert 'generated' in row and 'shown' in row
+            assert isinstance(row['generated'], int)
+            assert isinstance(row['shown'], int)
+        # 30-day window, one entry per day
+        assert len(payload['questions']) >= 29

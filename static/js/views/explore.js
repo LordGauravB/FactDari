@@ -1,6 +1,8 @@
 import { fetchJson } from '../api.js';
 import { renderTable, sortRows } from '../table.js';
-import { formatDateTime } from '../format.js';
+import { formatDate, formatDateTime, escapeHtml } from '../format.js';
+import { chartFrame, setChartFallback } from '../chart-frame.js';
+import { registerChart, token, CATEGORICAL_CAP } from '../charts.js';
 
 // Columns for the Explore facts table (spec 4.5: isKnown/isFavorite render
 // as a word, never a colour or an icon alone).
@@ -164,8 +166,154 @@ async function loadSessions() {
   renderSessionsTable();
 }
 
+// --- Timing, actions and questions (Task 5) ------------------------------
+// Merges six old timing charts plus Action Breakdown, Session Actions, and
+// the two question timelines into three panels.
+
+function renderTimingChart(categories) {
+  const host = document.getElementById('explore-timing');
+  if (!host) return;
+  if (!categories.length) {
+    host.innerHTML = '<p class="empty-state">No category reading-time data yet.</p>';
+    return;
+  }
+  // The categorical ramp caps at 6 (charts.js); this is a single-series bar,
+  // but the same cap applies so the chart never grows an unbounded list of
+  // rows - the rest are sorted out, not hidden behind a scrollbar.
+  const top = categories.slice(0, CATEGORICAL_CAP);
+  const hiddenCount = categories.length - top.length;
+  host.innerHTML = chartFrame({
+    id: 'explore-timing-chart',
+    label: 'Average review time by category, in seconds',
+    height: 220,
+  }) + (hiddenCount > 0
+    ? '<p class="panel-note">Showing the top ' + top.length + ' of ' + categories.length +
+      ' categories by average reading time; the remaining ' + hiddenCount +
+      ' are not shown.</p>'
+    : '');
+  const canvas = document.getElementById('explore-timing-chart');
+  const existing = Chart.getChart(canvas);
+  if (existing) existing.destroy();
+  const chart = new Chart(canvas, {
+    type: 'bar',
+    data: {
+      labels: top.map((c) => c.category),
+      datasets: [{ label: 'Avg seconds', data: top.map((c) => c.avgSeconds),
+                   backgroundColor: token('accent'), factdariToken: 'accent' }],
+    },
+    options: {
+      indexAxis: 'y',
+      responsive: true,
+      maintainAspectRatio: false,
+      plugins: { legend: { display: false } },
+      scales: {
+        x: { beginAtZero: true, ticks: { maxRotation: 0 } },
+        y: { grid: { display: false } },
+      },
+    },
+  });
+  registerChart('explore-timing', chart);
+  setChartFallback('explore-timing-chart', ['Category', 'Avg seconds', 'Samples'],
+    top.map((c) => [c.category, c.avgSeconds.toFixed(1), c.samples]),
+    'Average review time by category');
+}
+
+function renderReadingSummary(readingTimes) {
+  const host = document.getElementById('explore-reading-summary');
+  if (!host) return;
+  const tiles = [
+    ['Fact reading, avg', readingTimes.factAvgSeconds === null ? '—'
+      : readingTimes.factAvgSeconds.toFixed(1) + 's', readingTimes.factSamples + ' samples'],
+    ['Question reading, avg', readingTimes.questionAvgSeconds === null ? '—'
+      : readingTimes.questionAvgSeconds.toFixed(1) + 's', readingTimes.questionSamples + ' samples'],
+  ];
+  host.innerHTML = tiles.map(([label, value, delta]) =>
+    '<div class="kpi">' +
+    '<div class="kpi-label">' + escapeHtml(label) + '</div>' +
+    '<div class="kpi-value">' + escapeHtml(value) + '</div>' +
+    '<div class="kpi-delta">' + escapeHtml(delta) + '</div>' +
+    '</div>').join('');
+}
+
+function renderActions(actions) {
+  const host = document.getElementById('explore-actions');
+  if (!host) return;
+  const tiles = [
+    ['Added', actions.add],
+    ['Edited', actions.edit],
+    ['Deleted', actions.delete],
+  ];
+  host.innerHTML = tiles.map(([label, value]) =>
+    '<div class="kpi">' +
+    '<div class="kpi-label">' + escapeHtml(label) + '</div>' +
+    '<div class="kpi-value">' + escapeHtml(String(value || 0)) + '</div>' +
+    '</div>').join('');
+}
+
+function renderQuestionsChart(rows) {
+  const host = document.getElementById('explore-questions');
+  if (!host) return;
+  if (!rows.length) {
+    host.innerHTML = '<p class="empty-state">No question activity in the last 30 days.</p>';
+    return;
+  }
+  host.innerHTML = chartFrame({
+    id: 'explore-questions-chart',
+    label: 'Questions generated and shown per day, last 30 days',
+    height: 220,
+  });
+  const canvas = document.getElementById('explore-questions-chart');
+  const existing = Chart.getChart(canvas);
+  if (existing) existing.destroy();
+  const chart = new Chart(canvas, {
+    type: 'line',
+    data: {
+      labels: rows.map((r) => formatDate(r.date)),
+      datasets: [
+        { label: 'Generated', data: rows.map((r) => r.generated),
+          borderColor: token('accent'), factdariToken: 'accent',
+          backgroundColor: token('accent'), fill: false },
+        { label: 'Shown', data: rows.map((r) => r.shown),
+          borderColor: token('text-muted'), factdariToken: 'text-muted',
+          backgroundColor: token('text-muted'), fill: false },
+      ],
+    },
+    options: {
+      responsive: true,
+      maintainAspectRatio: false,
+      scales: {
+        x: { grid: { display: false }, ticks: { maxRotation: 0, autoSkip: true } },
+        y: { beginAtZero: true, ticks: { precision: 0 } },
+      },
+    },
+  });
+  registerChart('explore-questions', chart);
+  setChartFallback('explore-questions-chart', ['Date', 'Generated', 'Shown'],
+    rows.map((r) => [formatDate(r.date), r.generated, r.shown]),
+    'Questions generated and shown per day');
+}
+
+async function loadTiming() {
+  let data;
+  try {
+    data = await fetchJson('/api/explore/timing');
+  } catch (err) {
+    console.error('FactDari: could not load Explore timing', err);
+    const timing = document.getElementById('explore-timing');
+    if (timing) timing.innerHTML = '<p class="empty-state">Could not load timing data.</p>';
+    const questions = document.getElementById('explore-questions');
+    if (questions) questions.innerHTML = '<p class="empty-state">Could not load question data.</p>';
+    return;
+  }
+  renderTimingChart(data.reviewTimeByCategory || []);
+  renderReadingSummary(data.readingTimes ||
+    { factAvgSeconds: null, questionAvgSeconds: null, factSamples: 0, questionSamples: 0 });
+  renderActions(data.actions || { add: 0, edit: 0, delete: 0 });
+  renderQuestionsChart(data.questions || []);
+}
+
 export function renderExplore() {
-  return Promise.all([loadFacts(), loadSessions()]);
+  return Promise.all([loadFacts(), loadSessions(), loadTiming()]);
 }
 
 export function initExploreControls() {

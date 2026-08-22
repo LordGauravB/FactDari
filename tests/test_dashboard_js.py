@@ -589,3 +589,101 @@ def test_sessions_failed_fetch_renders_a_visible_empty_state():
         "a failed sessions fetch must render a visible empty state, not a blank panel"
     )
 
+
+# --- Task 5: timing, actions and questions panels --------------------------
+
+def test_timing_chart_uses_chart_frame_not_a_bare_canvas():
+    """Spec: every <canvas> goes through chartFrame() - never a bare canvas."""
+    src = _strip_comments(_src("views/explore.js"))
+    block = _fn_block(src, "function renderTimingChart")
+    assert "chartFrame(" in block
+    assert "<canvas" not in block, "must not hand-write a bare <canvas> tag"
+
+
+def test_timing_chart_caps_at_six_categories_and_notes_the_cap():
+    """Spec 4.3/5: the categorical ramp caps at 6; anything beyond that is
+    sorted out, and the panel must say so rather than silently truncating."""
+    src = _strip_comments(_src("views/explore.js"))
+    block = _fn_block(src, "function renderTimingChart")
+    assert "CATEGORICAL_CAP" in block, (
+        "the cap must be the shared CATEGORICAL_CAP constant, not a re-typed 6"
+    )
+    assert "panel-note" in block, (
+        "exceeding the cap must be noted in the panel, not hidden"
+    )
+
+
+def test_timing_chart_dataset_carries_factdari_token():
+    """A single-colour dataset must carry factdariToken so a theme change
+    restyles it (charts.js's restyleAllCharts only rewrites tokened sets)."""
+    src = _strip_comments(_src("views/explore.js"))
+    block = _fn_block(src, "function renderTimingChart")
+    assert "factdariToken:" in block
+
+
+def test_timing_chart_bars_are_not_rotated():
+    src = _strip_comments(_src("views/explore.js"))
+    block = _fn_block(src, "function renderTimingChart")
+    assert "maxRotation: 0" in block
+
+
+def test_actions_render_as_a_kpi_strip_with_three_numbers():
+    src = _strip_comments(_src("views/explore.js"))
+    block = _fn_block(src, "function renderActions")
+    assert "actions.add" in block
+    assert "actions.edit" in block
+    assert "actions.delete" in block
+    assert "kpi-value" in block
+
+
+def test_questions_chart_uses_chart_frame_not_a_bare_canvas():
+    src = _strip_comments(_src("views/explore.js"))
+    block = _fn_block(src, "function renderQuestionsChart")
+    assert "chartFrame(" in block
+    assert "<canvas" not in block
+
+
+def test_questions_chart_has_two_datasets_each_carrying_factdari_token():
+    src = _strip_comments(_src("views/explore.js"))
+    block = _fn_block(src, "function renderQuestionsChart")
+    assert block.count("factdariToken:") == 2, (
+        "both the generated and shown series must carry factdariToken"
+    )
+
+
+def test_questions_chart_axis_has_no_rotation_and_autoskip():
+    src = _strip_comments(_src("views/explore.js"))
+    block = _fn_block(src, "function renderQuestionsChart")
+    assert "maxRotation: 0" in block
+    assert "autoSkip: true" in block
+
+
+def test_render_explore_loads_timing_too():
+    """Task 5 adds a third data source; if renderExplore() stops awaiting
+    loadTiming(), the timing/actions/questions panels go stale."""
+    src = _strip_comments(_src("views/explore.js"))
+    block = _fn_block(src, "export function renderExplore")
+    assert "loadTiming" in block
+
+
+def test_timing_failed_fetch_renders_a_visible_empty_state():
+    src = _strip_comments(_src("views/explore.js"))
+    block = _fn_block(src, "async function loadTiming")
+    assert "catch" in block
+    catch_body = block[block.index("catch"):]
+    assert "empty-state" in catch_body, (
+        "a failed timing fetch must render a visible empty state, not a blank panel"
+    )
+
+
+def test_reading_summary_reports_null_average_as_a_dash_not_zero():
+    """Spec 5: an average over zero samples must read as 'no data', not 0 -
+    reporting 0 would look like 'people read instantly'. Both tiles (fact and
+    question reading time) must guard independently - a bare single count of
+    `=== null` would pass even if only one tile were fixed."""
+    src = _strip_comments(_src("views/explore.js"))
+    block = _fn_block(src, "function renderReadingSummary")
+    assert block.count("=== null") == 2, (
+        "both the fact and question reading-time tiles must guard against null"
+    )
+    assert "samples" in block, "the sample count must be shown alongside the average"

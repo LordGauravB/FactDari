@@ -2204,6 +2204,132 @@ def explore_sessions():
     })
 
 
+TIMING_WINDOW_DAYS = 30
+
+
+@app.route('/api/explore/timing')
+@csrf.exempt  # Exempt from CSRF (read-only endpoint)
+@limiter.limit(f"{config.ANALYTICS_CONFIG['rate_limit_per_second']}/second")
+def explore_timing():
+    """Merges six old timing charts plus Action Breakdown, Session Actions,
+    and the two question timelines into one payload."""
+    profile_id = get_default_profile_id()
+
+    category_rows = fetch_query("""
+        SELECT
+            c.CategoryName,
+            AVG(CAST(rl.FactReadingTime AS FLOAT)) as AvgSeconds,
+            COUNT(*) as Samples
+        FROM FactLogs rl
+        JOIN ReviewSessions rs ON rs.SessionID = rl.SessionID
+        JOIN Facts f ON f.FactID = rl.FactID
+        JOIN Categories c ON c.CategoryID = f.CategoryID
+        WHERE rl.FactReadingTime > 0
+          AND COALESCE(rl.TimedOut, 0) = 0
+          AND c.IsActive = 1
+          AND rs.ProfileID = ?
+        GROUP BY c.CategoryName
+        ORDER BY AVG(CAST(rl.FactReadingTime AS FLOAT)) DESC
+    """, (profile_id,)) or []
+
+    fact_reading = fetch_query("""
+        SELECT AVG(CAST(rl.FactReadingTime AS FLOAT)) as AvgSeconds, COUNT(*) as Samples
+        FROM FactLogs rl
+        JOIN ReviewSessions rs ON rs.SessionID = rl.SessionID
+        WHERE rl.FactReadingTime > 0 AND rs.ProfileID = ?
+    """, (profile_id,)) or []
+
+    question_reading = fetch_query("""
+        SELECT AVG(CAST(QuestionReadingDurationSec AS FLOAT)) as AvgSeconds, COUNT(*) as Samples
+        FROM QuestionLogs
+        WHERE QuestionReadingDurationSec > 0 AND ProfileID = ?
+    """, (profile_id,)) or []
+
+    action_rows = fetch_query("""
+        SELECT rl.Action, COUNT(*) as Cnt
+        FROM FactLogs rl
+        JOIN ReviewSessions rs ON rs.SessionID = rl.SessionID
+        WHERE rl.Action IN ('add', 'edit', 'delete') AND rs.ProfileID = ?
+        GROUP BY rl.Action
+    """, (profile_id,)) or []
+    actions = {'add': 0, 'edit': 0, 'delete': 0}
+    for r in action_rows:
+        key = r.get('Action')
+        if key in actions:
+            actions[key] = int(r.get('Cnt') or 0)
+
+    # Last 30 days, anchored to SQL's London date so the window lines up with
+    # FactLogs.ReviewDate / QuestionLogs.QuestionShownAt / Questions.GeneratedAt
+    # (all written via dbo.LondonNow()) rather than the host's local date.
+    try:
+        today_rows = fetch_query("SELECT CAST(dbo.LondonNow() AS DATE) AS today")
+        today = today_rows[0]['today'] if today_rows else datetime.now().date()
+    except Exception as e:
+        logger.warning(f"Could not fetch London date for timing window, falling back to local: {e}")
+        today = datetime.now().date()
+    if isinstance(today, datetime):
+        today = today.date()
+    elif isinstance(today, str):
+        try:
+            today = datetime.strptime(today, '%Y-%m-%d').date()
+        except ValueError:
+            today = datetime.now().date()
+    elif not isinstance(today, date):
+        today = datetime.now().date()
+    window_start = today - timedelta(days=TIMING_WINDOW_DAYS - 1)
+    window_start_str = window_start.strftime('%Y-%m-%d')
+
+    generated_rows = fetch_query("""
+        SELECT CONVERT(varchar, q.GeneratedAt, 23) as Date, COUNT(*) as Generated
+        FROM Questions q
+        JOIN Facts f ON f.FactID = q.FactID
+        WHERE q.GeneratedAt >= ? AND f.CreatedBy = ?
+        GROUP BY CONVERT(varchar, q.GeneratedAt, 23)
+    """, (window_start_str, profile_id)) or []
+
+    shown_rows = fetch_query("""
+        SELECT CONVERT(varchar, ql.QuestionShownAt, 23) as Date, COUNT(*) as Shown
+        FROM QuestionLogs ql
+        WHERE ql.QuestionShownAt >= ? AND ql.ProfileID = ?
+        GROUP BY CONVERT(varchar, ql.QuestionShownAt, 23)
+    """, (window_start_str, profile_id)) or []
+
+    generated_by_date = {r.get('Date'): int(r.get('Generated') or 0) for r in generated_rows}
+    shown_by_date = {r.get('Date'): int(r.get('Shown') or 0) for r in shown_rows}
+
+    questions = []
+    for i in range(TIMING_WINDOW_DAYS):
+        d = (window_start + timedelta(days=i)).strftime('%Y-%m-%d')
+        questions.append({
+            'date': d,
+            'generated': generated_by_date.get(d, 0),
+            'shown': shown_by_date.get(d, 0),
+        })
+
+    fact_avg = fact_reading[0].get('AvgSeconds') if fact_reading else None
+    fact_samples = fact_reading[0].get('Samples') if fact_reading else 0
+    question_avg = question_reading[0].get('AvgSeconds') if question_reading else None
+    question_samples = question_reading[0].get('Samples') if question_reading else 0
+
+    return jsonify({
+        'reviewTimeByCategory': [
+            {
+                'category': r.get('CategoryName'),
+                'avgSeconds': float(r.get('AvgSeconds') or 0),
+                'samples': int(r.get('Samples') or 0),
+            } for r in category_rows
+        ],
+        'readingTimes': {
+            'factAvgSeconds': float(fact_avg) if fact_avg is not None else None,
+            'questionAvgSeconds': float(question_avg) if question_avg is not None else None,
+            'factSamples': int(fact_samples or 0),
+            'questionSamples': int(question_samples or 0),
+        },
+        'actions': actions,
+        'questions': questions,
+    })
+
+
 def calculate_review_streak(profile_id: int):
     """Calculate the current review streak for a profile"""
     query = """
