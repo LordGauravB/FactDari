@@ -18,6 +18,11 @@ export function sortRows(rows, key, dir) {
   });
 }
 
+// Keyed by hostId rather than carried on the config object: callers rebuild
+// a fresh config literal on every render (see views/explore.js), so a key
+// stashed on config would never survive to the next render.
+const pendingFocus = new Map();
+
 function pager(page) {
   if (!page || page.total <= page.size) return '';
   const last = Math.max(0, Math.ceil(page.total / page.size) - 1);
@@ -75,10 +80,22 @@ export function renderTable(hostId, config) {
     '</tr></thead><tbody>' + rows.map(bodyRow).join('') + '</tbody></table>' +
     '</div>' + pager(page);
 
+  // innerHTML replacement drops the focused th out of the document, so a
+  // keyboard user loses their place and never hears the aria-sort change.
+  // Restore it here, for both server-sorted (re-fetch then re-render) and
+  // client-sorted (re-render only) tables alike.
+  const focusKey = pendingFocus.get(hostId);
+  if (focusKey) {
+    pendingFocus.delete(hostId);
+    const restored = host.querySelector('th[data-sort-key="' + CSS.escape(focusKey) + '"]');
+    if (restored) restored.focus();
+  }
+
   if (onSort) {
     const activate = (th) => {
       const key = th.dataset.sortKey;
       const dir = sort && sort.key === key && sort.dir === 'asc' ? 'desc' : 'asc';
+      pendingFocus.set(hostId, key);   // restored once onSort's re-render lands
       onSort(key, dir);
     };
     host.querySelectorAll('th[data-sort-key]').forEach((th) => {

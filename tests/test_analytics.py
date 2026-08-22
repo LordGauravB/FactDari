@@ -819,6 +819,69 @@ class TestExploreFactsEndpoint:
         payload = self._payload(f'/api/explore/facts?sort={value}')
         assert payload['sort'] == expected
 
+    def _spy(self, url):
+        """Capture the SQL and params that actually executed."""
+        import analytics_factdari as a
+        captured = []
+
+        def spy(query, params=None):
+            captured.append((query, params))
+            return []
+
+        with patch.object(a, 'fetch_query', side_effect=spy), \
+             patch.object(a, 'get_default_profile_id', return_value=1):
+            a.app.config['TESTING'] = True
+            a.app.test_client().get(url)
+        return captured
+
+    def test_sort_is_allowlisted_in_the_sql_not_just_the_response(self):
+        """The echoed payload['sort'] is computed from the sanitised key; the
+        ORDER BY can still use the raw one. Assert on the SQL itself, not the
+        echoed field - `order_by = request.args.get('sort') or FACT_SORTS[key]`
+        would still echo the sanitised key while injecting the raw one.
+        """
+        import analytics_factdari as a
+        payload_attack = "content; DROP TABLE Facts--"
+        captured = self._spy(f'/api/explore/facts?sort={payload_attack}')
+        for query, _ in captured:
+            assert 'DROP TABLE' not in query.upper(), "raw sort reached the SQL"
+        ordered = [q for q, _ in captured if 'ORDER BY' in q.upper()]
+        assert ordered, "no ordered query ran"
+        assert any(frag in ordered[-1] for frag in a.FACT_SORTS.values()), (
+            "ORDER BY must use one of the allowlisted fragments"
+        )
+
+    def test_negative_page_never_reaches_sql_as_a_negative_offset(self):
+        """`offset = int(request.args.get('page') or 0) * FACTS_PAGE_SIZE`
+        would bypass the max(0, ...) clamp on `page` while still echoing the
+        clamped `page` in the response. Assert on the bound OFFSET param.
+        """
+        captured = self._spy('/api/explore/facts?page=-5')
+        checked_offset_query = False
+        for query, params in captured:
+            if params and 'OFFSET' in query.upper():
+                checked_offset_query = True
+                assert all((not isinstance(p, int)) or p >= 0 for p in params), (
+                    f"negative value bound into OFFSET/FETCH: {params}"
+                )
+        assert checked_offset_query, "no OFFSET query ran"
+
+    def test_page_size_is_not_client_controlled_in_the_sql(self):
+        """A client `pageSize` reaching FETCH NEXT is a denial-of-service
+        lever. The echoed payload['pageSize'] is a hardcoded constant, so it
+        can't catch a mutant that only changes the bound FETCH NEXT param -
+        assert on the params actually bound instead.
+        """
+        import analytics_factdari as a
+        captured = self._spy('/api/explore/facts?pageSize=1000000')
+        checked_fetch_query = False
+        for query, params in captured:
+            if params and 'FETCH NEXT' in query.upper():
+                checked_fetch_query = True
+                assert a.FACTS_PAGE_SIZE in params, "server constant not used"
+                assert 1000000 not in params, "client pageSize reached the SQL"
+        assert checked_fetch_query, "no FETCH NEXT query ran"
+
     @pytest.mark.parametrize("value,expected", [
         ('asc', 'asc'), ('desc', 'desc'), ('sideways', 'desc'), ('', 'desc'),
     ])

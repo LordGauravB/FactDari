@@ -91,6 +91,7 @@ async function loadFacts() {
   try {
     data = await fetchJson(buildUrl());
   } catch (err) {
+    if (seq !== requestSeq) return;   // a newer request already landed - a stale rejection must not clobber it
     console.error('FactDari: could not load Explore facts', err);
     const host = document.getElementById('explore-facts');
     if (host) host.innerHTML = '<p class="empty-state">Could not load facts.</p>';
@@ -126,7 +127,11 @@ const SESSION_COLUMNS = [
   { key: 'durationSeconds', label: 'Duration', numeric: true, sortable: true,
     format: (v) => Math.floor((v || 0) / 60) + 'm ' + ((v || 0) % 60) + 's' },
   { key: 'uniqueFacts', label: 'Unique facts', numeric: true, sortable: true },
-  { key: 'totalReviews', label: 'Reviews', numeric: true, sortable: true },
+  // Labelled "Views" (not "Reviews") because it counts non-timed-out
+  // FactLogs rows for the session - the Facts table's "Reviews" column one
+  // panel above counts pf.PersonalReviewCount, which includes timed-out
+  // views. Same word for two different definitions was the bug.
+  { key: 'totalReviews', label: 'Views', numeric: true, sortable: true },
   { key: 'factsPerMinute', label: 'Facts/min', numeric: true, sortable: true,
     format: (v) => Number(v || 0).toFixed(1) },
   // Spec 4.5: never convey timedOut by colour or icon alone.
@@ -152,16 +157,21 @@ function renderSessionsTable() {
   });
 }
 
+let sessionsRequestSeq = 0;   // same staleness guard as loadFacts' requestSeq
+
 async function loadSessions() {
+  const seq = ++sessionsRequestSeq;
   let data;
   try {
     data = await fetchJson('/api/explore/sessions');
   } catch (err) {
+    if (seq !== sessionsRequestSeq) return;   // a newer request already landed - discard this stale one
     console.error('FactDari: could not load Explore sessions', err);
     const host = document.getElementById('explore-sessions');
     if (host) host.innerHTML = '<p class="empty-state">Could not load sessions.</p>';
     return;
   }
+  if (seq !== sessionsRequestSeq) return;   // a newer request already landed - discard this stale one
   sessionsData = data.rows || [];
   renderSessionsTable();
 }

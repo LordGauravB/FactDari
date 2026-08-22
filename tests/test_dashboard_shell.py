@@ -227,6 +227,39 @@ def test_explore_sessions_container_is_not_pre_wrapped_in_table_scroll():
     )
 
 
+def test_explore_sessions_column_is_not_also_labelled_reviews():
+    """The facts table's Reviews (pf.PersonalReviewCount, includes timed-out
+    views) and the sessions table's non-timed-out FactLogs count are two
+    different definitions - spec 10.2 flagged sharing the label 'Reviews'
+    between them as misleading. The sessions column must say 'Views'."""
+    js_path = os.path.join(REPO_ROOT, "static", "js", "views", "explore.js")
+    src = io.open(js_path, encoding="utf-8").read()
+    src = re.sub(r"//.*$", "", src, flags=re.M)
+    marker = "key: 'totalReviews'"
+    start = src.index(marker)
+    end = src.index("},", start)
+    block = src[start:end]
+    assert "'Views'" in block, "the sessions totalReviews column must be labelled Views, not Reviews"
+
+
+def test_explore_sessions_panel_has_a_note_distinguishing_views_from_reviews():
+    """The Sessions panel sits directly under the Facts panel, whose Reviews
+    column counts every recorded view including timed-out ones. Without an
+    explicit note, two adjacent 'Reviews'-shaped numbers with different
+    definitions look like a data-integrity bug."""
+    src = _rendered_index()
+    explore = _explore_section(src)
+    note_match = re.search(
+        r'<div id="explore-sessions"></div>\s*<p class="panel-note">([^<]*)</p>', explore
+    )
+    assert note_match, "missing a panel-note directly under #explore-sessions"
+    note_text = " ".join(note_match.group(1).split())
+    assert "timeout" in note_text.lower()
+    assert "reviews" in note_text.lower(), (
+        "the note must reference the Facts table's Reviews column by name"
+    )
+
+
 def test_explore_view_has_the_task_5_panel_containers():
     """Task 5: timing, reading-time summary, actions and questions."""
     src = _rendered_index()

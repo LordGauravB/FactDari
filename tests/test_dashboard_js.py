@@ -372,6 +372,30 @@ def test_table_escapes_every_cell():
     )
 
 
+def test_table_restores_focus_to_the_sorted_header():
+    """innerHTML replacement drops the focused th out of the document, so a
+    keyboard user sorting a column loses their place on the next Tab and
+    never hears the still-focused header's aria-sort change. renderTable
+    must put focus back on the header that was activated."""
+    src = _strip_comments(_src("table.js"))
+    block = _fn_block(src, "export function renderTable")
+    assert ".focus()" in block, (
+        "renderTable must call .focus() to restore focus after re-rendering"
+    )
+    assert re.search(r"pendingFocus\.set\(", src), (
+        "the header activation handler must record which header to refocus"
+    )
+    assert re.search(r"pendingFocus\.(get|delete)\(", block), (
+        "renderTable must read back the recorded header to refocus"
+    )
+    # The recorded key must be looked up against the actually-rendered
+    # header, not just checked for truthiness - otherwise a stale/blank key
+    # would silently no-op instead of restoring focus.
+    assert re.search(r"data-sort-key=.{0,4}\+\s*CSS\.escape\(", block), (
+        "focus must be restored via the header's data-sort-key, escaped like the render path"
+    )
+
+
 def test_table_sets_no_fixed_height():
     """A height on the table is what clipped four tables mid-sentence."""
     src = _strip_comments(_src("table.js"))
@@ -496,6 +520,41 @@ def test_explore_failed_fetch_renders_a_visible_empty_state():
     catch_body = block[block.index("catch"):]
     assert "empty-state" in catch_body, (
         "a failed fetch must render a visible empty state, not a blank panel"
+    )
+
+
+def test_explore_stale_rejection_does_not_clobber_a_newer_render():
+    """The staleness check ran only after the try/catch, so a late rejection
+    from an old request painted 'Could not load facts.' over a table a newer,
+    successful request had already rendered. The seq check must be the first
+    thing the catch block does, before it touches the DOM."""
+    src = _strip_comments(_src("views/explore.js"))
+    block = _fn_block(src, "async function loadFacts")
+    catch_start = block.index("catch")
+    catch_open = block.index("{", catch_start)
+    empty_state_pos = block.index("empty-state", catch_open)
+    catch_body_before_render = block[catch_open:empty_state_pos]
+    assert re.search(r"seq\s*!==\s*requestSeq", catch_body_before_render), (
+        "loadFacts' catch block must discard a stale rejection (seq !== requestSeq) "
+        "before it renders anything, not only after the try/catch"
+    )
+
+
+def test_sessions_stale_rejection_does_not_clobber_a_newer_render():
+    """loadSessions had no staleness guard at all - any rapid re-trigger (a
+    429 from the per-second route limit is one keystroke away) could let an
+    old rejection blank a table a newer request already rendered."""
+    src = _strip_comments(_src("views/explore.js"))
+    block = _fn_block(src, "async function loadSessions")
+    assert re.search(r"\+\+\s*\w*[Ss]eq\b|\w*[Ss]eq\w*\s*\+\+", block), (
+        "loadSessions must track its own request sequence number"
+    )
+    catch_start = block.index("catch")
+    catch_open = block.index("{", catch_start)
+    empty_state_pos = block.index("empty-state", catch_open)
+    catch_body_before_render = block[catch_open:empty_state_pos]
+    assert re.search(r"seq\s*!==\s*\w*[Ss]eq\w*", catch_body_before_render), (
+        "loadSessions' catch block must discard a stale rejection before rendering"
     )
 
 
