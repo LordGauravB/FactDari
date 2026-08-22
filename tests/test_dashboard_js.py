@@ -235,6 +235,17 @@ def test_chart_frame_escapes_its_inputs():
     assert "escapeHtml" in src
 
 
+def test_restyle_re_resolves_border_as_well_as_background():
+    """A line chart's visible stroke is borderColor. Re-resolving only
+    backgroundColor repaints the legend swatch and leaves the line stale."""
+    src = _strip_comments(_src("charts.js"))
+    start = src.index("export function restyleAllCharts")
+    block = src[start:start + 1200]
+    assert "borderColor" in block, (
+        "restyleAllCharts must re-resolve borderColor from factdariToken"
+    )
+
+
 def test_single_colour_datasets_follow_the_theme():
     """A resolved hex is theme-specific; restyle must re-resolve from the token.
 

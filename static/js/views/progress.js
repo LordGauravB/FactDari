@@ -1,5 +1,5 @@
 import { fetchJson } from '../api.js';
-import { escapeHtml, formatDate, formatDateTime } from '../format.js';
+import { formatDate } from '../format.js';
 import { registerChart, token } from '../charts.js';
 import { chartFrame, setChartFallback } from '../chart-frame.js';
 
@@ -62,10 +62,22 @@ export function initRange() {
   group.addEventListener('click', (event) => {
     const button = event.target.closest('button[data-range]');
     if (!button) return;
+    if (button.dataset.range === currentRange) return;   // already showing this range - no refetch
+    const previous = currentRange;
     group.querySelectorAll('button[data-range]').forEach((b) => {
       b.setAttribute('aria-pressed', String(b === button));
     });
-    renderProgress(button.dataset.range).catch((err) =>
-      console.error('FactDari: could not load Progress', err));
+    renderProgress(button.dataset.range).catch((err) => {
+      console.error('FactDari: could not load Progress', err);
+      // Roll back the optimistic aria-pressed move: a stale chart under a
+      // pressed button that claims a range which never loaded is a silent
+      // mismatch, not a harmless no-op.
+      currentRange = previous;
+      group.querySelectorAll('button[data-range]').forEach((b) => {
+        b.setAttribute('aria-pressed', String(b.dataset.range === previous));
+      });
+      const host = document.getElementById('progress-knowledge');
+      if (host) host.innerHTML = '<p class="empty-state">Could not load that range.</p>';
+    });
   });
 }

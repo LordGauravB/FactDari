@@ -50,7 +50,13 @@ export function restyleAllCharts() {
         if (Array.isArray(set.backgroundColor)) {
           set.backgroundColor = categoricalRamp(set.backgroundColor.length);
         } else if (set.factdariToken) {
-          set.backgroundColor = token(set.factdariToken);
+          const resolved = token(set.factdariToken);
+          // Re-resolve BOTH: a line chart's visible stroke is borderColor,
+          // while backgroundColor only paints the legend swatch and points.
+          // Only rewrite properties that were already strings, so this never
+          // invents a border on a dataset that had none.
+          if (typeof set.backgroundColor === 'string') set.backgroundColor = resolved;
+          if (typeof set.borderColor === 'string') set.borderColor = resolved;
         }
       });
       chart.update('none');
