@@ -285,12 +285,6 @@ def test_heatmap_cells_carry_a_readable_count_not_only_colour():
     assert "reviews" in src
 
 
-def test_today_uses_the_review_derived_streak():
-    """Spec 9.1: one definition across the app - days actually reviewed."""
-    src = _strip_comments(_src("views/today.js"))
-    assert "reviewStreak" in src or "streak" in src
-
-
 def test_achievements_note_their_different_streak_basis():
     """Streak achievements track check-ins, not the displayed review streak.
     Surfacing that beats two unexplained numbers."""

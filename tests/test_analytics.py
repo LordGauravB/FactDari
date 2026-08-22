@@ -734,3 +734,34 @@ class TestCategoryAggregatesAreNotInflated:
         assert 'EXISTS' in category_block, (
             "question coverage must be computed with a correlated subquery"
         )
+
+
+class TestTodayStreakMatchesProgress:
+    def test_today_streak_comes_from_the_review_derived_source(self):
+        """Spec 9.1: one definition across the app. The switch lives in
+        analytics_factdari.py's today_data, so assert THERE - views/today.js
+        already said 'streak' before the change and cannot evidence it.
+        """
+        import io, os
+        root = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+        src = io.open(os.path.join(root, 'analytics_factdari.py'), encoding='utf-8').read()
+        start = src.index('def today_data')
+        end = src.index('\n@app.route', start + 10)
+        block = src[start:end]
+        assert 'calculate_review_streak' in block, (
+            "today_data must read the review-derived streak"
+        )
+        assert 'CurrentStreak' not in block, (
+            "the check-in streak must no longer be read here"
+        )
+
+    def test_today_known_count_is_scoped_like_the_progress_category_query(self):
+        """Both views label a number 'Known'. They must count the same thing."""
+        import io, os
+        root = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+        src = io.open(os.path.join(root, 'analytics_factdari.py'), encoding='utf-8').read()
+        start = src.index('def today_data')
+        end = src.index('\n@app.route', start + 10)
+        block = src[start:end]
+        known = block[block.index('KnownCount') - 200:block.index('KnownCount') + 500]
+        assert 'IsActive = 1' in known, "Today's known count must exclude inactive categories"

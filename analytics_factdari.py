@@ -1751,11 +1751,18 @@ def today_data():
           AND rs.ProfileID = ?
     """, (profile_id,))
 
+    # Scoped the same way as /api/progress's category query (CreatedBy +
+    # IsActive) so the two tiles both labelled "Known" cannot silently
+    # diverge when a category holding known facts gets deactivated. Keep
+    # this in step with the categories query in progress_data().
     known = one("""
         SELECT COUNT(*) as KnownCount
-        FROM ProfileFacts
-        WHERE ProfileID = ? AND IsEasy = 1
-    """, (profile_id,))
+        FROM ProfileFacts pf
+        INNER JOIN Facts f ON f.FactID = pf.FactID
+        INNER JOIN Categories c ON c.CategoryID = f.CategoryID
+        WHERE pf.ProfileID = ? AND pf.IsEasy = 1
+          AND f.CreatedBy = ? AND c.CreatedBy = ? AND c.IsActive = 1
+    """, (profile_id, profile_id, profile_id))
 
     activity_rows = fetch_query("""
         SELECT CONVERT(varchar, rl.ReviewDate, 23) as Date, COUNT(*) as Reviews
