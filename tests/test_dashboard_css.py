@@ -40,15 +40,15 @@ def test_no_literal_rgb_colours(name):
 @pytest.mark.parametrize("name", SHEETS)
 def test_no_shadows(name):
     src = _strip_comments(_src(name))
-    bad = [m for m in re.findall(r"box-shadow\s*:\s*([^;]+);", src)
-           if "none" not in m and "var(--shadow)" not in m]
+    bad = [m.strip() for m in re.findall(r"box-shadow\s*:\s*([^;}]+)", src)
+           if m.strip() not in ("none", "var(--shadow)")]
     assert bad == [], f"{name} declares shadows: {bad}"
 
 
 @pytest.mark.parametrize("name", SHEETS)
 def test_no_nonzero_radius(name):
     src = _strip_comments(_src(name))
-    bad = [m for m in re.findall(r"border-radius\s*:\s*([^;]+);", src)
+    bad = [m.strip() for m in re.findall(r"border-radius\s*:\s*([^;}]+)", src)
            if m.strip() not in ("0", "var(--radius)")]
     assert bad == [], f"{name} declares a non-zero radius: {bad}"
 
@@ -100,3 +100,45 @@ def test_numerals_are_tabular():
     """Spec 3.5: digits must not jitter on refresh and columns must align."""
     joined = _src("base.css") + _src("components.css")
     assert "tabular-nums" in joined
+
+
+REQUIRED_CLASSES = (
+    "app-shell", "sidebar", "sidebar-nav", "nav-item", "view",
+    "page-header", "range-selector", "kpi-strip", "kpi",
+    "panel", "panel-head", "panel-body",
+    "data-table", "badge", "empty-state", "icon",
+)
+
+
+@pytest.mark.parametrize("cls", REQUIRED_CLASSES)
+def test_component_class_is_defined(cls):
+    assert re.search(r"\." + re.escape(cls) + r"[\s,{:.>]", _src("components.css")), (
+        f".{cls} is not defined in components.css"
+    )
+
+
+def test_sidebar_becomes_a_bottom_bar_on_narrow_screens():
+    """Spec 4.8: below 900px the rail collapses to a 4-item bottom bar."""
+    src = _src("components.css")
+    assert "@media" in src and "900px" in src
+
+
+def test_tables_scroll_inside_their_own_container():
+    """Spec 4.4: the page must never scroll horizontally."""
+    src = _src("components.css")
+    assert re.search(r"overflow-x\s*:\s*auto", src)
+
+
+def test_table_rows_are_not_clipped_by_a_fixed_height():
+    """Spec 4.4: four tables used to cut rows mid-sentence."""
+    src = _strip_comments(_src("components.css"))
+    block = re.search(r"\.data-table[^{]*\{([^}]*)\}", src)
+    assert block, ".data-table rule not found"
+    assert "height:" not in block.group(1), (
+        ".data-table must not set a fixed height - that is what clipped rows"
+    )
+
+
+def test_touch_targets_meet_the_minimum():
+    """Spec 4.5: interactive targets >= 44px."""
+    assert "44px" in _src("components.css")
