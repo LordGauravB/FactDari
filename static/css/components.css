@@ -1,0 +1,5 @@
+/* Component rules. Populated in Task 3. */
+.app-shell {
+  display: flex;
+  min-height: 100vh;
+}

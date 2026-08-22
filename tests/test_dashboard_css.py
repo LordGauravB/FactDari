@@ -1,113 +1,102 @@
-"""Structural enforcement for the dashboard stylesheet.
-
-The design direction is Swiss minimalism: flat surfaces, separation by 1px
-rules, one accent. These tests encode that as something the suite checks
-rather than something a reviewer has to remember.
-"""
+"""Enforcement tests for the dashboard's stylesheets."""
 import io
 import os
 import re
 
 import pytest
 
+from scripts import build_tokens as bt
+
 REPO_ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
-ANALYTICS_CSS = os.path.join(REPO_ROOT, "static", "css", "analytics.css")
+CSS_DIR = os.path.join(REPO_ROOT, "static", "css")
+SHEETS = ("base.css", "components.css")
 
 
-def _css():
-    return io.open(ANALYTICS_CSS, encoding="utf-8").read()
+def _src(name):
+    return io.open(os.path.join(CSS_DIR, name), encoding="utf-8").read()
 
 
 def _strip_comments(text):
     return re.sub(r"/\*.*?\*/", "", text, flags=re.S)
 
 
-def test_no_literal_hex_colours():
-    literals = re.findall(r"#[0-9a-fA-F]{3,8}\b", _strip_comments(_css()))
-    assert literals == [], f"literal hex found: {sorted(set(literals))}"
+@pytest.mark.parametrize("name", SHEETS)
+def test_stylesheet_exists(name):
+    assert os.path.exists(os.path.join(CSS_DIR, name)), f"{name} is missing"
 
 
-def test_no_literal_rgb_colours():
-    literals = re.findall(r"\brgba?\(\s*\d", _strip_comments(_css()))
-    assert literals == [], f"{len(literals)} literal rgb()/rgba() found; use a token"
+@pytest.mark.parametrize("name", SHEETS)
+def test_no_literal_hex_colours(name):
+    found = re.findall(r"#[0-9a-fA-F]{3,8}\b", _strip_comments(_src(name)))
+    assert found == [], f"{name} contains literal hex colours: {found}"
 
 
-def test_no_shadows():
-    """Swiss separates with 1px rules, not shadows."""
-    css = _strip_comments(_css())
-    offenders = [
-        line.strip() for line in css.splitlines()
-        if "box-shadow" in line and "none" not in line
-    ]
-    assert offenders == [], f"box-shadow found: {offenders[:5]}"
+@pytest.mark.parametrize("name", SHEETS)
+def test_no_literal_rgb_colours(name):
+    found = re.findall(r"rgba?\s*\(", _strip_comments(_src(name)))
+    assert found == [], f"{name} contains literal rgb()/rgba(): {found}"
 
 
-def test_no_nonzero_radius():
-    css = _strip_comments(_css())
-    offenders = [
-        line.strip() for line in css.splitlines()
-        if "border-radius" in line
-        and not re.search(r"border-radius:\s*(0|var\(--radius\))\s*(!important)?\s*;", line)
-    ]
-    assert offenders == [], f"non-zero border-radius found: {offenders[:5]}"
+@pytest.mark.parametrize("name", SHEETS)
+def test_no_shadows(name):
+    src = _strip_comments(_src(name))
+    bad = [m for m in re.findall(r"box-shadow\s*:\s*([^;]+);", src)
+           if "none" not in m and "var(--shadow)" not in m]
+    assert bad == [], f"{name} declares shadows: {bad}"
 
 
-def test_no_gradients():
-    assert "gradient(" not in _strip_comments(_css()), "gradients are not Swiss"
+@pytest.mark.parametrize("name", SHEETS)
+def test_no_nonzero_radius(name):
+    src = _strip_comments(_src(name))
+    bad = [m for m in re.findall(r"border-radius\s*:\s*([^;]+);", src)
+           if m.strip() not in ("0", "var(--radius)")]
+    assert bad == [], f"{name} declares a non-zero radius: {bad}"
 
 
-def test_inter_is_gone():
-    css = _strip_comments(_css())
-    assert "Inter" not in css, "Inter was the old face; use var(--font-ui)"
+@pytest.mark.parametrize("name", SHEETS)
+def test_no_gradients(name):
+    assert "gradient(" not in _strip_comments(_src(name)), f"{name} uses a gradient"
 
 
-def test_no_local_root_palette():
-    """tokens.css owns the palette. A second :root block would shadow it."""
-    css = _strip_comments(_css())
-    assert not re.search(r":root\s*\{", css), (
-        "analytics.css must not define its own :root palette"
-    )
-
-
-def test_no_stale_token_names():
-    """The old token vocabulary must be fully migrated."""
-    css = _strip_comments(_css())
-    stale = [
-        "--bg-secondary", "--bg-tertiary", "--card", "--text-secondary",
-        "--muted", "--primary-light", "--primary-lighter", "--primary-gradient",
-        "--border-light", "--radius-sm", "--radius-lg", "--radius-xl",
-        "--shadow-xs", "--shadow-sm", "--shadow-md", "--shadow-lg",
-        "--shadow-xl", "--shadow-glow", "--shadow-glow-success",
-        "--success-gradient", "--danger-gradient", "--transition-spring",
-    ]
-    # match whole token names: --card must not hit --card-padding
-    found = sorted(
-        name for name in stale
-        if re.search(re.escape(name) + r"(?![a-z0-9-])", css)
-    )
-    assert found == [], f"stale token names still referenced: {found}"
-
-
-@pytest.mark.xfail(reason="analytics.css is rebuilt in Phase 2 of the UI rebuild; it still references the pre-rename token vocabulary", strict=False)
-def test_every_referenced_token_is_defined():
-    """Catch typos: a var(--foo) that tokens.css never defines resolves to nothing."""
-    from scripts import build_tokens
-    defined = set(re.findall(r"(--[a-z0-9-]+):", build_tokens.render_css()))
-    # tokens analytics.css is allowed to define locally for its own components
-    local = set(re.findall(r"(--[a-z0-9-]+)\s*:", _strip_comments(_css())))
-    referenced = set(re.findall(r"var\((--[a-z0-9-]+)", _strip_comments(_css())))
+@pytest.mark.parametrize("name", SHEETS)
+def test_every_referenced_token_is_defined(name):
+    """A var(--foo) that tokens.css never defines resolves to nothing."""
+    defined = set(re.findall(r"(--[a-z0-9-]+):", bt.render_css()))
+    local = set(re.findall(r"(--[a-z0-9-]+)\s*:", _strip_comments(_src(name))))
+    referenced = set(re.findall(r"var\((--[a-z0-9-]+)", _strip_comments(_src(name))))
     missing = sorted(referenced - defined - local)
-    assert missing == [], f"var() references undefined tokens: {missing}"
+    assert missing == [], f"{name} references undefined tokens: {missing}"
 
 
-def test_no_empty_rules():
-    """Removing declarations can leave selectors with nothing in them."""
-    css = _strip_comments(_css())
-    empties = re.findall(r"([^{}]*)\{\s*\}", css)
-    selectors = [e.strip().splitlines()[-1].strip() for e in empties if e.strip()]
-    assert selectors == [], f"empty rules left behind: {selectors}"
+@pytest.mark.parametrize("name", SHEETS)
+def test_braces_balance(name):
+    src = _strip_comments(_src(name))
+    assert src.count("{") == src.count("}"), f"{name} has unbalanced braces"
 
 
-def test_css_braces_balance():
-    css = _strip_comments(_css())
-    assert css.count("{") == css.count("}"), "unbalanced braces in analytics.css"
+@pytest.mark.parametrize("name", SHEETS)
+def test_no_empty_rules(name):
+    empties = re.findall(r"\{\s*\}", _strip_comments(_src(name)))
+    assert empties == [], f"{name} has {len(empties)} empty rule(s)"
+
+
+def test_base_defines_a_visible_focus_ring():
+    src = _src("base.css")
+    assert ":focus-visible" in src
+    assert "outline" in src
+    assert "outline-offset" in src
+
+
+def test_base_honours_reduced_motion():
+    assert "prefers-reduced-motion" in _src("base.css")
+
+
+def test_base_sets_colour_scheme():
+    """Without this the browser paints native controls in the wrong theme."""
+    assert "color-scheme" in _src("base.css")
+
+
+def test_numerals_are_tabular():
+    """Spec 3.5: digits must not jitter on refresh and columns must align."""
+    joined = _src("base.css") + _src("components.css")
+    assert "tabular-nums" in joined
