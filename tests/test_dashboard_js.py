@@ -260,3 +260,11 @@ def test_single_colour_datasets_follow_the_theme():
     assert "factdariToken" in today_src, (
         "datasets must record which token they were painted from"
     )
+
+
+def test_category_bar_respects_the_six_colour_cap():
+    """16 categories exceeded the ramp and produced duplicate colours."""
+    src = _strip_comments(_src("views/progress.js"))
+    assert re.search(r"slice\(0,\s*6\)", src), (
+        "the category bar must cap at 6 series; the rest live in the table"
+    )

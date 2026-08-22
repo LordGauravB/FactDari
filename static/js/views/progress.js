@@ -1,5 +1,5 @@
 import { fetchJson } from '../api.js';
-import { formatDate } from '../format.js';
+import { formatDate, escapeHtml } from '../format.js';
 import { registerChart, token } from '../charts.js';
 import { chartFrame, setChartFallback } from '../chart-frame.js';
 
@@ -49,10 +49,73 @@ function renderKnowledge(rows) {
     'Facts known and added per day');
 }
 
+function renderCategoryBar(categories) {
+  const host = document.getElementById('progress-categories-bar');
+  if (!host) return;
+  if (!categories.length) {
+    host.innerHTML = '<p class="empty-state">No categories yet.</p>';
+    return;
+  }
+  const top = categories.slice(0, 6);
+  host.innerHTML = chartFrame({
+    id: 'progress-categories-chart',
+    label: 'Top ' + top.length + ' categories by fact count',
+    height: 200,
+  });
+  const canvas = document.getElementById('progress-categories-chart');
+  const existing = Chart.getChart(canvas);
+  if (existing) existing.destroy();
+  const chart = new Chart(canvas, {
+    type: 'bar',
+    data: {
+      labels: top.map((c) => c.category),
+      datasets: [{ label: 'Facts', data: top.map((c) => c.facts),
+                   backgroundColor: token('accent'), factdariToken: 'accent' }],
+    },
+    options: {
+      indexAxis: 'y',
+      responsive: true,
+      maintainAspectRatio: false,
+      plugins: { legend: { display: false } },
+      scales: { x: { beginAtZero: true, ticks: { precision: 0 } },
+                y: { grid: { display: false } } },
+    },
+  });
+  registerChart('progress-categories', chart);
+  setChartFallback('progress-categories-chart', ['Category', 'Facts'],
+    top.map((c) => [c.category, c.facts]), 'Top categories by fact count');
+}
+
+function renderCategoryTable(categories) {
+  const host = document.getElementById('progress-categories');
+  if (!host) return;
+  if (!categories.length) {
+    host.innerHTML = '<p class="empty-state">No categories yet.</p>';
+    return;
+  }
+  const head = ['Category', 'Facts', 'Known', '%', 'Reviews', 'Favourites', 'Questions %'];
+  const rows = categories.map((c) =>
+    '<tr>' +
+    '<td>' + escapeHtml(c.category || '') + '</td>' +
+    '<td class="num">' + escapeHtml(String(c.facts)) + '</td>' +
+    '<td class="num">' + escapeHtml(String(c.known)) + '</td>' +
+    '<td class="num">' + escapeHtml(String(c.pct)) + '</td>' +
+    '<td class="num">' + escapeHtml(String(c.reviews)) + '</td>' +
+    '<td class="num">' + escapeHtml(String(c.favourites)) + '</td>' +
+    '<td class="num">' + escapeHtml(String(c.questionCoverage)) + '</td>' +
+    '</tr>').join('');
+  host.innerHTML =
+    '<table class="data-table"><thead><tr>' +
+    head.map((h, i) => '<th' + (i ? ' class="num"' : '') + '>' + escapeHtml(h) + '</th>').join('') +
+    '</tr></thead><tbody>' + rows + '</tbody></table>';
+}
+
 export async function renderProgress(range) {
   currentRange = range || currentRange;
   const data = await fetchJson('/api/progress?range=' + encodeURIComponent(currentRange));
   renderKnowledge(data.knowledge);
+  renderCategoryBar(data.categories);
+  renderCategoryTable(data.categories);
   return data;
 }
 
