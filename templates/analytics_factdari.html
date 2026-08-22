@@ -63,7 +63,11 @@
 
         <div class="panel">
           <div class="panel-head"><h3>Review activity</h3><span class="spacer"></span></div>
-          <div class="panel-body"><canvas id="today-activity" height="120"></canvas></div>
+          <div class="panel-body">
+            <canvas id="today-activity" height="120" role="img"
+                    aria-label="Reviews per day over the last 14 days"></canvas>
+            <div class="visually-hidden" id="today-activity-table"></div>
+          </div>
         </div>
 
         <div class="panel-grid">

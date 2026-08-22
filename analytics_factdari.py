@@ -128,7 +128,7 @@ SELECT TOP {top_n} * FROM (
     LEFT JOIN Categories c ON c.CategoryID = f.CategoryID
     WHERE ql.ProfileID = ?
 ) AS feed
-ORDER BY EventAt DESC
+ORDER BY EventAt DESC, EventType, Title
 """
 
 def _format_latency_seconds(ms_value: int) -> str:
@@ -1733,6 +1733,9 @@ def today_data():
         ORDER BY ProfileID
     """, (profile_id,))
 
+    # DISTINCT facts, not review events - the activity chart counts events, so
+    # these two numbers legitimately differ when a fact is reviewed more than
+    # once in a day. The UI labels them "Facts today" and "Review events".
     viewed_today = one("""
         SELECT COUNT(DISTINCT rl.FactID) as ViewedTodayCount
         FROM FactLogs rl

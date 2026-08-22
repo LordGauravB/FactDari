@@ -137,3 +137,11 @@ def test_today_view_no_longer_shows_the_phase_placeholder():
     src = _template()
     today = src[src.index('id="view-today"'):src.index('id="view-progress"')]
     assert "built in Phase 3" not in today
+
+
+def test_every_canvas_has_an_accessible_name():
+    """The audit found 35 canvases with no accessible name; never again."""
+    src = _template()
+    for tag in re.findall(r"<canvas[^>]*>", src):
+        assert 'aria-label=' in tag, f"canvas without an accessible name: {tag}"
+        assert 'role="img"' in tag, f"canvas without role=img: {tag}"
