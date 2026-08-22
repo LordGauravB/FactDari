@@ -176,3 +176,21 @@ def test_api_module_has_no_hardcoded_host():
     """Endpoints are same-origin; a hardcoded host breaks offline use."""
     src = _strip_comments(_src("api.js"))
     assert "http://" not in src and "https://" not in src
+
+
+def test_restyle_guards_each_chart_independently():
+    """Spec 8.1: categoricalRamp throws above the cap; one bad dataset must
+    not abort restyling for every other registered chart."""
+    src = _strip_comments(_src("charts.js"))
+    start = src.index("export function restyleAllCharts")
+    block = src[start:start + 900]
+    assert "try" in block and "catch" in block, (
+        "restyleAllCharts must guard each chart so one failure cannot abort the rest"
+    )
+
+
+def test_today_view_registers_its_chart():
+    src = _strip_comments(_src("views/today.js"))
+    assert "registerChart" in src, (
+        "a chart that is not registered will not restyle on a theme change"
+    )

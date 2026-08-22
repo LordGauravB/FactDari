@@ -35,14 +35,20 @@ export function unregisterChart(key) {
 
 export function restyleAllCharts() {
   applyChartDefaults();
-  registry.forEach((chart) => {
+  registry.forEach((chart, key) => {
     if (!chart || !chart.config) return;
-    (chart.data.datasets || []).forEach((set) => {
-      if (Array.isArray(set.backgroundColor)) {
-        set.backgroundColor = categoricalRamp(set.backgroundColor.length);
-      }
-    });
-    chart.update('none');
+    // Guarded per chart: categoricalRamp throws above the six-colour cap, and
+    // one offending dataset must not stop every other chart from restyling.
+    try {
+      (chart.data.datasets || []).forEach((set) => {
+        if (Array.isArray(set.backgroundColor)) {
+          set.backgroundColor = categoricalRamp(set.backgroundColor.length);
+        }
+      });
+      chart.update('none');
+    } catch (err) {
+      console.error('FactDari: could not restyle chart', key, err);
+    }
   });
 }
 

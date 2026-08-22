@@ -1,5 +1,6 @@
 import { fetchJson } from '../api.js';
-import { escapeHtml } from '../format.js';
+import { registerChart, token } from '../charts.js';
+import { escapeHtml, formatDate } from '../format.js';
 
 let cache = null;
 
@@ -24,9 +25,38 @@ function renderKpis(kpis) {
   ].join('');
 }
 
+function renderActivity(activity) {
+  const canvas = document.getElementById('today-activity');
+  if (!canvas || typeof Chart === 'undefined') return;
+  const existing = Chart.getChart(canvas);
+  if (existing) existing.destroy();
+  const chart = new Chart(canvas, {
+    type: 'bar',
+    data: {
+      labels: activity.map((d) => formatDate(d.date)),
+      datasets: [{
+        label: 'Reviews',
+        data: activity.map((d) => d.reviews),
+        backgroundColor: token('accent'),
+      }],
+    },
+    options: {
+      responsive: true,
+      maintainAspectRatio: false,
+      plugins: { legend: { display: false } },
+      scales: {
+        x: { grid: { display: false }, ticks: { maxRotation: 0, autoSkip: true } },
+        y: { beginAtZero: true, ticks: { precision: 0 } },
+      },
+    },
+  });
+  registerChart('today-activity', chart);
+}
+
 export async function renderToday() {
   const data = cache || (cache = await fetchJson('/api/today'));
   renderKpis(data.kpis);
+  renderActivity(data.activity);
   return data;
 }
 
