@@ -10,7 +10,7 @@ JS_DIR = os.path.join(REPO_ROOT, "static", "js")
 MODULES = (
     "theme.js", "charts.js", "format.js", "app.js", "api.js", "views/today.js",
     "chart-frame.js", "views/progress.js", "table.js", "views/explore.js",
-    "views/ai.js",
+    "views/ai.js", "motion.js", "kpi.js",
 )
 
 
@@ -102,18 +102,107 @@ def test_tooltips_are_token_driven_and_square():
     src = _src("charts.js")
     for prop in ("backgroundColor", "titleColor", "bodyColor", "borderColor"):
         assert f"tooltip.{prop}" in src, f"tooltip.{prop} is not set from a token"
-    assert "tooltip.cornerRadius = 0" in src
+    assert "tooltip.cornerRadius" in src and "token('radius-sm')" in src, (
+        "tooltip corners must come from the radius token, so a square tooltip "
+        "cannot survive a rounded design (or the reverse)"
+    )
 
 
 @pytest.mark.parametrize("banned", ["toLocaleDateString", "toLocaleString", "toLocaleTimeString"])
 def test_no_locale_formatters(banned):
-    """CLAUDE.md: these leak en-US month-first format into a UK-format UI.
+    """CLAUDE.md: called bare, these take the BROWSER's locale and leak en-US
+    month-first format into a UK-format UI.
+
+    format.js is the one module allowed to call them, and only with an
+    explicit locale argument - it is where every other module gets its
+    formatting from. Everywhere else the ban is absolute.
 
     Comments are stripped first - naming the banned APIs in a comment is
     documentation, not a violation.
     """
     for name in MODULES:
-        assert banned not in _strip_comments(_src(name)), f"{name} calls {banned}"
+        src = _strip_comments(_src(name))
+        if name == "format.js":
+            # Exempt, but only in the pinned form. A bare call here would
+            # defeat the ban for every module downstream of it.
+            for call in re.findall(re.escape(banned) + r"\(([^)]*)", src):
+                assert call.strip().startswith("'en-GB'"), (
+                    f"format.js calls {banned} without pinning the locale: {call!r}"
+                )
+            continue
+        assert banned not in src, f"{name} calls {banned}"
+
+
+def test_charts_animate_through_the_shared_motion_switch():
+    """Chart.js has its own animation config, entirely separate from the CSS
+    transitions. Setting it to a literal here is how a page ends up honouring
+    prefers-reduced-motion in the DOM and ignoring it in every chart - so the
+    default must be resolved by the same function motion.js exposes.
+    """
+    src = _strip_comments(_src("charts.js"))
+    assert "Chart.defaults.animation = chartAnimation()" in src, (
+        "chart animation must come from motion.js's chartAnimation(), which is "
+        "the one place prefers-reduced-motion is read"
+    )
+    assert "from './motion.js'" in src
+
+    motion = _strip_comments(_src("motion.js"))
+    block = _fn_block(motion, "export function chartAnimation")
+    assert "prefersReducedMotion()" in block and "return false" in block, (
+        "chartAnimation must return false under reduced motion"
+    )
+
+
+def test_entry_motion_is_disabled_for_readers_who_asked_for_less():
+    """Every animated surface has to read the same preference. countUp writes
+    the final string, reveal is neutralised in CSS, charts go through
+    chartAnimation - if any one of them skipped the check, a reader with
+    reduced motion set would still get that one moving.
+    """
+    motion = _strip_comments(_src("motion.js"))
+    count_block = _fn_block(motion, "export function countUp")
+    assert "prefersReducedMotion()" in count_block and "return" in count_block, (
+        "countUp must bail out under reduced motion, leaving the final value"
+    )
+    base = _strip_comments(io.open(
+        os.path.join(REPO_ROOT, "static", "css", "base.css"), encoding="utf-8").read())
+    reduced = base[base.index("@media (prefers-reduced-motion: reduce)"):]
+    assert "[data-reveal]" in reduced and "opacity: 1" in reduced, (
+        "the reduced-motion block must reset the reveal rest state, not only "
+        "its duration - a zero-duration transition still starts 8px low and "
+        "fully transparent"
+    )
+
+
+def test_reveal_replays_when_a_view_is_shown_again():
+    """Progress, Explore and AI re-render every time their view is shown.
+    .is-revealed is still on the container from the previous render, so the
+    freshly stamped children would already be in their released state and
+    skip the entrance entirely. reveal() has to clear it first.
+    """
+    block = _fn_block(_strip_comments(_src("motion.js")), "export function reveal")
+    remove_at = block.find("classList.remove('is-revealed')")
+    add_at = block.find("classList.add('is-revealed')")
+    assert remove_at != -1, "reveal() must clear is-revealed before re-arming"
+    assert add_at != -1, "reveal() must add is-revealed to release the children"
+    assert remove_at < add_at, (
+        "the reset must come before the release, or it cancels it"
+    )
+
+
+def test_every_view_triggers_the_entry_animation_after_it_renders():
+    """A view that renders without calling animateIn stays at the rest state
+    the CSS arms - not merely unanimated, but invisible, because a sibling
+    view's animateIn puts .reveal-group on a shared ancestor. Each of the four
+    must call it for itself."""
+    for name, root in (("views/today.js", "view-today"),
+                       ("views/progress.js", "view-progress"),
+                       ("views/explore.js", "view-explore"),
+                       ("views/ai.js", "view-ai")):
+        src = _strip_comments(_src(name))
+        assert "animateIn(document.getElementById('" + root + "'))" in src, (
+            name + " never calls animateIn for #" + root
+        )
 
 
 def test_uk_date_format_is_day_first():
@@ -706,7 +795,14 @@ def test_actions_render_as_a_kpi_strip_with_three_numbers():
     assert "actions.add" in block
     assert "actions.edit" in block
     assert "actions.delete" in block
-    assert "kpi-value" in block
+    # The tile markup lives in kpi.js now (one copy, not five). What this
+    # function still owns is that all three numbers reach a KPI strip.
+    assert "renderKpiStrip('explore-actions'" in block, (
+        "renderActions must render into the explore-actions strip"
+    )
+    assert block.count("count:") == 1 and "value: formatNumber(" in block, (
+        "each action tile must carry both its formatted value and its count-up target"
+    )
 
 
 def test_questions_chart_uses_chart_frame_not_a_bare_canvas():
@@ -797,9 +893,39 @@ def test_ai_view_formats_currency_at_four_decimals():
     )
 
 
-def test_ai_view_escapes_database_content():
+def test_ai_view_routes_all_database_content_through_an_escaping_renderer():
+    """views/ai.js no longer calls escapeHtml itself - every string it shows
+    that came from the database now goes through renderTable() or kpiTile(),
+    both of which escape. So the property to hold is that ai.js has no OTHER
+    sink: each innerHTML assignment must be a literal, a chartFrame() call, or
+    one of those two renderers. A bare `escapeHtml(` check would now pass on
+    a single leftover call while a new unescaped interpolation sat beside it.
+    """
     src = _strip_comments(_src("views/ai.js"))
-    assert re.search(r"escapeHtml\s*\(", src)
+    for match in re.finditer(r"innerHTML\s*=\s*", src):
+        # Read to the end of the assignment (the next line ending in ';' at
+        # statement level is close enough for these short expressions).
+        tail = src[match.end():]
+        stmt = tail[:tail.index(";")] if ";" in tail else tail
+        interpolates_data = re.search(r"\+\s*(?!')[A-Za-z_$][\w$.]*", stmt)
+        if not interpolates_data:
+            continue
+        assert ("chartFrame(" in stmt or "kpiTile(" in stmt
+                or "escapeHtml(" in stmt), (
+            "unescaped database content reaches innerHTML in views/ai.js: "
+            + stmt[:120]
+        )
+
+
+def test_the_shared_kpi_tile_escapes_every_field_it_renders():
+    """kpi.js is now the single sink five views feed labels, values and deltas
+    into - several of which are category names straight out of the database."""
+    src = _strip_comments(_src("kpi.js"))
+    block = _fn_block(src, "export function kpiTile")
+    for field in ("label", "value", "delta"):
+        assert re.search(r"escapeHtml\(\s*(String\(\s*)?" + field, block), (
+            f"kpiTile does not escape {field}"
+        )
 
 
 def test_ai_cost_chart_datasets_carry_their_token():

@@ -1,8 +1,10 @@
 import { fetchJson } from '../api.js';
 import { renderTable, sortRows } from '../table.js';
-import { formatDate, formatDateTime, escapeHtml } from '../format.js';
+import { formatDate, formatDateTime, formatNumber } from '../format.js';
 import { chartFrame, setChartFallback } from '../chart-frame.js';
 import { registerChart, token, CATEGORICAL_CAP } from '../charts.js';
+import { renderKpiStrip } from '../kpi.js';
+import { animateIn } from '../motion.js';
 
 // Columns for the Explore facts table (spec 4.5: isKnown/isFavorite render
 // as a word, never a colour or an icon alone).
@@ -239,8 +241,6 @@ function renderTimingChart(categories) {
 }
 
 function renderReadingSummary(readingTimes) {
-  const host = document.getElementById('explore-reading-summary');
-  if (!host) return;
   const tiles = [
     ['Fact reading, avg', readingTimes.factAvgSeconds === null ? '—'
       : readingTimes.factAvgSeconds.toFixed(1) + 's', readingTimes.factSamples + ' samples'],
@@ -249,27 +249,29 @@ function renderReadingSummary(readingTimes) {
     ['AI explanation, avg', readingTimes.aiAvgSeconds === null ? '—'
       : readingTimes.aiAvgSeconds.toFixed(1) + 's', readingTimes.aiSamples + ' samples'],
   ];
-  host.innerHTML = tiles.map(([label, value, delta]) =>
-    '<div class="kpi">' +
-    '<div class="kpi-label">' + escapeHtml(label) + '</div>' +
-    '<div class="kpi-value">' + escapeHtml(value) + '</div>' +
-    '<div class="kpi-delta">' + escapeHtml(delta) + '</div>' +
-    '</div>').join('');
+  renderKpiStrip('explore-reading-summary', tiles.map(([label, value, delta]) => ({
+    label,
+    value,
+    delta,
+    // Seconds are tweened to one decimal so the tile lands on exactly the
+    // string already rendered rather than a rounded-off neighbour.
+    count: value === '—' ? null : parseFloat(value),
+    countSuffix: 's',
+    countDecimals: 1,
+  })));
 }
 
 function renderActions(actions) {
-  const host = document.getElementById('explore-actions');
-  if (!host) return;
   const tiles = [
     ['Added', actions.add],
     ['Edited', actions.edit],
     ['Deleted', actions.delete],
   ];
-  host.innerHTML = tiles.map(([label, value]) =>
-    '<div class="kpi">' +
-    '<div class="kpi-label">' + escapeHtml(label) + '</div>' +
-    '<div class="kpi-value">' + escapeHtml(String(value || 0)) + '</div>' +
-    '</div>').join('');
+  renderKpiStrip('explore-actions', tiles.map(([label, value]) => ({
+    label,
+    value: formatNumber(value || 0),
+    count: Number(value || 0),
+  })));
 }
 
 function renderQuestionsChart(rows) {
@@ -337,7 +339,14 @@ async function loadTiming() {
 }
 
 export function renderExplore() {
-  return Promise.all([loadFacts(), loadSessions(), loadTiming()]);
+  // The three loaders are independent fetches; the reveal waits for all of
+  // them so the view animates once as a whole rather than three times as
+  // each request lands.
+  return Promise.all([loadFacts(), loadSessions(), loadTiming()])
+    .then((results) => {
+      animateIn(document.getElementById('view-explore'));
+      return results;
+    });
 }
 
 export function initExploreControls() {

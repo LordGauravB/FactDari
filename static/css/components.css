@@ -1,5 +1,7 @@
-/* The twelve components. Precision Console: radius 0, no shadows,
-   separation by 1px rules, one accent. */
+/* The components. Soft Depth: rounded surfaces, real elevation, layered
+   grounds, one accent that can sweep into a second hue. Separation comes
+   from the lift first and a hairline second - which is why every card sets
+   both a shadow and a border. */
 
 /* --- AppShell ------------------------------------------------------- */
 
@@ -11,7 +13,7 @@
 .app-main {
   flex: 1;
   min-width: 0;
-  padding: var(--space-4);
+  padding: var(--space-5);
 }
 
 /* --- View ----------------------------------------------------------- */
@@ -33,13 +35,14 @@
   width: var(--sidebar-width);
   flex: 0 0 var(--sidebar-width);
   border-right: 1px solid var(--border);
-  padding: var(--space-3);
+  padding: var(--space-5) var(--space-3);
   display: flex;
   flex-direction: column;
-  gap: var(--space-4);
+  gap: var(--space-5);
 }
 
 .sidebar-brand {
+  padding: 0 var(--space-3);
   font-size: var(--fs-h2);
   font-weight: 700;
   letter-spacing: var(--tr-h2);
@@ -49,31 +52,45 @@
 .sidebar-nav {
   display: flex;
   flex-direction: column;
-  gap: 2px;
+  gap: var(--space-1);
 }
 
 .nav-item {
+  position: relative;
   display: flex;
   align-items: center;
-  gap: var(--space-2);
+  gap: var(--space-3);
   min-height: 44px;
   padding: 0 var(--space-3);
+  border-radius: var(--radius-sm);
   color: var(--text-secondary);
-  border-left: 2px solid transparent;
   transition: var(--transition);
 }
 
 .nav-item:hover {
   color: var(--text);
-  background: var(--surface);
+  background: var(--overlay-hover);
   text-decoration: none;
 }
 
 .nav-item[aria-current="page"] {
   color: var(--accent);
   background: var(--accent-quiet);
-  border-left-color: var(--accent);
   font-weight: 600;
+}
+
+/* The active marker is a rounded bar rather than a full-height border, so it
+   reads against a rounded pill instead of fighting its corners. */
+.nav-item[aria-current="page"]::before {
+  content: "";
+  position: absolute;
+  left: 0;
+  top: 50%;
+  transform: translateY(-50%);
+  width: 3px;
+  height: 18px;
+  border-radius: var(--radius-pill);
+  background: var(--accent);
 }
 
 /* --- App actions ---------------------------------------------------- */
@@ -85,7 +102,7 @@
   display: flex;
   justify-content: flex-end;
   gap: var(--space-2);
-  margin-bottom: var(--space-3);
+  margin-bottom: var(--space-4);
 }
 
 .action-btn {
@@ -93,74 +110,111 @@
   align-items: center;
   gap: var(--space-2);
   min-height: 44px;
-  padding: 0 var(--space-3);
+  padding: 0 var(--space-4);
   color: var(--text-secondary);
+  background: var(--surface);
   border: 1px solid var(--border);
+  border-radius: var(--radius-pill);
+  box-shadow: var(--shadow-1);
   transition: var(--transition);
 }
 
 .action-btn:hover {
   color: var(--text);
   border-color: var(--border-strong);
+  box-shadow: var(--shadow-2);
 }
 
 /* --- PageHeader ----------------------------------------------------- */
 
 .page-header {
   display: flex;
-  align-items: baseline;
+  align-items: center;
   gap: var(--space-3);
-  padding-bottom: var(--space-3);
-  border-bottom: 1px solid var(--border);
-  margin-bottom: var(--space-4);
+  margin-bottom: var(--space-5);
+}
+
+.page-header h2 {
+  font-size: var(--fs-h1);
+  line-height: var(--lh-h1);
+  letter-spacing: var(--tr-h1);
 }
 
 .page-header .spacer {
   flex: 1;
 }
 
+/* --- Pill ----------------------------------------------------------- */
+/* A quiet accent-tinted capsule for one standing fact (level, range, count)
+   that belongs beside a heading rather than in a card of its own. */
+
+.pill {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-2);
+  padding: var(--space-1) var(--space-3);
+  border-radius: var(--radius-pill);
+  background: var(--accent-quiet);
+  color: var(--accent);
+  font-size: var(--fs-dense);
+  font-weight: 600;
+  white-space: nowrap;
+}
+
 /* --- RangeSelector -------------------------------------------------- */
 
 .range-selector {
   display: flex;
+  gap: var(--space-1);
+  padding: var(--space-1);
+  background: var(--surface-sunken);
+  border: 1px solid var(--border);
+  border-radius: var(--radius-pill);
 }
 
 .range-selector button {
-  min-height: 44px;
-  padding: 0 var(--space-3);
-  font-family: var(--font-mono);
-  font-size: var(--fs-label);
-  letter-spacing: var(--tr-label);
+  min-height: 36px;
+  padding: 0 var(--space-4);
+  border-radius: var(--radius-pill);
+  font-size: var(--fs-dense);
+  font-weight: 600;
   color: var(--text-muted);
-  border: 1px solid var(--border);
   transition: var(--transition);
 }
 
-.range-selector button + button {
-  border-left: 0;
+.range-selector button:hover {
+  color: var(--text);
 }
 
 .range-selector button[aria-pressed="true"] {
-  color: var(--accent);
-  border-color: var(--accent);
+  color: var(--accent-ink);
+  background: var(--accent);
 }
 
 /* --- KpiStrip ------------------------------------------------------- */
+/* Separate lifted cards rather than one ruled strip: the gap is what makes
+   the elevation legible. */
 
 .kpi-strip {
   display: grid;
-  grid-template-columns: repeat(4, 1fr);
-  border: 1px solid var(--border);
-  margin-bottom: var(--space-4);
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: var(--grid-gap);
+  margin-bottom: var(--grid-gap);
 }
 
 .kpi {
-  padding: var(--space-3);
+  padding: var(--card-padding);
   min-width: 0;
+  background-color: var(--surface);
+  background-image: var(--surface-gradient);
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+  box-shadow: var(--shadow-1);
+  transition: box-shadow var(--transition), transform var(--transition);
 }
 
-.kpi + .kpi {
-  border-left: 1px solid var(--border);
+.kpi:hover {
+  box-shadow: var(--shadow-2);
 }
 
 .kpi-label {
@@ -173,6 +227,7 @@
 }
 
 .kpi-value {
+  margin-top: var(--space-1);
   font-size: var(--fs-display);
   line-height: var(--lh-display);
   font-weight: var(--fw-display);
@@ -180,40 +235,109 @@
   color: var(--text);
 }
 
+/* The lead KPI of a strip carries the accent sweep. Painting a gradient into
+   glyphs needs colour: transparent, which shows nothing at all if the clip is
+   unsupported - so the plain accent colour is declared first and only
+   replaced where background-clip: text actually works. Both gradient stops
+   are contrast-checked against the card surfaces (test_design_tokens.py). */
+.kpi[data-lead] .kpi-value {
+  color: var(--accent);
+}
+
+@supports (background-clip: text) or (-webkit-background-clip: text) {
+  .kpi[data-lead] .kpi-value {
+    background-image: var(--accent-gradient);
+    -webkit-background-clip: text;
+    background-clip: text;
+    color: transparent;
+  }
+}
+
 .kpi-delta {
-  font-family: var(--font-mono);
+  margin-top: var(--space-1);
+  /* Tabular digits without the mono face: these lines are mostly prose, and
+     the mono treatment made every one of them read as a code fragment. */
   font-variant-numeric: tabular-nums;
-  font-size: var(--fs-label);
+  font-size: var(--fs-dense);
   color: var(--text-secondary);
+}
+
+/* A strip nested inside a panel must not restate the card treatment - a card
+   inside a card reads as a rendering mistake. Inside a panel the tiles keep
+   their type and lose their surface, and the strip supplies the padding the
+   panel-body would otherwise have given it. */
+
+.panel .kpi-strip {
+  gap: 0;
+  margin-bottom: 0;
+  padding: 0 var(--card-padding) var(--card-padding);
+}
+
+.panel .kpi {
+  padding: var(--space-2) var(--space-4) var(--space-2) 0;
+  background-image: none;
+  background-color: transparent;
+  border: 0;
+  border-radius: 0;
+  box-shadow: none;
+}
+
+.panel .kpi + .kpi {
+  border-left: 1px solid var(--border);
+  padding-left: var(--space-4);
+}
+
+.panel .kpi:hover {
+  box-shadow: none;
+}
+
+/* A nested tile is secondary to the panel that contains it, and the display
+   size is too wide for a value carrying a unit - "1746 ms" wrapped its unit
+   onto a second line inside the latency panel. */
+.panel .kpi-value {
+  font-size: var(--fs-h1);
+  line-height: var(--lh-h1);
+  letter-spacing: var(--tr-h1);
 }
 
 /* --- Panel ---------------------------------------------------------- */
 
 .panel {
-  border: 1px solid var(--border);
-  margin-bottom: var(--space-4);
+  margin-bottom: var(--grid-gap);
   min-width: 0;
+  background-color: var(--surface);
+  background-image: var(--surface-gradient);
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+  box-shadow: var(--shadow-1);
+  /* Rounded corners only clip their children if the box says so - without
+     this a full-bleed table's first row squares off the top corners. */
+  overflow: hidden;
 }
 
 .panel-head {
   display: flex;
   align-items: center;
   gap: var(--space-2);
-  padding: var(--space-2) var(--space-3);
-  border-bottom: 1px solid var(--border);
+  padding: var(--space-3) var(--card-padding);
 }
 
 .panel-head .spacer {
   flex: 1;
 }
 
+.panel-meta {
+  font-size: var(--fs-dense);
+  color: var(--text-muted);
+}
+
 .panel-body {
-  padding: var(--space-3);
+  padding: 0 var(--card-padding) var(--card-padding);
   overflow-x: auto;
 }
 
 .panel-note {
-  padding: 0 var(--space-3) var(--space-3);
+  padding: 0 var(--card-padding) var(--card-padding);
   font-size: var(--fs-dense);
   color: var(--text-muted);
 }
@@ -221,7 +345,17 @@
 .panel-grid {
   display: grid;
   grid-template-columns: repeat(2, minmax(0, 1fr));
-  gap: var(--space-3);
+  gap: var(--grid-gap);
+  /* Without this a short panel stretches to match a long table beside it and
+     shows a card that is mostly empty space. Columns of different heights are
+     the honest result. */
+  align-items: start;
+}
+
+/* A panel inside a grid must not add the bottom margin that stacked panels
+   use, or the two columns end up different heights for no reason. */
+.panel-grid > .panel {
+  margin-bottom: 0;
 }
 
 /* --- ChartFrame ------------------------------------------------------- */
@@ -244,6 +378,68 @@
   height: 100% !important;
 }
 
+/* --- Split bar -------------------------------------------------------- */
+/* A single proportional rule: six categories as one capsule, so share is
+   readable without six separate bars. Labels live in the chips beneath it -
+   colour never carries the meaning alone. */
+
+.split {
+  display: flex;
+  height: 10px;
+  margin-bottom: var(--space-3);
+  border-radius: var(--radius-pill);
+  overflow: hidden;
+  background: var(--overlay-track);
+}
+
+.split-seg {
+  --i: 0;                    /* motion.js stamps the real index per segment */
+  height: 100%;
+  transition: width var(--transition-slow);
+  transition-delay: calc(var(--i, 0) * var(--stagger-step));
+}
+
+/* Rest state only inside a group motion.js has taken over, so markup alone
+   still renders the bar at full width. */
+.reveal-group .split-seg {
+  width: 0;
+}
+
+/* --- Chip ------------------------------------------------------------- */
+
+.chip-row {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-2);
+}
+
+.chip {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-2);
+  padding: var(--space-1) var(--space-3);
+  border-radius: var(--radius-pill);
+  background: var(--surface-sunken);
+  border: 1px solid var(--border);
+  color: var(--text-secondary);
+  font-size: var(--fs-dense);
+  transition: var(--transition);
+}
+
+.chip b {
+  color: var(--text);
+  font-variant-numeric: tabular-nums;
+}
+
+/* The swatch ties a chip to its segment in the split bar. It is a label for
+   the colour, never the label itself - the category name is right beside it. */
+.chip-swatch {
+  width: 8px;
+  height: 8px;
+  border-radius: var(--radius-pill);
+  flex: 0 0 auto;
+}
+
 /* --- DataTable ------------------------------------------------------ */
 /* No fixed height anywhere: a height on this container is exactly what
    clipped four tables mid-sentence in the previous build. */
@@ -264,7 +460,7 @@
 
 .data-table th,
 .data-table td {
-  padding: var(--space-2);
+  padding: var(--space-2) var(--space-3);
   text-align: left;
   vertical-align: top;
   border-bottom: 1px solid var(--border);
@@ -282,8 +478,16 @@
   white-space: nowrap;
 }
 
+.data-table tbody tr {
+  transition: background var(--transition);
+}
+
 .data-table tbody tr:nth-child(even) {
   background: var(--surface-sunken);
+}
+
+.data-table tbody tr:hover {
+  background: var(--overlay-hover);
 }
 
 .data-table td.num {
@@ -323,18 +527,19 @@
   display: flex;
   align-items: center;
   gap: var(--space-2);
-  padding: var(--space-2) var(--space-3);
-  border-bottom: 1px solid var(--border);
+  padding: var(--space-3) var(--card-padding);
 }
 
 .table-controls input,
 .table-controls select {
   min-height: 44px;
-  padding: 0 var(--space-2);
-  background: var(--surface);
+  padding: 0 var(--space-3);
+  background: var(--surface-sunken);
   color: var(--text);
   border: 1px solid var(--border);
+  border-radius: var(--radius-sm);
   font: inherit;
+  transition: var(--transition);
 }
 
 .table-controls input:focus-visible,
@@ -347,7 +552,7 @@
   align-items: center;
   justify-content: flex-end;
   gap: var(--space-3);
-  padding: var(--space-2) var(--space-3);
+  padding: var(--space-3) var(--card-padding);
   border-top: 1px solid var(--border);
   font-size: var(--fs-dense);
   color: var(--text-secondary);
@@ -355,14 +560,17 @@
 
 .pagination button {
   min-height: 44px;
-  padding: 0 var(--space-3);
+  padding: 0 var(--space-4);
   color: var(--text-secondary);
   border: 1px solid var(--border);
+  border-radius: var(--radius-pill);
+  transition: var(--transition);
 }
 
 .pagination button:hover:not([disabled]) {
   color: var(--text);
   border-color: var(--border-strong);
+  background: var(--overlay-hover);
 }
 
 .pagination button[disabled] {
@@ -377,6 +585,7 @@
   align-items: center;
   gap: var(--space-1);
   padding: 0 var(--space-2);
+  border-radius: var(--radius-pill);
   font-size: var(--fs-label);
   letter-spacing: var(--tr-label);
   border: 1px solid var(--border);
@@ -419,16 +628,35 @@
 
 .feed-item {
   display: flex;
-  align-items: baseline;
+  align-items: center;
   gap: var(--space-3);
-  padding: var(--space-2) 0;
-  border-bottom: 1px solid var(--border);
+  padding: var(--space-2) var(--card-padding);
   font-size: var(--fs-dense);
+  border-top: 1px solid var(--border);
+  transition: background var(--transition);
 }
 
-.feed-item:last-child {
-  border-bottom: 0;
+.feed-item:first-child {
+  border-top: 0;
 }
+
+.feed-item:hover {
+  background: var(--overlay-hover);
+}
+
+/* A dot is a second channel for the row type, not the only one - the word
+   is right next to it (spec 4.5). */
+.feed-dot {
+  flex: 0 0 auto;
+  width: 8px;
+  height: 8px;
+  border-radius: var(--radius-pill);
+  background: var(--accent);
+}
+
+.feed-item[data-type="delete"] .feed-dot { background: var(--danger); }
+.feed-item[data-type="achievement"] .feed-dot { background: var(--warning); }
+.feed-item[data-type="question"] .feed-dot { background: var(--accent-2); }
 
 .feed-time {
   flex: 0 0 auto;
@@ -477,7 +705,7 @@
     order: 2;
     position: sticky;
     bottom: 0;
-    background: var(--bg);
+    background: var(--surface);
     border-right: 0;
     border-top: 1px solid var(--border);
     flex-direction: row;
@@ -508,13 +736,17 @@
   .nav-item {
     flex: 1;
     justify-content: center;
-    border-left: 0;
-    border-top: 2px solid transparent;
+    border-radius: 0;
   }
 
-  .nav-item[aria-current="page"] {
-    border-left-color: transparent;
-    border-top-color: var(--accent);
+  /* The 3px rail marker reads as a left edge; on a bottom bar the same
+     marker has to sit along the top edge of the item instead. */
+  .nav-item[aria-current="page"]::before {
+    left: 50%;
+    top: 0;
+    transform: translateX(-50%);
+    width: 18px;
+    height: 3px;
   }
 
   .app-main {
@@ -523,15 +755,7 @@
   }
 
   .kpi-strip {
-    grid-template-columns: repeat(2, 1fr);
-  }
-
-  .kpi:nth-child(3) {
-    border-left: 0;
-  }
-
-  .kpi:nth-child(n + 3) {
-    border-top: 1px solid var(--border);
+    grid-template-columns: repeat(2, minmax(0, 1fr));
   }
 
   .panel-grid {
@@ -548,7 +772,8 @@
   width: auto;              /* base.css sets table { width: 100% }; a fixed-cell
                                grid must not stretch, or the slack lands in the
                                label column and shunts the grid to the right */
-  border-collapse: collapse;
+  border-collapse: separate;
+  border-spacing: 2px;
   font-size: var(--fs-label);
 }
 
@@ -569,7 +794,7 @@
   width: 14px;
   height: 14px;
   padding: 0;
-  border: 1px solid var(--bg);
+  border-radius: var(--radius-xs);
   background: var(--surface-sunken);
   overflow: hidden;   /* the visually-hidden count span is position: absolute,
                           but table cells otherwise let content stretch their

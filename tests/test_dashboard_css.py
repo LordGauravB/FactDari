@@ -38,24 +38,45 @@ def test_no_literal_rgb_colours(name):
 
 
 @pytest.mark.parametrize("name", SHEETS)
-def test_no_shadows(name):
+def test_shadows_come_only_from_tokens(name):
+    """Soft Depth uses elevation, but a shadow written inline here would be
+    the same colour in both themes - and a light-mode drop shadow over a
+    near-black card is a grey smudge."""
     src = _strip_comments(_src(name))
     bad = [m.strip() for m in re.findall(r"box-shadow\s*:\s*([^;}]+)", src)
-           if m.strip() not in ("none", "var(--shadow)")]
-    assert bad == [], f"{name} declares shadows: {bad}"
+           if m.strip() != "none" and not re.fullmatch(r"var\(--shadow-[a-z0-9-]+\)", m.strip())]
+    assert bad == [], f"{name} declares a hand-written shadow: {bad}"
+
+
+# Derived from tokens.json rather than hardcoded, so adding a radius token
+# does not silently widen what this test permits without anyone noticing.
+RADIUS_TOKENS = tuple(
+    f"var(--{name.replace('_', '-')})"
+    for name in bt.load_tokens()["spacing"]
+    if name == "radius" or name.startswith("radius_")
+)
 
 
 @pytest.mark.parametrize("name", SHEETS)
-def test_no_nonzero_radius(name):
+def test_radius_comes_only_from_tokens(name):
+    """Three radii, defined once. A hand-written 12px here is how a card and
+    the panel inside it end up rounded by different amounts."""
     src = _strip_comments(_src(name))
-    bad = [m.strip() for m in re.findall(r"border-radius\s*:\s*([^;}]+)", src)
-           if m.strip() not in ("0", "var(--radius)")]
-    assert bad == [], f"{name} declares a non-zero radius: {bad}"
+    bad = []
+    for decl in re.findall(r"border-radius\s*:\s*([^;}]+)", src):
+        parts = decl.strip().split()
+        if any(p != "0" and p not in RADIUS_TOKENS for p in parts):
+            bad.append(decl.strip())
+    assert bad == [], f"{name} declares a hand-written radius: {bad}"
 
 
 @pytest.mark.parametrize("name", SHEETS)
-def test_no_gradients(name):
-    assert "gradient(" not in _strip_comments(_src(name)), f"{name} uses a gradient"
+def test_gradients_come_only_from_tokens(name):
+    """A literal gradient here would hardcode two colours outside tokens.json
+    and stay the same in both themes."""
+    src = _strip_comments(_src(name))
+    found = re.findall(r"(?:linear|radial|conic)-gradient\s*\(", src)
+    assert found == [], f"{name} writes a literal gradient: {found}"
 
 
 @pytest.mark.parametrize("name", SHEETS)

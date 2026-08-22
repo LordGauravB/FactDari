@@ -326,6 +326,42 @@ def today_data():
           AND f.CreatedBy = ? AND c.CreatedBy = ? AND c.IsActive = 1
     """, (profile_id, profile_id, profile_id))
 
+    # Lifetime totals. The Today view leads on these because the short-window
+    # figures above are legitimately zero on a day with no reviews yet, and a
+    # header of three zeroes reads as "nothing here" rather than "not today".
+    # Scoped by CreatedBy like every other Facts query (see calculate_review_streak).
+    totals = one("""
+        SELECT COUNT(*) as TotalFacts
+        FROM Facts f
+        INNER JOIN Categories c ON c.CategoryID = f.CategoryID
+        WHERE f.CreatedBy = ? AND c.CreatedBy = ? AND c.IsActive = 1
+    """, (profile_id, profile_id))
+
+    # Deliberately NOT filtered on rl.FactID IS NOT NULL: this is an aggregate
+    # total, and a review of a fact later deleted still happened. See the
+    # deleted-fact policy in CLAUDE.md - ranking tables filter, totals do not.
+    review_total = one("""
+        SELECT COUNT(*) as TotalReviews
+        FROM FactLogs rl
+        JOIN ReviewSessions rs ON rs.SessionID = rl.SessionID
+        WHERE (rl.Action IS NULL OR rl.Action = 'view')
+          AND COALESCE(rl.TimedOut, 0) = 0
+          AND rs.ProfileID = ?
+    """, (profile_id,))
+
+    # Whole-collection shape, for the Today view's Collection panel. Sorted
+    # descending and read as a share of TotalFacts above, so the six-colour
+    # ramp cap still holds: the client draws the top six and folds the rest
+    # into a single remainder segment rather than inventing a seventh colour.
+    collection_rows = fetch_query("""
+        SELECT c.CategoryName, COUNT(*) as Facts
+        FROM Facts f
+        INNER JOIN Categories c ON c.CategoryID = f.CategoryID
+        WHERE f.CreatedBy = ? AND c.CreatedBy = ? AND c.IsActive = 1
+        GROUP BY c.CategoryName
+        ORDER BY COUNT(*) DESC
+    """, (profile_id, profile_id)) or []
+
     activity_rows = fetch_query("""
         SELECT CONVERT(varchar, rl.ReviewDate, 23) as Date, COUNT(*) as Reviews
         FROM FactLogs rl
@@ -387,6 +423,8 @@ def today_data():
             'longestStreak': int(review_streak.get('longest_streak', 0) or 0),
             'viewedToday': int((viewed_today or {}).get('ViewedTodayCount', 0) or 0),
             'known': int((known or {}).get('KnownCount', 0) or 0),
+            'totalFacts': int((totals or {}).get('TotalFacts', 0) or 0),
+            'totalReviews': int((review_total or {}).get('TotalReviews', 0) or 0),
             'level': level,
             'xp': xp,
             'xpIntoLevel': xp_into,
@@ -399,6 +437,10 @@ def today_data():
                 'category': r.get('CategoryName'),
                 'countdown': int(r.get('QuestionsRefreshCountdown') or 0),
             } for r in due
+        ],
+        'collection': [
+            {'category': r.get('CategoryName'), 'facts': int(r.get('Facts') or 0)}
+            for r in collection_rows
         ],
         'categoriesToday': [
             {'category': r.get('CategoryName'), 'count': int(r.get('ViewedCount') or 0)}

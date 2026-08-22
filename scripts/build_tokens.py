@@ -77,9 +77,11 @@ def _css_name(token):
     return token.replace("_", "-")
 
 
-def _palette_block(palette, categorical, indent="  "):
+def _palette_block(palette, categorical, elevation=None, indent="  "):
     lines = [f"{indent}--{_css_name(k)}: {v};" for k, v in palette.items()]
     lines += [f"{indent}--cat-{i}: {c};" for i, c in enumerate(categorical, start=1)]
+    if elevation:
+        lines += [f"{indent}--{_css_name(k)}: {v};" for k, v in elevation.items()]
     return "\n".join(lines)
 
 
@@ -104,10 +106,17 @@ def _static_block(tokens, indent="  "):
 def render_css(tokens=None):
     """Return the full tokens.css text."""
     tokens = tokens or load_tokens()
-    light = _palette_block(tokens["palette"]["light"], tokens["categorical"]["light"])
-    dark = _palette_block(tokens["palette"]["dark"], tokens["categorical"]["dark"])
+    light = _palette_block(
+        tokens["palette"]["light"], tokens["categorical"]["light"],
+        tokens["elevation"]["light"],
+    )
+    dark = _palette_block(
+        tokens["palette"]["dark"], tokens["categorical"]["dark"],
+        tokens["elevation"]["dark"],
+    )
     dark_indented = _palette_block(
-        tokens["palette"]["dark"], tokens["categorical"]["dark"], indent="    "
+        tokens["palette"]["dark"], tokens["categorical"]["dark"],
+        tokens["elevation"]["dark"], indent="    ",
     )
     static = _static_block(tokens)
     # color-scheme is a normal CSS declaration, not a custom property, so it
@@ -152,6 +161,8 @@ def render_css(tokens=None):
         "@media (prefers-reduced-motion: reduce) {\n"
         "  :root {\n"
         "    --transition: none;\n"
+        "    --transition-slow: none;\n"
+        "    --stagger-step: 0ms;\n"
         "  }\n"
         "}\n"
     )
@@ -164,6 +175,8 @@ def render_python(tokens=None):
     for name, value in (
         ("LIGHT", tokens["palette"]["light"]),
         ("DARK", tokens["palette"]["dark"]),
+        ("ELEVATION_LIGHT", tokens["elevation"]["light"]),
+        ("ELEVATION_DARK", tokens["elevation"]["dark"]),
         ("CATEGORICAL_LIGHT", tokens["categorical"]["light"]),
         ("CATEGORICAL_DARK", tokens["categorical"]["dark"]),
         ("TYPE_SCALE", tokens["type_scale"]),

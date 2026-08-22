@@ -1,8 +1,10 @@
 import { fetchJson } from '../api.js';
-import { formatDate, formatDateTime, escapeHtml, formatCurrency } from '../format.js';
+import { formatDate, formatDateTime, formatCurrency, formatNumber } from '../format.js';
 import { registerChart, token } from '../charts.js';
 import { chartFrame, setChartFallback } from '../chart-frame.js';
 import { renderTable, sortRows } from '../table.js';
+import { kpiTile, renderKpiStrip } from '../kpi.js';
+import { animateIn } from '../motion.js';
 
 let currentRange = '30d';
 
@@ -52,22 +54,20 @@ const RECENT_COLUMNS = [
 ];
 
 function renderAiKpis(kpis) {
-  const host = document.getElementById('ai-kpis');
-  if (!host) return;
-  const tiles = [
-    ['Total cost', formatCurrency(kpis.totalCost), ''],
-    ['Total tokens', String(kpis.totalTokens), ''],
-    ['Calls', kpis.calls, kpis.successRate === null || kpis.successRate === undefined
-      ? '' : kpis.successRate + '% success'],
-    ['Avg latency', kpis.avgLatencyMs === null || kpis.avgLatencyMs === undefined
-      ? '—' : Math.round(kpis.avgLatencyMs) + ' ms', ''],
-  ];
-  host.innerHTML = tiles.map(([label, value, delta]) =>
-    '<div class="kpi">' +
-    '<div class="kpi-label">' + escapeHtml(label) + '</div>' +
-    '<div class="kpi-value">' + escapeHtml(String(value)) + '</div>' +
-    (delta ? '<div class="kpi-delta">' + escapeHtml(delta) + '</div>' : '') +
-    '</div>').join('');
+  const hasLatency = kpis.avgLatencyMs !== null && kpis.avgLatencyMs !== undefined;
+  renderKpiStrip('ai-kpis', [
+    // Cost is NOT tweened: formatCurrency renders four decimals, and a
+    // count-up over a fraction of a penny is noise pretending to be motion.
+    { label: 'Total cost', value: formatCurrency(kpis.totalCost) },
+    { label: 'Total tokens', value: formatNumber(kpis.totalTokens),
+      count: Number(kpis.totalTokens) },
+    { label: 'Calls', value: formatNumber(kpis.calls),
+      count: Number(kpis.calls),
+      delta: kpis.successRate === null || kpis.successRate === undefined
+        ? '' : kpis.successRate + '% success' },
+    { label: 'Avg latency', value: hasLatency ? Math.round(kpis.avgLatencyMs) + ' ms' : '—',
+      count: hasLatency ? Math.round(kpis.avgLatencyMs) : null, countSuffix: ' ms' },
+  ]);
 }
 
 function renderCostChart(rows) {
@@ -204,12 +204,8 @@ function renderLatencyPanel(latency, providers) {
   const samples = latency.samples + ' sample' + (latency.samples === 1 ? '' : 's');
   host.innerHTML =
     '<div class="kpi-strip">' +
-    '<div class="kpi"><div class="kpi-label">Average latency</div>' +
-    '<div class="kpi-value">' + escapeHtml(avg) + '</div>' +
-    '<div class="kpi-delta">' + escapeHtml(samples) + '</div></div>' +
-    '<div class="kpi"><div class="kpi-label">p95 latency</div>' +
-    '<div class="kpi-value">' + escapeHtml(p95) + '</div>' +
-    '<div class="kpi-delta">' + escapeHtml(samples) + '</div></div>' +
+    kpiTile({ label: 'Average latency', value: avg, delta: samples, lead: true }) +
+    kpiTile({ label: 'p95 latency', value: p95, delta: samples }) +
     '</div>' +
     '<div id="ai-providers"></div>';
   currentProviders = providers;
@@ -253,6 +249,7 @@ export async function renderAi(range) {
   renderCategoryTable(data.byCategory);
   renderLatencyPanel(data.latency, data.byProvider);
   renderRecentTable(data.recent);
+  animateIn(document.getElementById('view-ai'));
   return data;
 }
 

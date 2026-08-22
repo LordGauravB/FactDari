@@ -1,5 +1,7 @@
 // Chart styling is read from the CSS custom properties at paint time, so a
 // theme change restyles every chart without duplicating the palette here.
+import { chartAnimation } from './motion.js';
+
 export const CATEGORICAL_CAP = 6;
 
 export function token(name) {
@@ -72,7 +74,10 @@ export function applyChartDefaults() {
   Chart.defaults.borderColor = token('border');
   Chart.defaults.font.family = token('font-ui');
   Chart.defaults.font.size = 12;
-  Chart.defaults.animation = false;
+  // Charts draw themselves in alongside the DOM reveal. chartAnimation()
+  // returns false under prefers-reduced-motion, so this is the same switch
+  // the rest of the page obeys rather than a second, divergent one.
+  Chart.defaults.animation = chartAnimation();
   Chart.defaults.plugins.legend.labels.color = token('text-secondary');
   Chart.defaults.plugins.legend.labels.boxHeight = 8;
   Chart.defaults.plugins.legend.labels.boxWidth = 8;
@@ -81,8 +86,14 @@ export function applyChartDefaults() {
   Chart.defaults.plugins.tooltip.bodyColor = token('text-secondary');
   Chart.defaults.plugins.tooltip.borderColor = token('border-strong');
   Chart.defaults.plugins.tooltip.borderWidth = 1;
-  Chart.defaults.plugins.tooltip.cornerRadius = 0;
-  Chart.defaults.elements.bar.borderRadius = 0;
-  Chart.defaults.elements.point.radius = 2;
-  Chart.defaults.elements.line.tension = 0;
+  Chart.defaults.plugins.tooltip.cornerRadius = parseInt(token('radius-sm'), 10) || 0;
+  Chart.defaults.plugins.tooltip.padding = 10;
+  // Rounded caps on bars, a slight curve on lines: the chart has to belong to
+  // the same family as the cards around it.
+  Chart.defaults.elements.bar.borderRadius = 6;
+  Chart.defaults.elements.bar.borderSkipped = 'bottom';
+  Chart.defaults.elements.point.radius = 0;
+  Chart.defaults.elements.point.hoverRadius = 5;
+  Chart.defaults.elements.line.tension = 0.35;
+  Chart.defaults.elements.line.borderWidth = 2;
 }

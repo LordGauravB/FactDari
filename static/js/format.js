@@ -41,3 +41,18 @@ export function escapeHtml(value) {
     .replace(/"/g, '&quot;')
     .replace(/'/g, '&#39;');
 }
+
+// Thousands grouping, pinned to en-GB like every other formatter here.
+//
+// This exists so no module has to reach for toLocaleString directly: the bare
+// call takes the BROWSER's locale, which is exactly how en-US formatting
+// leaked into a UK-format UI before. tests/test_dashboard_js.py bans the bare
+// API across every module, and this is the single sanctioned exception.
+export function formatNumber(value, decimals = 0) {
+  const n = Number(value);
+  if (!Number.isFinite(n)) return '—';
+  return n.toLocaleString('en-GB', {
+    minimumFractionDigits: decimals,
+    maximumFractionDigits: decimals,
+  });
+}

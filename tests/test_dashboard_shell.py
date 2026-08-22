@@ -129,7 +129,7 @@ def test_old_bundle_is_gone():
 def test_today_view_has_its_panel_containers():
     src = _template()
     for container in ("today-kpis", "today-activity", "today-feed",
-                      "today-due", "today-categories"):
+                      "today-due", "today-collection"):
         assert f'id="{container}"' in src, f"missing container: {container}"
 
 

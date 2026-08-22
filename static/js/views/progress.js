@@ -1,8 +1,10 @@
 import { fetchJson } from '../api.js';
-import { formatDate, formatDateTime, escapeHtml } from '../format.js';
+import { formatDate, formatDateTime, escapeHtml, formatNumber } from '../format.js';
 import { registerChart, token } from '../charts.js';
 import { chartFrame, setChartFallback } from '../chart-frame.js';
 import { renderTable, sortRows } from '../table.js';
+import { renderKpiStrip } from '../kpi.js';
+import { animateIn } from '../motion.js';
 
 let currentRange = '30d';
 let categoriesSort = { key: 'facts', dir: 'desc' };
@@ -19,21 +21,19 @@ const CATEGORY_COLUMNS = [
 ];
 
 function renderProgressKpis(data) {
-  const host = document.getElementById('progress-kpis');
-  if (!host) return;
   const v = data.velocity.medianDays;
-  const tiles = [
-    ['Review streak', data.streak.current, 'best ' + data.streak.longest],
-    ['Known', data.categories.reduce((s, c) => s + c.known, 0), ''],
-    ['Median days to know', v === null ? '—' : v, data.velocity.count + ' facts'],
-    ['Achievements', data.achievements.unlocked + ' / ' + data.achievements.total, ''],
-  ];
-  host.innerHTML = tiles.map(([label, value, delta]) =>
-    '<div class="kpi">' +
-    '<div class="kpi-label">' + escapeHtml(label) + '</div>' +
-    '<div class="kpi-value">' + escapeHtml(String(value)) + '</div>' +
-    (delta ? '<div class="kpi-delta">' + escapeHtml(delta) + '</div>' : '') +
-    '</div>').join('');
+  const known = data.categories.reduce((s, c) => s + c.known, 0);
+  renderKpiStrip('progress-kpis', [
+    { label: 'Known', value: formatNumber(known), count: known,
+      delta: data.categories.length + ' categories' },
+    { label: 'Best streak', value: data.streak.longest, count: data.streak.longest,
+      delta: 'current ' + data.streak.current },
+    { label: 'Median days to know', value: v === null ? '—' : v,
+      count: v === null ? null : v, delta: data.velocity.count + ' facts' },
+    { label: 'Achievements', value: data.achievements.unlocked,
+      count: data.achievements.unlocked,
+      delta: 'of ' + data.achievements.total + ' unlocked' },
+  ]);
 }
 
 function renderAchievements(ach) {
@@ -41,7 +41,8 @@ function renderAchievements(ach) {
   if (!host) return;
   const recent = ach.recent.length
     ? '<div class="feed">' + ach.recent.map((a) =>
-        '<div class="feed-item" data-type="achievement">' +
+        '<div class="feed-item" data-reveal data-type="achievement">' +
+        '<span class="feed-dot" aria-hidden="true"></span>' +
         '<span class="feed-time">' + escapeHtml(formatDateTime(a.at)) + '</span>' +
         '<span class="feed-type">unlocked</span>' +
         '<span class="feed-title">' + escapeHtml(a.name || '') + '</span>' +
@@ -198,6 +199,7 @@ export async function renderProgress(range) {
   renderCategoriesTable(data.categories);
   renderHeatmap(data.heatmap);
   renderAchievements(data.achievements);
+  animateIn(document.getElementById('view-progress'));
   return data;
 }
 

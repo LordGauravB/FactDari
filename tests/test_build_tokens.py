@@ -92,10 +92,30 @@ def test_categorical_ramps_are_emitted():
         assert f"--cat-{i}: {colour};" in css
 
 
-def test_radius_and_shadow_are_flat():
+def test_radius_and_elevation_reach_the_stylesheet():
     css = bt.render_css()
-    assert "--radius: 0;" in css
-    assert "--shadow: none;" in css
+    assert f"--radius: {TOKENS['spacing']['radius']};" in css
+    assert f"--radius-pill: {TOKENS['spacing']['radius_pill']};" in css
+    assert "--shadow: none;" not in css, (
+        "a flat --shadow would silently revert Soft Depth"
+    )
+
+
+def test_elevation_is_emitted_into_every_theme_block():
+    """A theme block that overrode colours but inherited the other theme's
+    shadows would paint light-mode drop shadows over a dark card."""
+    css = bt.render_css()
+    blocks = {
+        "system-dark": css.split(':root:not([data-theme="light"]) {', 1)[1].split("}", 1)[0],
+        "explicit-dark": css.split(':root[data-theme="dark"] {', 1)[1].split("}", 1)[0],
+        "explicit-light": css.split(':root[data-theme="light"] {', 1)[1].split("}", 1)[0],
+    }
+    for label, block in blocks.items():
+        theme = "light" if label.endswith("light") else "dark"
+        for name, value in TOKENS["elevation"][theme].items():
+            assert f"--{name.replace('_', '-')}: {value};" in block, (
+                f"{label} block is missing elevation token {name}"
+            )
 
 
 def test_type_scale_is_emitted():
