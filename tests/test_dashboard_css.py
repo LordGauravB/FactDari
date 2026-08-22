@@ -107,6 +107,7 @@ REQUIRED_CLASSES = (
     "page-header", "range-selector", "kpi-strip", "kpi",
     "panel", "panel-head", "panel-body",
     "data-table", "badge", "empty-state", "icon", "table-scroll",
+    "app-actions", "action-btn",
 )
 
 
@@ -171,4 +172,15 @@ def test_table_scroll_region_uses_max_height_not_height():
 def test_old_stylesheet_is_gone():
     assert not os.path.exists(os.path.join(CSS_DIR, "analytics.css")), (
         "analytics.css is superseded by base.css + components.css"
+    )
+
+
+def test_brand_is_not_display_none_on_narrow_screens():
+    """display:none removes the document's only <h1> from the a11y tree."""
+    src = _strip_comments(_src("components.css"))
+    media = src[src.index("@media (max-width: 900px)"):]
+    brand = re.search(r"\.sidebar-brand[^{]*\{([^}]*)\}", media)
+    assert brand, ".sidebar-brand has no narrow-screen rule"
+    assert "display: none" not in brand.group(1), (
+        "use .visually-hidden technique, not display:none, so the h1 survives"
     )
