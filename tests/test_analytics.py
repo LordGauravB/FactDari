@@ -845,10 +845,13 @@ class TestExploreFactsEndpoint:
         captured = self._spy(f'/api/explore/facts?sort={payload_attack}')
         for query, _ in captured:
             assert 'DROP TABLE' not in query.upper(), "raw sort reached the SQL"
-        ordered = [q for q, _ in captured if 'ORDER BY' in q.upper()]
-        assert ordered, "no ordered query ran"
-        assert any(frag in ordered[-1] for frag in a.FACT_SORTS.values()), (
-            "ORDER BY must use one of the allowlisted fragments"
+        facts_queries = [q for q, _ in captured if 'OFFSET' in q.upper()]
+        assert facts_queries, "no paginated facts query ran"
+        # Extract the ORDER BY clause to check only that part (not SELECT columns)
+        order_by_start = facts_queries[-1].upper().find('ORDER BY')
+        order_by_clause = facts_queries[-1][order_by_start:] if order_by_start >= 0 else ""
+        assert any(frag in order_by_clause for frag in a.FACT_SORTS.values()), (
+            "ORDER BY must use an allowlisted fragment"
         )
 
     def test_negative_page_never_reaches_sql_as_a_negative_offset(self):
