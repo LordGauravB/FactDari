@@ -194,3 +194,19 @@ def test_today_view_registers_its_chart():
     assert "registerChart" in src, (
         "a chart that is not registered will not restyle on a theme change"
     )
+
+
+def test_single_colour_datasets_follow_the_theme():
+    """A resolved hex is theme-specific; restyle must re-resolve from the token.
+
+    Without this a light-theme page paints bars in the dark accent - 3.2:1
+    on white instead of 5.7:1.
+    """
+    charts_src = _strip_comments(_src("charts.js"))
+    assert "factdariToken" in charts_src, (
+        "restyleAllCharts must re-resolve single-colour fills from their token"
+    )
+    today_src = _strip_comments(_src("views/today.js"))
+    assert "factdariToken" in today_src, (
+        "datasets must record which token they were painted from"
+    )

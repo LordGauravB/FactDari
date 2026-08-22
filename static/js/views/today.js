@@ -38,6 +38,10 @@ function renderActivity(activity) {
         label: 'Reviews',
         data: activity.map((d) => d.reviews),
         backgroundColor: token('accent'),
+        // Records WHICH token this came from so restyleAllCharts can
+        // re-resolve it after a theme change - the resolved hex is
+        // theme-specific and goes stale the moment the theme flips.
+        factdariToken: 'accent',
       }],
     },
     options: {

@@ -43,6 +43,8 @@ export function restyleAllCharts() {
       (chart.data.datasets || []).forEach((set) => {
         if (Array.isArray(set.backgroundColor)) {
           set.backgroundColor = categoricalRamp(set.backgroundColor.length);
+        } else if (set.factdariToken) {
+          set.backgroundColor = token(set.factdariToken);
         }
       });
       chart.update('none');
