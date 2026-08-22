@@ -2183,7 +2183,7 @@ def explore_sessions():
         LEFT JOIN FactLogs rl ON s.SessionID = rl.SessionID
             AND (rl.Action IS NULL OR rl.Action = 'view')
             AND COALESCE(rl.TimedOut, 0) = 0
-        WHERE s.DurationSeconds IS NOT NULL AND s.DurationSeconds > 0
+        WHERE s.DurationSeconds IS NOT NULL
           AND s.ProfileID = ?
         GROUP BY s.SessionID, s.StartTime, s.DurationSeconds, s.TimedOut
         ORDER BY s.StartTime DESC

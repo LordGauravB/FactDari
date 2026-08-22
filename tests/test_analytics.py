@@ -960,6 +960,33 @@ class TestExploreSessionsEndpoint:
         payload = self._payload([])
         assert payload['rows'] == []
 
+    def test_sessions_do_not_filter_out_zero_duration(self):
+        """A timed-out session can have DurationSeconds = 0 (factdari.py's
+        end_active_session computes duration from the last-activity marker,
+        which can equal the session start, or falls back to 0 on an
+        exception) - and that is precisely what the TimedOut column exists
+        to show. Filtering on DurationSeconds > 0 would silently drop it.
+
+        Sliced to the WHERE...GROUP BY span specifically: the CASE expression
+        that guards FactsPerMinute legitimately contains the literal text
+        'DurationSeconds > 0' (and sits in the SELECT list, before WHERE in
+        the query text) - a bare substring check anywhere in the function, or
+        a split on 'CASE' taken before WHERE even appears, would either always
+        find that unrelated text or never see the WHERE clause at all.
+        """
+        import io, os
+        root = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+        src = io.open(os.path.join(root, 'analytics_factdari.py'), encoding='utf-8').read()
+        start = src.index('def explore_sessions')
+        end = src.index('\n@app.route', start + 10)
+        block = src[start:end]
+        where_start = block.index('WHERE s.DurationSeconds')
+        where_end = block.index('GROUP BY', where_start)
+        where_clause = block[where_start:where_end]
+        assert 'DurationSeconds > 0' not in where_clause, (
+            "the WHERE clause must not exclude zero-duration sessions"
+        )
+
 
 class TestExploreTimingEndpoint:
     def _payload(self, side_effect=None):
@@ -1051,22 +1078,29 @@ class TestExploreTimingEndpoint:
         ]
 
     def test_category_query_filters_timed_out_and_active_categories(self):
+        """Bounded to explore_timing itself: `COALESCE(rl.TimedOut, 0) = 0`
+        also appears downstream in calculate_review_streak, so an unbounded
+        slice to end-of-file would let that unrelated occurrence satisfy the
+        assertion even if explore_timing's own filter were deleted."""
         import io, os
         root = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
         src = io.open(os.path.join(root, 'analytics_factdari.py'), encoding='utf-8').read()
         start = src.index('def explore_timing')
-        block = src[start:len(src)]
+        end = src.index('\ndef calculate_review_streak', start + 10)
+        block = src[start:end]
         assert "COALESCE(rl.TimedOut, 0) = 0" in block
         assert "c.IsActive = 1" in block
 
     def test_questions_uses_the_real_generated_at_column(self):
         """Questions has no CreatedDate column - GeneratedAt is the actual
-        creation timestamp (schema_definitions.md / factdari_setup.sql)."""
+        creation timestamp (schema_definitions.md / factdari_setup.sql).
+        Bounded to explore_timing itself, same reasoning as the test above."""
         import io, os
         root = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
         src = io.open(os.path.join(root, 'analytics_factdari.py'), encoding='utf-8').read()
         start = src.index('def explore_timing')
-        block = src[start:len(src)]
+        end = src.index('\ndef calculate_review_streak', start + 10)
+        block = src[start:end]
         assert 'GeneratedAt' in block
         assert 'CreatedDate' not in block
 

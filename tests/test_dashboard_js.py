@@ -613,6 +613,19 @@ def test_timing_chart_caps_at_six_categories_and_notes_the_cap():
     )
 
 
+def test_timing_chart_bar_labels_carry_their_sample_size():
+    """Fix round 1, finding 3: a category with 9 observations must not
+    visually outrank one with hundreds just because its average happens to
+    be higher. Filtering low-sample categories out is worse (a reader cannot
+    tell 'excluded' from 'doesn't exist'), so the sample size rides on the
+    bar label itself, not just the hidden fallback table."""
+    src = _strip_comments(_src("views/explore.js"))
+    block = _fn_block(src, "function renderTimingChart")
+    assert re.search(r"c\.category\s*\+\s*['\"]\s*\(n=['\"]\s*\+\s*c\.samples", block), (
+        "each bar's label must include its sample count as '(n=X)'"
+    )
+
+
 def test_timing_chart_dataset_carries_factdari_token():
     """A single-colour dataset must carry factdariToken so a theme change
     restyles it (charts.js's restyleAllCharts only rewrites tokened sets)."""

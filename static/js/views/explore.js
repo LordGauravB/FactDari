@@ -182,22 +182,32 @@ function renderTimingChart(categories) {
   // rows - the rest are sorted out, not hidden behind a scrollbar.
   const top = categories.slice(0, CATEGORICAL_CAP);
   const hiddenCount = categories.length - top.length;
+  // A category with 9 observations must not visually outrank one with
+  // hundreds just because its average happens to be higher - the sample
+  // size is never filtered on (dropping categories below a threshold would
+  // make "excluded" indistinguishable from "doesn't exist"), so instead it
+  // rides along on every label the number appears on: the bar itself, the
+  // chart's accessible name, and the panel note.
+  const capNote = hiddenCount > 0
+    ? 'Showing the top ' + top.length + ' of ' + categories.length +
+      ' categories by average reading time; the remaining ' + hiddenCount +
+      ' are not shown. '
+    : '';
   host.innerHTML = chartFrame({
     id: 'explore-timing-chart',
-    label: 'Average review time by category, in seconds',
+    label: 'Average review time by category, in seconds, each bar labelled ' +
+      'with its sample size (n)',
     height: 220,
-  }) + (hiddenCount > 0
-    ? '<p class="panel-note">Showing the top ' + top.length + ' of ' + categories.length +
-      ' categories by average reading time; the remaining ' + hiddenCount +
-      ' are not shown.</p>'
-    : '');
+  }) + '<p class="panel-note">' + capNote +
+    'Each bar is labelled with its sample size (n) - an average over a ' +
+    'handful of reviews is not as reliable as one over hundreds.</p>';
   const canvas = document.getElementById('explore-timing-chart');
   const existing = Chart.getChart(canvas);
   if (existing) existing.destroy();
   const chart = new Chart(canvas, {
     type: 'bar',
     data: {
-      labels: top.map((c) => c.category),
+      labels: top.map((c) => c.category + ' (n=' + c.samples + ')'),
       datasets: [{ label: 'Avg seconds', data: top.map((c) => c.avgSeconds),
                    backgroundColor: token('accent'), factdariToken: 'accent' }],
     },
