@@ -1,6 +1,7 @@
 import { fetchJson } from '../api.js';
 import { registerChart, token } from '../charts.js';
 import { escapeHtml, formatDate, formatDateTime } from '../format.js';
+import { renderTable } from '../table.js';
 
 let cache = null;
 
@@ -48,27 +49,6 @@ function renderFeed(feed) {
     '<span class="feed-detail">' + escapeHtml(e.detail || '') + '</span>' +
     '</div>'
   ).join('');
-}
-
-function renderSimpleTable(hostId, rows, columns, emptyText) {
-  const host = document.getElementById(hostId);
-  if (!host) return;
-  if (!rows.length) {
-    host.innerHTML = '<p class="empty-state">' + escapeHtml(emptyText) + '</p>';
-    return;
-  }
-  const head = columns.map((c) =>
-    '<th' + (c.numeric ? ' class="num"' : '') + '>' + escapeHtml(c.label) + '</th>'
-  ).join('');
-  const body = rows.map((r) =>
-    '<tr>' + columns.map((c) =>
-      '<td' + (c.numeric ? ' class="num"' : '') + '>' +
-      escapeHtml(String(r[c.key] === null || r[c.key] === undefined ? '' : r[c.key])) +
-      '</td>'
-    ).join('') + '</tr>'
-  ).join('');
-  host.innerHTML =
-    '<table class="data-table"><thead><tr>' + head + '</tr></thead><tbody>' + body + '</tbody></table>';
 }
 
 function renderActivityFallback(activity) {
@@ -123,15 +103,27 @@ export async function renderToday() {
   renderKpis(data.kpis);
   renderActivity(data.activity);
   renderFeed(data.feed);
-  renderSimpleTable('today-due', data.dueForRefresh, [
-    { key: 'content', label: 'Fact' },
-    { key: 'category', label: 'Category' },
-    { key: 'countdown', label: 'Countdown', numeric: true },
-  ], 'Nothing due.');
-  renderSimpleTable('today-categories', data.categoriesToday, [
-    { key: 'category', label: 'Category' },
-    { key: 'count', label: 'Facts', numeric: true },
-  ], 'Nothing reviewed today.');
+  renderTable('today-due', {
+    columns: [
+      { key: 'content', label: 'Fact' },
+      { key: 'category', label: 'Category' },
+      { key: 'countdown', label: 'Countdown', numeric: true },
+    ],
+    rows: data.dueForRefresh,
+    emptyText: 'Nothing due.',
+    sort: null,
+    page: null,
+  });
+  renderTable('today-categories', {
+    columns: [
+      { key: 'category', label: 'Category' },
+      { key: 'count', label: 'Facts', numeric: true },
+    ],
+    rows: data.categoriesToday,
+    emptyText: 'Nothing reviewed today.',
+    sort: null,
+    page: null,
+  });
   return data;
 }
 

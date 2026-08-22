@@ -9,7 +9,7 @@ REPO_ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 JS_DIR = os.path.join(REPO_ROOT, "static", "js")
 MODULES = (
     "theme.js", "charts.js", "format.js", "app.js", "api.js", "views/today.js",
-    "chart-frame.js", "views/progress.js",
+    "chart-frame.js", "views/progress.js", "table.js",
 )
 
 
@@ -330,3 +330,58 @@ def test_achievements_note_their_different_streak_basis():
     Surfacing that beats two unexplained numbers."""
     src = _strip_comments(_src("views/progress.js"))
     assert "check-in" in src.lower()
+
+
+def _fn_block(src, name):
+    """Slice one function body. Windows that spill into neighbours are how
+    five Phase 4 tests ended up unable to fail (spec 10.1)."""
+    start = src.index(name)
+    rest = src[start + len(name):]
+    nxt = rest.find("\nexport function")
+    nxt2 = rest.find("\nfunction ")
+    ends = [i for i in (nxt, nxt2) if i != -1]
+    return src[start:start + len(name) + (min(ends) if ends else len(rest))]
+
+
+def test_table_marks_sort_direction_with_aria_sort():
+    """Spec 4.4: sort state must be exposed, not implied by colour."""
+    block = _fn_block(_strip_comments(_src("table.js")), "export function renderTable")
+    assert "aria-sort" in block
+
+
+def test_table_headers_are_keyboard_sortable():
+    """Mouse-only sorting excludes keyboard users entirely."""
+    src = _strip_comments(_src("table.js"))
+    assert "keydown" in src, "sortable headers need a keydown handler"
+    assert "'Enter'" in src or '"Enter"' in src, "Enter must activate a sort"
+    assert "' '" in src or '" "' in src, "Space must activate a sort too"
+    assert "preventDefault" in src, (
+        "Space scrolls the page unless the handler prevents it"
+    )
+    assert "tabindex" in src, "a sortable th must be focusable to receive keydown"
+
+
+def test_table_escapes_every_cell():
+    """A bare `escapeHtml(` anywhere in renderTable (e.g. only on the header
+    label or the empty-state message) would satisfy a loose substring check
+    without the per-cell value ever being escaped. Require the call site
+    that wraps the computed cell value itself."""
+    block = _fn_block(_strip_comments(_src("table.js")), "export function renderTable")
+    assert re.search(r"escapeHtml\s*\(\s*shown\s*\)", block), (
+        "each cell's computed value (`shown`) must be passed through escapeHtml"
+    )
+
+
+def test_table_sets_no_fixed_height():
+    """A height on the table is what clipped four tables mid-sentence."""
+    src = _strip_comments(_src("table.js"))
+    assert not re.search(r"style=[^>]*[^-]height\s*:", src)
+
+
+def test_bespoke_table_renderers_are_gone():
+    """Spec 9.3 and 10.4: table.js REPLACES these, it does not sit beside them."""
+    for name in ("views/today.js", "views/progress.js"):
+        src = _strip_comments(_src(name))
+        assert "function renderSimpleTable" not in src, f"{name} still has renderSimpleTable"
+        assert "function renderCategoryTable" not in src, f"{name} still has renderCategoryTable"
+        assert "renderTable" in src, f"{name} must use table.js"

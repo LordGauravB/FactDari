@@ -292,6 +292,7 @@
 
 .data-table th[aria-sort] {
   cursor: pointer;
+  user-select: none;
 }
 
 .data-table th[aria-sort="ascending"],
@@ -313,6 +314,59 @@
 .data-table th[aria-sort="descending"]::after {
   content: "\25BC";           /* down triangle */
   opacity: 1;
+}
+
+/* --- Table controls --------------------------------------------------- */
+
+.table-controls {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+  padding: var(--space-2) var(--space-3);
+  border-bottom: 1px solid var(--border);
+}
+
+.table-controls input,
+.table-controls select {
+  min-height: 44px;
+  padding: 0 var(--space-2);
+  background: var(--surface);
+  color: var(--text);
+  border: 1px solid var(--border);
+  font: inherit;
+}
+
+.table-controls input:focus-visible,
+.table-controls select:focus-visible {
+  border-color: var(--accent);
+}
+
+.pagination {
+  display: flex;
+  align-items: center;
+  justify-content: flex-end;
+  gap: var(--space-3);
+  padding: var(--space-2) var(--space-3);
+  border-top: 1px solid var(--border);
+  font-size: var(--fs-dense);
+  color: var(--text-secondary);
+}
+
+.pagination button {
+  min-height: 44px;
+  padding: 0 var(--space-3);
+  color: var(--text-secondary);
+  border: 1px solid var(--border);
+}
+
+.pagination button:hover:not([disabled]) {
+  color: var(--text);
+  border-color: var(--border-strong);
+}
+
+.pagination button[disabled] {
+  opacity: 0.4;
+  cursor: not-allowed;
 }
 
 /* --- Badge ---------------------------------------------------------- */

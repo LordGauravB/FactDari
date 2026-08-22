@@ -2,8 +2,21 @@ import { fetchJson } from '../api.js';
 import { formatDate, formatDateTime, escapeHtml } from '../format.js';
 import { registerChart, token } from '../charts.js';
 import { chartFrame, setChartFallback } from '../chart-frame.js';
+import { renderTable, sortRows } from '../table.js';
 
 let currentRange = '30d';
+let categoriesSort = { key: 'facts', dir: 'desc' };
+let currentCategories = [];
+
+const CATEGORY_COLUMNS = [
+  { key: 'category', label: 'Category', sortable: true },
+  { key: 'facts', label: 'Facts', numeric: true, sortable: true },
+  { key: 'known', label: 'Known', numeric: true, sortable: true },
+  { key: 'pct', label: '%', numeric: true, sortable: true },
+  { key: 'reviews', label: 'Reviews', numeric: true, sortable: true },
+  { key: 'favourites', label: 'Favourites', numeric: true, sortable: true },
+  { key: 'questionCoverage', label: 'Questions %', numeric: true, sortable: true },
+];
 
 function renderProgressKpis(data) {
   const host = document.getElementById('progress-kpis');
@@ -129,28 +142,20 @@ function renderCategoryBar(categories) {
     top.map((c) => [c.category, c.facts]), 'Top categories by fact count');
 }
 
-function renderCategoryTable(categories) {
-  const host = document.getElementById('progress-categories');
-  if (!host) return;
-  if (!categories.length) {
-    host.innerHTML = '<p class="empty-state">No categories yet.</p>';
-    return;
-  }
-  const head = ['Category', 'Facts', 'Known', '%', 'Reviews', 'Favourites', 'Questions %'];
-  const rows = categories.map((c) =>
-    '<tr>' +
-    '<td>' + escapeHtml(c.category || '') + '</td>' +
-    '<td class="num">' + escapeHtml(String(c.facts)) + '</td>' +
-    '<td class="num">' + escapeHtml(String(c.known)) + '</td>' +
-    '<td class="num">' + escapeHtml(String(c.pct)) + '</td>' +
-    '<td class="num">' + escapeHtml(String(c.reviews)) + '</td>' +
-    '<td class="num">' + escapeHtml(String(c.favourites)) + '</td>' +
-    '<td class="num">' + escapeHtml(String(c.questionCoverage)) + '</td>' +
-    '</tr>').join('');
-  host.innerHTML =
-    '<table class="data-table"><thead><tr>' +
-    head.map((h, i) => '<th' + (i ? ' class="num"' : '') + '>' + escapeHtml(h) + '</th>').join('') +
-    '</tr></thead><tbody>' + rows + '</tbody></table>';
+function renderCategoriesTable(categories) {
+  currentCategories = categories;
+  const sorted = sortRows(categories, categoriesSort.key, categoriesSort.dir);
+  renderTable('progress-categories', {
+    columns: CATEGORY_COLUMNS,
+    rows: sorted,
+    emptyText: 'No categories yet.',
+    sort: categoriesSort,
+    onSort: (key, dir) => {
+      categoriesSort = { key, dir };
+      renderCategoriesTable(currentCategories);
+    },
+    page: null,
+  });
 }
 
 const DAYS = ['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun'];
@@ -190,7 +195,7 @@ export async function renderProgress(range) {
   renderProgressKpis(data);
   renderKnowledge(data.knowledge);
   renderCategoryBar(data.categories);
-  renderCategoryTable(data.categories);
+  renderCategoriesTable(data.categories);
   renderHeatmap(data.heatmap);
   renderAchievements(data.achievements);
   return data;
