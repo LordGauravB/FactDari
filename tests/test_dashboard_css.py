@@ -106,7 +106,7 @@ REQUIRED_CLASSES = (
     "app-shell", "sidebar", "sidebar-nav", "nav-item", "view",
     "page-header", "range-selector", "kpi-strip", "kpi",
     "panel", "panel-head", "panel-body",
-    "data-table", "badge", "empty-state", "icon",
+    "data-table", "badge", "empty-state", "icon", "table-scroll",
 )
 
 
@@ -142,3 +142,27 @@ def test_table_rows_are_not_clipped_by_a_fixed_height():
 def test_touch_targets_meet_the_minimum():
     """Spec 4.5: interactive targets >= 44px."""
     assert "44px" in _src("components.css")
+
+
+def test_table_scroll_region_is_bounded_so_sticky_headers_work():
+    """position: sticky needs a scrolling ancestor with a bounded height.
+
+    Without this the sticky rule on <th> is inert - the page scrolls, not
+    the container, and the header disappears with it.
+    """
+    src = _strip_comments(_src("components.css"))
+    block = re.search(r"\.table-scroll[^{]*\{([^}]*)\}", src)
+    assert block, ".table-scroll is not defined"
+    body = block.group(1)
+    assert "max-height" in body, ".table-scroll must bound its height"
+    assert re.search(r"overflow\s*:\s*auto", body), ".table-scroll must scroll"
+
+
+def test_table_scroll_region_uses_max_height_not_height():
+    """A hard height clips rows; max-height lets them scroll."""
+    src = _strip_comments(_src("components.css"))
+    block = re.search(r"\.table-scroll[^{]*\{([^}]*)\}", src)
+    assert block, ".table-scroll is not defined"
+    assert not re.search(r"(?<!-)\bheight\s*:", block.group(1)), (
+        ".table-scroll must use max-height, never a fixed height"
+    )

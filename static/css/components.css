@@ -209,6 +209,15 @@
 /* No fixed height anywhere: a height on this container is exactly what
    clipped four tables mid-sentence in the previous build. */
 
+/* The scroll region is bounded so the sticky header has something to
+   stick to. max-height, never height: rows scroll, they are never cut -
+   a fixed height is exactly what clipped four tables mid-sentence before. */
+
+.table-scroll {
+  max-height: 70vh;
+  overflow: auto;
+}
+
 .data-table {
   width: 100%;
   font-size: var(--fs-dense);
