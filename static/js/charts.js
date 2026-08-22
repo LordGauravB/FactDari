@@ -27,8 +27,15 @@ export function applyChartDefaults() {
   Chart.defaults.font.family = token('font-ui');
   Chart.defaults.font.size = 12;
   Chart.defaults.animation = false;
+  Chart.defaults.plugins.legend.labels.color = token('text-secondary');
   Chart.defaults.plugins.legend.labels.boxHeight = 8;
   Chart.defaults.plugins.legend.labels.boxWidth = 8;
+  Chart.defaults.plugins.tooltip.backgroundColor = token('surface');
+  Chart.defaults.plugins.tooltip.titleColor = token('text');
+  Chart.defaults.plugins.tooltip.bodyColor = token('text-secondary');
+  Chart.defaults.plugins.tooltip.borderColor = token('border-strong');
+  Chart.defaults.plugins.tooltip.borderWidth = 1;
+  Chart.defaults.plugins.tooltip.cornerRadius = 0;
   Chart.defaults.elements.bar.borderRadius = 0;
   Chart.defaults.elements.point.radius = 2;
   Chart.defaults.elements.line.tension = 0;

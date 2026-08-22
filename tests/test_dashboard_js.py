@@ -61,10 +61,12 @@ def test_exceeding_the_ramp_cap_throws_rather_than_warns():
     )
 
 
-def test_theme_has_three_states():
-    src = _src("theme.js")
-    for state in ("system", "light", "dark"):
-        assert f"'{state}'" in src or f'"{state}"' in src
+def test_theme_has_three_states_in_order():
+    src = _strip_comments(_src("theme.js"))
+    match = re.search(r"THEME_ORDER\s*=\s*\[([^\]]*)\]", src)
+    assert match, "THEME_ORDER is not defined"
+    states = re.findall(r"['\"](\w+)['\"]", match.group(1))
+    assert states == ["system", "light", "dark"], f"unexpected order: {states}"
 
 
 def test_theme_storage_is_guarded():
@@ -79,6 +81,14 @@ def test_theme_follows_the_os_when_unset():
 
 def test_charts_restyle_on_theme_change():
     assert "applyChartDefaults" in _src("charts.js")
+
+
+def test_tooltips_are_token_driven_and_square():
+    """Chart.js tooltip defaults are not theme-aware and are rounded by default."""
+    src = _src("charts.js")
+    for prop in ("backgroundColor", "titleColor", "bodyColor", "borderColor"):
+        assert f"tooltip.{prop}" in src, f"tooltip.{prop} is not set from a token"
+    assert "tooltip.cornerRadius = 0" in src
 
 
 @pytest.mark.parametrize("banned", ["toLocaleDateString", "toLocaleString", "toLocaleTimeString"])
@@ -96,6 +106,11 @@ def test_uk_date_format_is_day_first():
     """DD-MM-YYYY, not MM-DD-YYYY or ISO."""
     src = _src("format.js")
     assert "getDate" in src and "getMonth" in src and "getFullYear" in src
+
+
+def test_currency_keeps_sub_cent_precision():
+    """Per-call AI costs are fractions of a cent; 2dp would render them all as 0.00."""
+    assert "toFixed(4)" in _src("format.js")
 
 
 def test_modules_are_es_modules():

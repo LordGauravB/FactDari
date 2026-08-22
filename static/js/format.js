@@ -27,5 +27,5 @@ export function convertCurrency(amountUSD, toCurrency, rate) {
 
 export function formatCurrency(amount, currency) {
   const symbol = currency === 'GBP' ? '£' : '$';
-  return symbol + Number(amount).toFixed(2);
+  return symbol + Number(amount).toFixed(4);
 }
