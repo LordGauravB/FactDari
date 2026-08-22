@@ -3,7 +3,9 @@
 export async function fetchJson(url) {
   const response = await fetch(url, { headers: { Accept: 'application/json' } });
   if (!response.ok) {
-    throw new Error('Request failed: ' + response.status + ' ' + url);
+    const error = new Error('Request failed: ' + response.status + ' ' + url);
+    error.status = response.status;
+    throw error;
   }
   return response.json();
 }

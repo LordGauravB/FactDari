@@ -157,10 +157,19 @@ def test_sort_direction_is_not_colour_alone():
 
 
 def test_api_module_throws_on_http_error():
-    """A 500 must not resolve as though it were data."""
+    """fetch() resolves on a 500; the wrapper must not."""
     src = _strip_comments(_src("api.js"))
     assert "response.ok" in src or "res.ok" in src
-    assert re.search(r"throw\s+new\s+Error", src)
+    assert re.search(r"new\s+Error", src), "must construct an Error"
+    assert re.search(r"\bthrow\b", src), "must throw it"
+
+
+def test_api_error_carries_the_status_code():
+    """Callers need to tell a 404 from a 500 without parsing a message string."""
+    src = _strip_comments(_src("api.js"))
+    assert re.search(r"\.status\s*=\s*", src), (
+        "the thrown Error must carry .status as data, not only in its message"
+    )
 
 
 def test_api_module_has_no_hardcoded_host():
