@@ -23,7 +23,7 @@ pytest -m integration                               # DB-backed tests (needs SQL
 pytest --cov=. --cov-report=html
 ```
 
-`pytest.ini`'s `addopts` passes `--html=templates/report.html --self-contained-html`, which needs `pytest-html`. If it is not installed in the environment (it is not in `FactDari-venv` as of this writing), bare `pytest` fails with `unrecognized arguments: --html`. Either `pip install pytest-html`, or override the addopts for a one-off run: `pytest -m "not integration" -o addopts=""`.
+`pytest.ini`'s `addopts` passes `--html=templates/report.html --self-contained-html`, which needs `pytest-html` — now declared in `util/requirements_factdari.txt` and installed, so bare `pytest` works. It used to fail with `unrecognized arguments: --html` because the dependency was required by the config and declared nowhere. `templates/report.html` is a build artefact and is git-ignored. To skip the report for a one-off run: `pytest -o addopts=""`.
 
 The suite spans two languages. `tests/js/*.test.mjs` covers the pure JavaScript
 (`sortRows`, `pager`, and everything in `format.js`) with Node's built-in

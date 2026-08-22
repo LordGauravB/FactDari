@@ -352,6 +352,78 @@ def test_the_reveal_does_not_depend_on_requestAnimationFrame_alone():
         )
 
 
+def test_progress_renders_the_facts_added_panel():
+    """Spec 2.2's "Facts added" row. The endpoint already carried `added` on
+    every knowledge row - nothing rendered it, which is why spec 12.4
+    recorded the panel as never built."""
+    src = _strip_comments(_src("views/progress.js"))
+    assert "function renderFactsAdded" in src
+    assert "renderFactsAdded(data.knowledge)" in src, (
+        "renderProgress must call it, or the panel stays empty forever"
+    )
+    err = _fn_block(src, "export function showProgressLoadError")
+    assert "progress-added" in err, (
+        "a failed load must clear this panel too, not leave the last range's "
+        "chart under a range that never loaded"
+    )
+
+
+def test_knowledge_chart_plots_the_running_total_not_the_daily_delta():
+    """It is titled "Knowledge over time" and replaced "Facts Known Over
+    Time". Plotting per-day deltas answered a different question."""
+    src = _strip_comments(_src("views/progress.js"))
+    block = _fn_block(src, "function renderKnowledge")
+    # Scoped to the datasets array. A bare `"r.cumulative" in block` passes on
+    # the aria-label and the data-table fallback, which also mention it - so
+    # swapping the plotted series back to r.known left the test green.
+    datasets = block[block.index("datasets: ["):block.index("]", block.index("datasets: ["))]
+    assert "data: rows.map((r) => r.cumulative)" in datasets, (
+        "the plotted series must be the running total"
+    )
+    assert "r.known" not in datasets, (
+        "the per-day delta must not be what the chart draws"
+    )
+    assert "beginAtZero" not in block, (
+        "a running total starting at 103 spends 97% of a zero-based axis on "
+        "empty space and flattens every real movement"
+    )
+    assert "Not enough data to plot a trend" not in block, (
+        "the zero-filled series makes this special case unreachable - one "
+        "active day in a filled window is a plottable flat line with a step"
+    )
+
+
+def test_the_knowledge_chart_carries_only_one_series():
+    """"Added per day" used to share this axis. Being a small daily count it
+    dragged the scale to zero, flattening a ~104 running total into a
+    straight line - and it has its own panel now."""
+    src = _strip_comments(_src("views/progress.js"))
+    block = _fn_block(src, "function renderKnowledge")
+    datasets = block[block.index("datasets: ["):block.index("]", block.index("datasets: ["))]
+    assert datasets.count("data: rows.map(") == 1, (
+        "expected exactly one dataset in the knowledge chart, found "
+        + str(datasets.count("data: rows.map("))
+    )
+
+
+def test_sessions_table_paginates():
+    """Spec 4.4: pagination beyond 50 rows. The sessions table rendered up to
+    TOP_N_SESSIONS rows with page: null."""
+    src = _strip_comments(_src("views/explore.js"))
+    block = _fn_block(src, "function renderSessionsTable")
+    assert "page: null" not in block, "the sessions table still opts out of paging"
+    assert "SESSIONS_PAGE_SIZE" in block and "onPage" in block
+    assert "sorted.slice(" in block, "the rendered rows must be a page-sized slice"
+    assert "total: sorted.length" in block, (
+        "the pager's total must be the full row count, not the slice length - "
+        "otherwise it reports '1-50 of 50' on every page"
+    )
+    assert "sessionsPage = 0" in block, (
+        "re-sorting reorders the whole set, so the old page number would show "
+        "a different slice of different rows"
+    )
+
+
 def test_uk_date_format_is_day_first():
     """DD-MM-YYYY, not MM-DD-YYYY or ISO."""
     src = _src("format.js")

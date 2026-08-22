@@ -916,3 +916,97 @@ Both caught by the mutation gate, both written in this batch:
 this batch, all killed by real assertion failures. All seven routes return
 200 with unchanged values (795 facts, 1510 reviews, 104 known, level 11), and
 zero of the 43 session rows now report more views than unique facts.
+
+---
+
+## 16. §15.3 reconsidered — those were not decisions
+
+§15.3 parked six items as "product decisions". Re-reading §2.2 and §4.4, five
+of them are things the approved spec **asks for**, and calling them decisions
+was over-deferring. They are built.
+
+### 16.1 Knowledge over time now plots knowledge over time
+
+§2.2 names this chart the replacement for "Facts Known Over Time"; it plotted
+**per-day deltas** on an axis listing only days that had rows. Two problems
+compounded: the day a fact was learned drew a `1`, and the axis spaced a
+January burst evenly against an August trickle (§10.5).
+
+The series is now **zero-filled across the window and cumulative**, seeded
+from a count of what was known *before* the window opens — otherwise switching
+from ALL to 7D restarts the line at zero and claims the collection just began.
+On live data it draws the real curve: 16 → 104, steep in December, a long
+plateau since.
+
+Two consequences worth recording:
+
+- **The "not enough data to plot a trend" branch is gone.** One active day
+  inside a filled 30-day window is a plottable flat line with a step in it,
+  which is the truth and more useful than a refusal to draw.
+- **"Added per day" was removed from this chart.** Sharing an axis with a
+  small daily count dragged the scale to zero and flattened a ~104 running
+  total into a straight line at the top. It has its own panel now, so the
+  axis fits the stock it is plotting. `beginAtZero` is deliberately absent.
+- **`range=all` is capped** at `MAX_SERIES_POINTS` (3000). One bad `DateAdded`
+  would otherwise zero-fill millions of points; the payload reports
+  `knowledgeTruncated` rather than silently shortening.
+
+### 16.2 Facts added, and the achievement grid
+
+Both were listed in §2.2's table and neither was built (§12.4, §10.5). The
+`added` figure was **already on every knowledge row** — nothing rendered it,
+which is the whole of why §12.4 existed. The panel leads with the honest
+headline for this data: 795 added across all time, 778 of them on one day.
+
+The grid LEFT JOINs so **locked** achievements appear — a grid of only what
+you already have shows no progress toward anything. Two details the tests
+pin: the ProfileID predicate must sit in the `ON` clause, because a `WHERE`
+after a LEFT JOIN silently turns it back into an inner join; and tiles order
+by `Threshold`, not `Name`, because alphabetically "Add 1000" precedes
+"Add 300".
+
+Styling follows §4.6 exactly — amber rather than the blue accent, and the
+unlocked fill is still the only fill in the system. Locked and unlocked differ
+by fill, border **and** a word, never by colour alone.
+
+### 16.3 Sessions pagination, and a broken test command
+
+§4.4 says "pagination beyond 50 rows"; the sessions table rendered up to
+`TOP_N_SESSIONS` with `page: null`. It pages a client-side slice now (the rows
+are already in memory), resetting to page 0 on re-sort and on re-fetch.
+
+`pytest.ini` required `--html` while nothing declared `pytest-html`, so a
+clean install **could not run `pytest` at all**. Declared, installed, and the
+generated `templates/report.html` is now git-ignored — it was showing up as an
+untracked file after every run.
+
+### 16.4 Responsive, verified rather than assumed
+
+§8.3 flagged one 900px breakpoint against §4.8's four. Checked all four across
+all four views: **no sideways scroll anywhere, no KPI value overflowing its
+tile**, nav collapsing to a 44px-target bottom bar below 900, KPI strip 4-up →
+2-up, panel grid 2-up → 1-up, achievement grid auto-filling down to one
+column. Chrome will not size a window below ~500px, so 375 was verified by
+constraining the shell to 375px with the ≤900 rules already active.
+
+No additional breakpoints were added. Four widths render correctly with one;
+adding more without a defect to fix would be decoration.
+
+### 16.5 Still open — and now genuinely a decision
+
+Only one item from §15.3 survives: **the knowledge chart's x-axis is still
+categorical** (Chart.js labels), not a time scale. With a zero-filled series
+every day is present, so spacing is now uniform and correct — a time axis
+would change tick *selection*, not truthfulness. Left alone.
+
+### 16.6 Verification
+
+687 Python tests, 28 JavaScript across two timezones. 15 mutants this batch,
+15 killed by real assertion failures — including one of mine that survived
+first time: `"r.cumulative" in block` passed on the chart's aria-label and
+data-table fallback, so swapping the plotted series back to the daily delta
+left it green. Scoped to the datasets array.
+
+All seven routes 200. Cross-checks hold: the cumulative series ends at 104,
+which is the Known KPI; 80 achievement tiles, 18 unlocked; 795 facts added
+across all time, matching `totalFacts`.

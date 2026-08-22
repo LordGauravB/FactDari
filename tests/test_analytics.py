@@ -714,6 +714,173 @@ class TestFailedQueriesAreNotReportedAsData:
         assert json.loads(response.data)['kpis']['known'] == 0
 
 
+class TestKnowledgeSeries:
+    """Spec 2.2 titles this "Knowledge over time" and names it the replacement
+    for "Facts Known Over Time". It emitted per-day deltas on a categorical
+    axis listing only days that had data (spec 10.5)."""
+
+    def _payload(self, rows_by_query=None, url='/api/progress?range=30d'):
+        import analytics_factdari as a
+
+        def fake(query, params=None):
+            for needle, rows in (rows_by_query or {}).items():
+                if needle in query:
+                    return rows
+            return []
+
+        with patch.object(a, 'fetch_query', side_effect=fake), \
+             patch.object(a, 'get_default_profile_id', return_value=1):
+            a.app.config['TESTING'] = True
+            return json.loads(a.app.test_client().get(url).data)
+
+    def test_the_window_is_zero_filled_not_only_days_with_data(self):
+        """A categorical axis listing just the days that have rows draws a
+        January burst and an August trickle evenly spaced - a picture of the
+        row order, not of time."""
+        payload = self._payload({'today': [{'today': date(2026, 8, 22)}]})
+        assert len(payload['knowledge']) == 30, (
+            'range=30d must emit 30 points, got %d' % len(payload['knowledge'])
+        )
+        dates = [r['date'] for r in payload['knowledge']]
+        assert dates == sorted(dates)
+        assert dates[0] == '2026-07-24' and dates[-1] == '2026-08-22'
+
+    def test_the_series_is_cumulative_and_never_decreases(self):
+        payload = self._payload({
+            'today': [{'today': date(2026, 8, 22)}],
+            'as Known': [{'Date': '2026-08-01', 'Known': 3},
+                         {'Date': '2026-08-10', 'Known': 2}],
+        })
+        run = [r['cumulative'] for r in payload['knowledge']]
+        assert run == sorted(run), 'a running total must never decrease'
+        assert run[-1] == run[0] + 5 - payload['knowledge'][0]['known']
+
+    def test_per_day_deltas_survive_alongside_the_running_total(self):
+        """The category table sums per-day values, so removing `known` in
+        favour of `cumulative` would break the panel beside this one."""
+        payload = self._payload({
+            'today': [{'today': date(2026, 8, 22)}],
+            'as Known': [{'Date': '2026-08-01', 'Known': 3}],
+        })
+        by_date = {r['date']: r for r in payload['knowledge']}
+        assert by_date['2026-08-01']['known'] == 3
+        assert by_date['2026-08-02']['known'] == 0
+
+    def test_the_running_total_is_seeded_from_before_the_window(self):
+        """Otherwise switching from ALL to 7D restarts the line at zero and
+        claims the collection just began."""
+        import analytics_factdari as a
+        captured = []
+
+        def fake(query, params=None):
+            captured.append(query)
+            if 'KnownSince <' in query:
+                return [{'Known': 100}]
+            if 'today' in query and 'LondonNow' in query:
+                return [{'today': date(2026, 8, 22)}]
+            return []
+
+        with patch.object(a, 'fetch_query', side_effect=fake), \
+             patch.object(a, 'get_default_profile_id', return_value=1):
+            a.app.config['TESTING'] = True
+            payload = json.loads(a.app.test_client().get('/api/progress?range=7d').data)
+        assert any('KnownSince <' in q for q in captured), (
+            'no query asked what was known before the window opened'
+        )
+        assert payload['knowledge'][0]['cumulative'] == 100
+
+    def test_an_unbounded_range_is_capped_and_says_so(self):
+        """range=all has no fixed start. One bad DateAdded far in the past
+        would zero-fill millions of points and lock the browser."""
+        import analytics_factdari as a
+        assert a.MAX_SERIES_POINTS > 0
+        payload = self._payload({
+            'today': [{'today': date(2026, 8, 22)}],
+            'as Added': [{'Date': '1970-01-01', 'Added': 1}],
+        }, url='/api/progress?range=all')
+        assert len(payload['knowledge']) == a.MAX_SERIES_POINTS
+        assert payload['knowledgeTruncated'] is True
+
+    def test_a_normal_range_is_not_flagged_as_truncated(self):
+        payload = self._payload({'today': [{'today': date(2026, 8, 22)}]})
+        assert payload['knowledgeTruncated'] is False
+
+
+class TestAchievementGrid:
+    """Spec 2.2 lists an achievement grid; only the recent-unlocks feed ever
+    shipped (spec 10.5, 12.4)."""
+
+    def _spy(self, url='/api/progress?range=30d'):
+        import analytics_factdari as a
+        captured = []
+
+        def spy(query, params=None):
+            captured.append(query)
+            return []
+
+        with patch.object(a, 'fetch_query', side_effect=spy), \
+             patch.object(a, 'get_default_profile_id', return_value=1):
+            a.app.config['TESTING'] = True
+            a.app.test_client().get(url)
+        return captured
+
+    def _grid_query(self):
+        queries = [q for q in self._spy() if 'FROM Achievements' in q]
+        assert queries, 'no query selects the achievement catalogue'
+        return queries[-1]
+
+    def test_locked_achievements_are_included(self):
+        """An INNER JOIN returns only what you already have, which shows no
+        progress toward anything - the locked tiles are the point."""
+        query = self._grid_query()
+        assert 'LEFT JOIN AchievementUnlocks' in query, (
+            'the grid must LEFT JOIN, or it lists only unlocked achievements'
+        )
+
+    def test_the_profile_filter_is_on_the_join_not_the_where(self):
+        """`WHERE au.ProfileID = ?` after a LEFT JOIN silently turns it back
+        into an inner join: the NULL rows it just produced fail that test."""
+        query = self._grid_query()
+        join_at = query.index('LEFT JOIN AchievementUnlocks')
+        tail = query[join_at:]
+        assert 'ON au.AchievementID = a.AchievementID AND au.ProfileID = ?' in tail, (
+            'the ProfileID predicate must sit in the ON clause'
+        )
+        assert 'WHERE' not in tail, (
+            'a WHERE after the LEFT JOIN would drop every locked achievement'
+        )
+
+    def test_tiles_are_ordered_by_threshold_not_name(self):
+        """Alphabetically, "Add 1000" precedes "Add 300" - a numeric ladder
+        shuffled into lexical order reads as random."""
+        query = self._grid_query()
+        order_by = query[query.index('ORDER BY'):]
+        assert 'a.Threshold' in order_by
+        assert order_by.index('a.Threshold') < order_by.index('a.Name')
+
+    def test_the_payload_marks_each_tile_locked_or_unlocked(self):
+        import analytics_factdari as a
+
+        def fake(query, params=None):
+            if 'FROM Achievements a' in query and 'LEFT JOIN' in query:
+                return [
+                    {'Name': 'Add 10 facts', 'Category': 'adds', 'Threshold': 10,
+                     'RewardXP': 15, 'UnlockDate': None},
+                    {'Name': 'Add 5 facts', 'Category': 'adds', 'Threshold': 5,
+                     'RewardXP': 10, 'UnlockDate': datetime(2026, 2, 28, 9, 12)},
+                ]
+            return []
+
+        with patch.object(a, 'fetch_query', side_effect=fake), \
+             patch.object(a, 'get_default_profile_id', return_value=1):
+            a.app.config['TESTING'] = True
+            payload = json.loads(a.app.test_client().get('/api/progress?range=30d').data)
+
+        tiles = payload['achievements']['all']
+        assert [t['unlocked'] for t in tiles] == [False, True]
+        assert tiles[0]['threshold'] == 10 and tiles[0]['at'] is None
+        assert tiles[1]['at'] is not None
+
 class TestExploreFactsCoverageAndSearch:
     """Spec 2.3 asked for a coverage filter, for 'recently refreshed' to become
     a filter, and named 'Most Explained Facts' among the panels this table

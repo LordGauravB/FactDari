@@ -154,18 +154,39 @@ const SESSION_COLUMNS = [
 let sessionsData = [];
 let sessionsSort = { key: 'startTime', dir: 'desc' };
 
+// Spec 4.4: "pagination beyond 50 rows". The rows are already in memory
+// (bounded server-side by TOP_N_SESSIONS), so this pages a client-side slice
+// rather than re-fetching - unlike the facts table, where sort and page both
+// happen in SQL because the full set is 795 rows and growing.
+const SESSIONS_PAGE_SIZE = 50;
+let sessionsPage = 0;
+
 function renderSessionsTable() {
   const sorted = sortRows(sessionsData, sessionsSort.key, sessionsSort.dir);
+  // A re-sort can leave the current page past the end of a shorter list.
+  const lastPage = Math.max(0, Math.ceil(sorted.length / SESSIONS_PAGE_SIZE) - 1);
+  if (sessionsPage > lastPage) sessionsPage = lastPage;
+  const from = sessionsPage * SESSIONS_PAGE_SIZE;
+
   renderTable('explore-sessions', {
     columns: SESSION_COLUMNS,
-    rows: sorted,
+    rows: sorted.slice(from, from + SESSIONS_PAGE_SIZE),
     emptyText: 'No sessions recorded yet.',
     sort: sessionsSort,
     onSort: (key, dir) => {
       sessionsSort = { key, dir };
+      // Sorting reorders the whole set, so the old page number would show a
+      // different slice of different rows - start again at the top.
+      sessionsPage = 0;
       renderSessionsTable();
     },
-    page: null,
+    // total is the FULL sorted length, not the slice: the pager's
+    // "51-100 of 143" label counts rows that exist, not rows on screen.
+    page: { index: sessionsPage, size: SESSIONS_PAGE_SIZE, total: sorted.length },
+    onPage: (index) => {
+      sessionsPage = index;
+      renderSessionsTable();
+    },
   });
 }
 
@@ -185,6 +206,7 @@ async function loadSessions() {
   }
   if (seq !== sessionsRequestSeq) return;   // a newer request already landed - discard this stale one
   sessionsData = data.rows || [];
+  sessionsPage = 0;
   renderSessionsTable();
 }
 

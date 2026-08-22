@@ -483,6 +483,12 @@ def today_data():
 
 PROGRESS_RANGES = {'7d': 7, '30d': 30, '6m': 182, 'all': None}
 
+# A zero-filled series is one point per day, so range=all is bounded by the
+# oldest row in the data. A single bad DateAdded (a typo, an import artefact)
+# would otherwise emit millions of points and lock the browser. Roughly eight
+# years, which no real collection reaches before the chart needs rethinking.
+MAX_SERIES_POINTS = 3000
+
 
 @app.route('/api/progress')
 @csrf.exempt  # Exempt from CSRF (read-only endpoint)
@@ -533,11 +539,64 @@ def progress_data():
 
     known_by = {str(r['Date']): int(r['Known'] or 0) for r in known_rows}
     added_by = {str(r['Date']): int(r['Added'] or 0) for r in added_rows}
-    all_days = sorted(set(known_by) | set(added_by))
-    knowledge = [
-        {'date': d, 'known': known_by.get(d, 0), 'added': added_by.get(d, 0)}
-        for d in all_days
-    ]
+
+    # Zero-fill every day in the window rather than emitting only the days
+    # that happen to have data. A categorical axis listing just those days
+    # draws a January burst and an August trickle evenly spaced, which is a
+    # picture of the row order rather than of time. It also retires the
+    # "not enough data to plot a trend" special case: one active day inside
+    # a filled 30-day window is a perfectly plottable flat line with one step
+    # in it, which is the truth.
+    #
+    # range=all has no fixed start, so it spans the first day with any data
+    # through today. A window of unbounded length would be zero-filled from
+    # 1900.
+    observed = sorted(set(known_by) | set(added_by))
+    if start is not None:
+        first_day = start
+    elif observed:
+        first_day = datetime.strptime(observed[0], '%Y-%m-%d').date()
+    else:
+        first_day = today
+
+    # A pathological DateAdded far in the past would zero-fill millions of
+    # points and lock the browser. Cap the series and say so in the payload
+    # rather than silently truncating.
+    span_days = (today - first_day).days + 1
+    truncated = span_days > MAX_SERIES_POINTS
+    if truncated:
+        first_day = today - timedelta(days=MAX_SERIES_POINTS - 1)
+        span_days = MAX_SERIES_POINTS
+
+    # Facts known BEFORE the window opens, so a cumulative line starts from
+    # where the collection actually stood rather than from zero every time
+    # the range changes.
+    prior_rows = fetch_query("""
+        SELECT COUNT(*) as Known
+        FROM ProfileFacts pf
+        INNER JOIN Facts f ON f.FactID = pf.FactID
+        INNER JOIN Categories c ON c.CategoryID = f.CategoryID
+        WHERE pf.ProfileID = ? AND pf.IsEasy = 1
+          AND f.CreatedBy = ? AND c.CreatedBy = ? AND c.IsActive = 1
+          AND pf.KnownSince IS NOT NULL AND pf.KnownSince < ?
+    """, (profile_id, profile_id, profile_id, first_day.strftime('%Y-%m-%d'))) or []
+    running = int(prior_rows[0]['Known'] or 0) if prior_rows else 0
+
+    knowledge = []
+    for offset in range(span_days):
+        day = first_day + timedelta(days=offset)
+        key = day.strftime('%Y-%m-%d')
+        gained = known_by.get(key, 0)
+        running += gained
+        knowledge.append({
+            'date': key,
+            # `known` stays the per-day delta the category table sums; the
+            # chart plots `cumulative`, which is what "Knowledge over time"
+            # has always claimed to show.
+            'known': gained,
+            'cumulative': running,
+            'added': added_by.get(key, 0),
+        })
 
     # One query replacing seven overlapping category charts.
     #
@@ -622,6 +681,20 @@ def progress_data():
         ORDER BY au.UnlockDate DESC
     """, (profile_id,)) or []
 
+    # The whole grid, locked and unlocked alike (spec 2.2). A LEFT JOIN, not
+    # an INNER one: the locked achievements are the point - a grid of only
+    # what you already have shows no progress toward anything.
+    ach_all = fetch_query("""
+        SELECT a.Name, a.Category, a.Threshold, a.RewardXP, au.UnlockDate
+        FROM Achievements a
+        LEFT JOIN AchievementUnlocks au
+               ON au.AchievementID = a.AchievementID AND au.ProfileID = ?
+        -- Threshold, not Name: an alphabetical sort on the name orders
+        -- these 10, 100, 1000, 10000, 100000, 300, 30000, 5 - a numeric
+        -- ladder shuffled into lexical order, which reads as random.
+        ORDER BY a.Category, a.Threshold, a.Name
+    """, (profile_id,)) or []
+
     streak = calculate_review_streak(profile_id)
 
     return jsonify({
@@ -632,6 +705,9 @@ def progress_data():
             'lastReview': streak.get('last_review'),
         },
         'knowledge': knowledge,
+        # True when the zero-filled series hit MAX_SERIES_POINTS, so the view
+        # can say the window was shortened rather than quietly showing less.
+        'knowledgeTruncated': truncated,
         'categories': [
             {
                 'category': r.get('CategoryName'),
@@ -649,6 +725,16 @@ def progress_data():
         'achievements': {
             'unlocked': int(ach_unlocked[0]['Unlocked']) if ach_unlocked else 0,
             'total': int(ach_total[0]['Total']) if ach_total else 0,
+            'all': [
+                {
+                    'name': r.get('Name'),
+                    'category': r.get('Category'),
+                    'threshold': int(r.get('Threshold') or 0),
+                    'rewardXp': int(r.get('RewardXP') or 0),
+                    'at': r.get('UnlockDate'),
+                    'unlocked': r.get('UnlockDate') is not None,
+                } for r in ach_all
+            ],
             'recent': [
                 {'name': r.get('Name'), 'category': r.get('Category'), 'at': r.get('UnlockDate')}
                 for r in ach_recent

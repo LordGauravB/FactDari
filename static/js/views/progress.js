@@ -59,12 +59,45 @@ function renderAchievements(ach) {
         '<span class="feed-detail">' + escapeHtml(a.category || '') + '</span>' +
         '</div>').join('') + '</div>'
     : '<p class="empty-state">No achievements unlocked yet.</p>';
-  host.innerHTML = recent +
+  // The grid spec 2.2 asked for and 12.4/10.5 recorded as never built. Locked
+  // tiles are the point: a grid of only what you already have shows no
+  // progress toward anything, which is why the endpoint LEFT JOINs.
+  //
+  // Spec 4.6: achievement surfaces are the one place the shell warms up -
+  // amber rather than the blue accent, and an unlocked tile carries the only
+  // fill in the system. Locked and unlocked differ by fill, border, a word
+  // and an icon, never by colour alone (spec 4.5).
+  const all = ach.all || [];
+  const grid = all.length
+    ? '<ul class="ach-grid">' + all.map((a) => {
+        const state = a.unlocked ? 'unlocked' : 'locked';
+        // .ach-state already says LOCKED / UNLOCKED, so this line carries
+        // only what that word does not: when it happened, or what it takes.
+        const when = a.unlocked && a.at
+          ? formatDate(a.at)
+          : (a.threshold ? 'Needs ' + formatNumber(a.threshold) : '');
+        return (
+          '<li class="ach" data-state="' + state + '" data-reveal>' +
+          '<span class="ach-state">' + (a.unlocked ? 'Unlocked' : 'Locked') + '</span>' +
+          '<span class="ach-name">' + escapeHtml(a.name || '') + '</span>' +
+          '<span class="ach-meta">' + escapeHtml(a.category || '') +
+            (a.rewardXp ? ' \u00b7 ' + a.rewardXp + ' XP' : '') + '</span>' +
+          '<span class="ach-when">' + escapeHtml(when) + '</span>' +
+          '</li>'
+        );
+      }).join('') + '</ul>'
+    : '';
+
+  host.innerHTML = recent + grid +
     '<p class="panel-note">Streak achievements are awarded on daily check-in, ' +
     'which can differ from the review streak shown above.</p>';
 }
 
-function renderKnowledge(rows) {
+// Spec 2.2 titles this "Knowledge over time" and names it the replacement
+// for "Facts Known Over Time". It plotted per-day deltas, so a day on which
+// two facts were learned drew a 2 - not "how much do I know". The cumulative
+// series the endpoint now returns is what the title has always claimed.
+function renderKnowledge(rows, truncated) {
   const host = document.getElementById('progress-knowledge');
   if (!host) return;
   destroyChart('progress-knowledge');
@@ -72,47 +105,108 @@ function renderKnowledge(rows) {
     host.innerHTML = '<p class="empty-state">Nothing learned in this range yet.</p>';
     return;
   }
-  if (rows.length < 2) {
-    const only = rows.length === 1
-      ? ' Only ' + escapeHtml(formatDate(rows[0].date)) + ' has data in this range.'
-      : '';
-    host.innerHTML = '<p class="empty-state">Not enough data to plot a trend.' + only +
-      ' Try a wider range.</p>';
-    return;
-  }
-  const total = rows.reduce((sum, r) => sum + r.known, 0);
+
+  // The "not enough data to plot a trend" branch is gone: the series is
+  // zero-filled across the whole window now, so a single active day is a
+  // flat line with one step in it - which is a true picture, and a more
+  // useful one than a refusal to draw.
+  const gained = rows[rows.length - 1].cumulative - rows[0].cumulative + rows[0].known;
+  const note = truncated
+    ? '<p class="panel-note">Window shortened to the most recent ' + rows.length +
+      ' days.</p>'
+    : '';
+
   host.innerHTML = chartFrame({
     id: 'progress-knowledge-chart',
-    label: 'Facts marked known per day, ' + total + ' total in this range',
+    label: 'Facts known over time, rising from ' + rows[0].cumulative + ' to ' +
+      rows[rows.length - 1].cumulative + ' across ' + rows.length + ' days',
     height: 220,
-  });
+  }) + note;
   const canvas = document.getElementById('progress-knowledge-chart');
   const chart = new Chart(canvas, {
     type: 'line',
     data: {
       labels: rows.map((r) => formatDate(r.date)),
+      // One series only. "Added per day" used to share this axis, and because
+      // it is a small daily count it dragged the scale down to zero - which
+      // flattened a running total of ~104 into a straight line at the top of
+      // the chart. It has its own panel below now, so this axis can fit the
+      // stock it is actually plotting.
       datasets: [
-        { label: 'Known', data: rows.map((r) => r.known),
+        { label: 'Known (running total)', data: rows.map((r) => r.cumulative),
           borderColor: token('accent'), factdariToken: 'accent',
           backgroundColor: token('accent'), fill: false },
-        { label: 'Added', data: rows.map((r) => r.added),
-          borderColor: token('text-muted'), factdariToken: 'text-muted',
-          backgroundColor: token('text-muted'), fill: false },
       ],
     },
     options: {
       responsive: true,
       maintainAspectRatio: false,
+      plugins: { legend: { display: false } },
       scales: {
-        x: { grid: { display: false }, ticks: { maxRotation: 0, autoSkip: true } },
-        y: { beginAtZero: true, ticks: { precision: 0 } },
+        x: { grid: { display: false }, border: { display: false },
+             ticks: { maxRotation: 0, autoSkip: true, maxTicksLimit: 12 } },
+        // NOT beginAtZero: a running total that starts at 103 would spend
+        // 97% of the axis on empty space and flatten every real movement.
+        y: { border: { display: false }, grid: { color: token('border') },
+             ticks: { precision: 0 } },
       },
     },
   });
   registerChart('progress-knowledge', chart);
-  setChartFallback('progress-knowledge-chart', ['Date', 'Known', 'Added'],
-    rows.map((r) => [formatDate(r.date), r.known, r.added]),
-    'Facts known and added per day');
+  setChartFallback('progress-knowledge-chart',
+    ['Date', 'Known (running total)', 'Newly known'],
+    rows.map((r) => [formatDate(r.date), r.cumulative, r.known]),
+    'Facts known over time, ' + gained + ' newly known in this range');
+}
+
+// Spec 2.2's "Facts added" row, replacing the old Facts Added Timeline. The
+// endpoint already carried `added` on every knowledge row; nothing rendered
+// it, which is why spec 12.4 recorded the panel as never built.
+function renderFactsAdded(rows) {
+  const host = document.getElementById('progress-added');
+  if (!host) return;
+  destroyChart('progress-added');
+  const total = rows.reduce((sum, r) => sum + r.added, 0);
+  if (!total) {
+    host.innerHTML = '<p class="empty-state">No facts added in this range.</p>';
+    return;
+  }
+  const busiest = rows.reduce((best, r) => (r.added > best.added ? r : best), rows[0]);
+  host.innerHTML = chartFrame({
+    id: 'progress-added-chart',
+    label: 'Facts added per day, ' + total + ' in this range',
+    height: 180,
+  }) + '<p class="panel-note">' + total + ' added across this range; busiest day was ' +
+    escapeHtml(formatDate(busiest.date)) + ' with ' + busiest.added + '.</p>';
+  const canvas = document.getElementById('progress-added-chart');
+  const chart = new Chart(canvas, {
+    type: 'bar',
+    data: {
+      labels: rows.map((r) => formatDate(r.date)),
+      datasets: [{
+        label: 'Facts added',
+        data: rows.map((r) => r.added),
+        backgroundColor: token('accent-2'),
+        factdariToken: 'accent-2',
+        maxBarThickness: 18,
+      }],
+    },
+    options: {
+      responsive: true,
+      maintainAspectRatio: false,
+      plugins: { legend: { display: false } },
+      scales: {
+        x: { grid: { display: false }, border: { display: false },
+             ticks: { maxRotation: 0, autoSkip: true, maxTicksLimit: 12 } },
+        y: { beginAtZero: true, border: { display: false },
+             grid: { color: token('border') }, ticks: { precision: 0 } },
+      },
+    },
+  });
+  registerChart('progress-added', chart);
+  setChartFallback('progress-added-chart', ['Date', 'Facts added'],
+    rows.filter((r) => r.added > 0).map((r) => [formatDate(r.date), r.added]),
+    'Facts added per day, ' + total + ' in this range');
 }
 
 function renderCategoryBar(categories) {
@@ -212,7 +306,8 @@ export async function renderProgress(range) {
   if (seq !== requestSeq) return null;     // a newer request already landed - discard this one
   lastLoadFailed = false;
   renderProgressKpis(data);
-  renderKnowledge(data.knowledge);
+  renderKnowledge(data.knowledge, data.knowledgeTruncated);
+  renderFactsAdded(data.knowledge);
   renderCategoryBar(data.categories);
   renderCategoriesTable(data.categories);
   renderHeatmap(data.heatmap);
@@ -226,7 +321,8 @@ export async function renderProgress(range) {
 // same visible message - the same contract views/ai.js already had.
 export function showProgressLoadError() {
   const message = '<p class="empty-state">Could not load progress data.</p>';
-  ['progress-kpis', 'progress-knowledge', 'progress-categories-bar',
+  ['progress-kpis', 'progress-knowledge', 'progress-added',
+    'progress-categories-bar',
     'progress-categories', 'progress-heatmap', 'progress-achievements'].forEach((id) => {
     const host = document.getElementById(id);
     if (host) host.innerHTML = message;

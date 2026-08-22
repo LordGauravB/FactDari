@@ -126,6 +126,14 @@ def test_old_bundle_is_gone():
     )
 
 
+def test_progress_view_has_a_facts_added_panel():
+    """Spec 2.2 lists "Facts added" as a Progress section replacing the old
+    Facts Added Timeline. It was never built (spec 12.4)."""
+    src = _template()
+    assert 'id="progress-added"' in src, "no host element for the Facts added panel"
+    assert "Facts added" in src, "the panel has no heading"
+
+
 def test_today_view_has_its_panel_containers():
     src = _template()
     for container in ("today-kpis", "today-activity", "today-feed",

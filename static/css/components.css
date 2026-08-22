@@ -691,6 +691,84 @@
   color: var(--text-muted);
 }
 
+/* --- Achievement grid ------------------------------------------------ */
+/* Spec 4.6: the one place the otherwise instrument-like shell warms up.
+   Achievement states use warning amber rather than the blue accent, and an
+   unlocked tile carries a fill - the only fill in the system. Locked and
+   unlocked differ by fill, border AND the word in .ach-state, never by
+   colour alone (spec 4.5). */
+
+.ach-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(190px, 1fr));
+  gap: var(--space-2);
+  margin: var(--space-3) var(--card-padding) 0;
+  padding: 0;
+  list-style: none;
+}
+
+.ach {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  padding: var(--space-3);
+  border: 1px solid var(--border);
+  border-radius: var(--radius-sm);
+  min-width: 0;
+  transition: var(--transition);
+}
+
+.ach[data-state="unlocked"] {
+  background: var(--surface-sunken);
+  border-color: var(--warning);
+}
+
+.ach[data-state="locked"] {
+  opacity: 0.72;
+}
+
+.ach:hover {
+  border-color: var(--border-strong);
+}
+
+.ach[data-state="unlocked"]:hover {
+  border-color: var(--warning);
+  box-shadow: var(--shadow-1);
+}
+
+.ach-state {
+  font-size: var(--fs-label);
+  font-weight: var(--fw-label);
+  letter-spacing: var(--tr-label);
+  text-transform: var(--tt-label);
+  color: var(--text-muted);
+}
+
+.ach[data-state="unlocked"] .ach-state {
+  color: var(--warning);
+}
+
+.ach-name {
+  color: var(--text);
+  font-weight: 600;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.ach-meta,
+.ach-when {
+  font-size: var(--fs-dense);
+  color: var(--text-secondary);
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.ach-when {
+  color: var(--text-muted);
+  font-variant-numeric: tabular-nums;
+}
+
 /* --- Responsive ----------------------------------------------------- */
 /* Below 900px the rail becomes a 4-item bottom bar, inside the <=5 limit. */
 
