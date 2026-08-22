@@ -29,10 +29,12 @@ def test_template_links_self_hosted_fonts_and_tokens():
     assert "/static/css/tokens.css" in html
 
 
-def test_tokens_css_is_linked_before_analytics_css():
-    """analytics.css consumes the custom properties, so it must come after."""
+def test_tokens_css_is_linked_before_base_and_components_css():
+    """base.css and components.css consume the custom properties, so tokens.css must come first."""
     html = _read(TEMPLATE)
-    assert html.index("/static/css/tokens.css") < html.index("/static/css/analytics.css")
+    tokens_index = html.index("/static/css/tokens.css")
+    assert tokens_index < html.index("/static/css/base.css")
+    assert tokens_index < html.index("/static/css/components.css")
 
 
 def test_every_font_face_src_resolves_to_a_real_file():
@@ -64,10 +66,10 @@ def test_font_families_match_the_tokens():
 
 
 def test_asset_links_are_cache_busted():
-    """analytics.css hard-depends on tokens.css.
+    """base.css and components.css hard-depend on tokens.css.
 
     A stale page shell that predates the tokens link would load the new
-    stylesheet with no custom properties behind it, and every var() would
+    stylesheets with no custom properties behind them, and every var() would
     resolve to nothing - an entirely unstyled dashboard. Stamped URLs and a
     no-store page shell make that impossible.
     """
@@ -78,8 +80,8 @@ def test_asset_links_are_cache_busted():
     html = response.data.decode("utf-8", "replace")
 
     assert response.headers.get("Cache-Control") == "no-store, must-revalidate"
-    for asset in ("css/fonts.css", "css/tokens.css", "css/analytics.css",
-                  "js/analytics.js"):
+    for asset in ("css/fonts.css", "css/tokens.css", "css/base.css",
+                  "css/components.css", "js/app.js", "vendor/chart.umd.js"):
         assert f"/static/{asset}?v=" in html, f"{asset} is not cache-busted"
 
 
@@ -107,3 +109,15 @@ def test_chartjs_is_vendored():
     assert os.path.getsize(vendored) > 50_000, "vendored Chart.js looks truncated"
     head = io.open(vendored, encoding="utf-8", errors="replace").read(2000)
     assert "Chart.js" in head, "vendored file does not look like Chart.js"
+
+
+def test_template_has_no_external_hosts():
+    """Offline safety: nothing may load from a CDN."""
+    src = io.open(TEMPLATE, encoding="utf-8").read()
+    hosts = re.findall(r'(?:src|href)\s*=\s*"(https?://[^"]+)"', src)
+    assert hosts == [], f"template loads from external hosts: {hosts}"
+
+
+def test_template_references_the_local_chartjs():
+    src = io.open(TEMPLATE, encoding="utf-8").read()
+    assert "/static/vendor/chart.umd.js" in src

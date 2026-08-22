@@ -35,10 +35,11 @@ app.config['SECRET_KEY'] = config.ANALYTICS_SECRET_KEY
 def _asset_version(filename):
     """Return a cache-busting stamp from a static file's mtime.
 
-    analytics.css hard-depends on the custom properties in tokens.css: if a
-    browser serves a stale page that predates the tokens link, every var()
-    resolves to nothing and the dashboard renders unstyled. Stamping the URLs
-    makes a changed asset a different URL, so that cannot happen silently.
+    base.css and components.css hard-depend on the custom properties in
+    tokens.css: if a browser serves a stale page that predates the tokens
+    link, every var() resolves to nothing and the dashboard renders
+    unstyled. Stamping the URLs makes a changed asset a different URL, so
+    that cannot happen silently.
     """
     try:
         path = os.path.join(app.static_folder, filename)
@@ -2152,7 +2153,7 @@ def format_ai_cost_timeline(data, start_date=None, end_date=None):
     """Format AI cost timeline data for chart.
 
     The returned payload also feeds the AI Usage Trend chart, which reads the
-    `calls` and `tokens` arrays directly (see renderAIUsageTrend in static/js/analytics.js).
+    `calls` and `tokens` arrays directly (rendered by the Phase 6 AI view module).
     Any change to the upstream aiCostTimeline query needs to keep those fields populated.
     """
     labels = []

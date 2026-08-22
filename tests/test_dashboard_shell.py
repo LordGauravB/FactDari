@@ -44,3 +44,83 @@ def test_sprite_symbols_have_viewbox():
     assert symbols, "no symbols found"
     for s in symbols:
         assert "viewBox" in s, f"symbol without viewBox: {s}"
+
+
+def _template():
+    return io.open(TEMPLATE, encoding="utf-8").read()
+
+
+def test_exactly_one_main_landmark():
+    assert len(re.findall(r"<main\b", _template())) == 1
+
+
+def test_exactly_one_h1():
+    assert len(re.findall(r"<h1\b", _template())) == 1
+
+
+def test_nav_is_labelled():
+    assert re.search(r'<nav[^>]*aria-label="[^"]+"', _template())
+
+
+def test_no_header_elements_inside_panels():
+    """56 <header> elements used to flood screen-reader landmark navigation."""
+    assert "<header" not in _template()
+
+
+def test_no_h3_without_an_h2_before_it():
+    """58 h3 under zero h2 was the old hierarchy."""
+    order = re.findall(r"<h([1-3])\b", _template())
+    seen_h2 = False
+    for level in order:
+        if level == "2":
+            seen_h2 = True
+        if level == "3":
+            assert seen_h2, "an h3 appears before any h2"
+
+
+def test_no_emoji_anywhere():
+    """Spec 4.2: icons are Lucide SVG, never emoji.
+
+    Typographic punctuation above U+2000 is allowed; pictographs are not.
+    """
+    ALLOWED_PUNCTUATION = {
+        0x2013, 0x2014,          # en dash, em dash
+        0x2018, 0x2019,          # single quotes
+        0x201C, 0x201D,          # double quotes
+        0x2026,                  # ellipsis
+    }
+    src = _template()
+    offenders = sorted({
+        c for c in src
+        if ord(c) > 0x2000 and ord(c) not in ALLOWED_PUNCTUATION
+    })
+    assert offenders == [], (
+        "template contains emoji/pictographs: "
+        + ", ".join(f"{c!r} (U+{ord(c):04X})" for c in offenders)
+    )
+
+
+def test_no_literal_colours_in_the_template():
+    """The old template hid #3b82f6 in an inline <style> that no test scanned."""
+    src = _template()
+    assert not re.findall(r"#[0-9a-fA-F]{3,6}\b", src), "template hardcodes hex colours"
+    assert not re.findall(r"rgba?\s*\(", src), "template hardcodes rgb()/rgba()"
+
+
+def test_no_inline_style_blocks():
+    assert "<style" not in _template(), "styles belong in base.css / components.css"
+
+
+@pytest.mark.parametrize("view", ["today", "progress", "explore", "ai"])
+def test_view_container_exists(view):
+    assert f'id="view-{view}"' in _template()
+
+
+def test_skip_link_is_present():
+    assert 'class="skip-link"' in _template()
+
+
+def test_old_bundle_is_gone():
+    assert not os.path.exists(os.path.join(REPO_ROOT, "static", "js", "analytics.js")), (
+        "analytics.js is superseded by the module set"
+    )

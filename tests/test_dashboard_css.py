@@ -166,3 +166,9 @@ def test_table_scroll_region_uses_max_height_not_height():
     assert not re.search(r"(?<!-)\bheight\s*:", block.group(1)), (
         ".table-scroll must use max-height, never a fixed height"
     )
+
+
+def test_old_stylesheet_is_gone():
+    assert not os.path.exists(os.path.join(CSS_DIR, "analytics.css")), (
+        "analytics.css is superseded by base.css + components.css"
+    )
