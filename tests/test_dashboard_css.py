@@ -107,7 +107,7 @@ REQUIRED_CLASSES = (
     "page-header", "range-selector", "kpi-strip", "kpi",
     "panel", "panel-head", "panel-body",
     "data-table", "badge", "empty-state", "icon", "table-scroll",
-    "app-actions", "action-btn", "feed", "feed-item",
+    "app-actions", "action-btn", "feed", "feed-item", "chart-frame",
 )
 
 
@@ -167,6 +167,15 @@ def test_table_scroll_region_uses_max_height_not_height():
     assert not re.search(r"(?<!-)\bheight\s*:", block.group(1)), (
         ".table-scroll must use max-height, never a fixed height"
     )
+
+
+def test_chart_frame_bounds_its_height():
+    """Spec 9.2: responsive + maintainAspectRatio:false inside an auto-height
+    parent is a resize feedback loop. The frame must bound it."""
+    src = _strip_comments(_src("components.css"))
+    block = re.search(r"\.chart-frame[^{]*\{([^}]*)\}", src)
+    assert block, ".chart-frame is not defined"
+    assert "height" in block.group(1)
 
 
 def test_old_stylesheet_is_gone():

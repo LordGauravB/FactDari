@@ -224,6 +224,21 @@
   gap: var(--space-3);
 }
 
+/* --- ChartFrame ------------------------------------------------------- */
+/* Chart.js with responsive + maintainAspectRatio:false needs a parent of
+   known height. Without one it grows a little on every resize tick. */
+
+.chart-frame {
+  position: relative;
+  width: 100%;
+  min-height: 120px;
+}
+
+.chart-frame > canvas {
+  width: 100% !important;
+  height: 100% !important;
+}
+
 /* --- DataTable ------------------------------------------------------ */
 /* No fixed height anywhere: a height on this container is exactly what
    clipped four tables mid-sentence in the previous build. */

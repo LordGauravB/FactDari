@@ -7,7 +7,10 @@ import pytest
 
 REPO_ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 JS_DIR = os.path.join(REPO_ROOT, "static", "js")
-MODULES = ("theme.js", "charts.js", "format.js", "app.js", "api.js", "views/today.js")
+MODULES = (
+    "theme.js", "charts.js", "format.js", "app.js", "api.js", "views/today.js",
+    "chart-frame.js", "views/progress.js",
+)
 
 
 def _src(name):
@@ -218,6 +221,18 @@ def test_token_warns_on_unknown_custom_property():
     start = src.index("export function token")
     block = src[start:start + 400]
     assert "console.warn" in block
+
+
+def test_chart_frame_bakes_in_the_accessible_name():
+    src = _strip_comments(_src("chart-frame.js"))
+    assert 'role="img"' in src
+    assert "aria-label" in src
+    assert "visually-hidden" in src
+
+
+def test_chart_frame_escapes_its_inputs():
+    src = _strip_comments(_src("chart-frame.js"))
+    assert "escapeHtml" in src
 
 
 def test_single_colour_datasets_follow_the_theme():

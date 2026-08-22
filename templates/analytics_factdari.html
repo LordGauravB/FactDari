@@ -91,8 +91,36 @@
         <div class="page-header">
           <h2>Progress</h2>
           <span class="spacer"></span>
+          <div class="range-selector" id="progress-range" role="group" aria-label="Time range">
+            <button type="button" data-range="7d" aria-pressed="false">7D</button>
+            <button type="button" data-range="30d" aria-pressed="true">30D</button>
+            <button type="button" data-range="6m" aria-pressed="false">6M</button>
+            <button type="button" data-range="all" aria-pressed="false">ALL</button>
+          </div>
         </div>
-        <p class="empty-state">This view is built in Phase 4.</p>
+
+        <div class="kpi-strip" id="progress-kpis"></div>
+
+        <div class="panel">
+          <div class="panel-head"><h3>Knowledge over time</h3><span class="spacer"></span></div>
+          <div class="panel-body" id="progress-knowledge"></div>
+        </div>
+
+        <div class="panel">
+          <div class="panel-head"><h3>Category mastery</h3><span class="spacer"></span></div>
+          <div class="panel-body" id="progress-categories-bar"></div>
+          <div class="panel-body"><div class="table-scroll" id="progress-categories"></div></div>
+        </div>
+
+        <div class="panel">
+          <div class="panel-head"><h3>Review rhythm</h3><span class="spacer"></span></div>
+          <div class="panel-body"><div class="table-scroll" id="progress-heatmap"></div></div>
+        </div>
+
+        <div class="panel">
+          <div class="panel-head"><h3>Achievements</h3><span class="spacer"></span></div>
+          <div class="panel-body" id="progress-achievements"></div>
+        </div>
       </section>
 
       <section class="view" id="view-explore" data-view="explore" hidden>

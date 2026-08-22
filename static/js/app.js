@@ -1,8 +1,13 @@
 import { initTheme } from './theme.js';
 import { applyChartDefaults, restyleAllCharts } from './charts.js';
 import { renderToday, showLoadError } from './views/today.js';
+import { renderProgress, initRange } from './views/progress.js';
 
 export const VIEWS = ['today', 'progress', 'explore', 'ai'];
+
+// initRange() only needs to wire its click listener once; renderProgress()
+// re-fetches every time the Progress view becomes visible.
+let progressRangeReady = false;
 
 export function showView(name) {
   if (!VIEWS.includes(name)) return null;   // unknown hash (e.g. #main from the skip link) - leave the view alone
@@ -15,6 +20,17 @@ export function showView(name) {
       else link.removeAttribute('aria-current');
     }
   });
+  if (name === 'progress') {
+    if (!progressRangeReady) {
+      initRange();
+      progressRangeReady = true;
+    }
+    renderProgress().catch((err) => {
+      console.error('FactDari: could not load Progress', err);
+      const host = document.getElementById('progress-knowledge');
+      if (host) host.innerHTML = '<p class="empty-state">Could not load progress data.</p>';
+    });
+  }
   return name;
 }
 
