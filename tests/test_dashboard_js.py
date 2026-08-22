@@ -789,10 +789,11 @@ def test_ai_view_formats_currency_at_four_decimals():
     the bare identifier in the import) instead of checking the identifier
     is merely mentioned somewhere in the file."""
     src = _strip_comments(_src("views/ai.js"))
-    call_sites = src.count("formatCurrency(")
-    assert call_sites >= 5, (
-        f"expected formatCurrency( to be called at multiple render sites "
-        f"(KPI tile, cost chart, category chart, tables), found {call_sites}"
+    calls = src.count("formatCurrency(")
+    assert calls == 7, (
+        f"expected 7 formatCurrency call sites in views/ai.js, found {calls}. "
+        "An exact count is deliberate: a >= threshold lets a partial regression "
+        "drop individual costs to unformatted output while still passing."
     )
 
 
