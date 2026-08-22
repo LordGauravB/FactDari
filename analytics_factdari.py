@@ -2347,6 +2347,229 @@ def explore_timing():
     })
 
 
+@app.route('/api/ai')
+@csrf.exempt  # Exempt from CSRF (read-only endpoint)
+@limiter.limit(f"{config.ANALYTICS_CONFIG['rate_limit_per_second']}/second")
+def ai_data():
+    """Data for the AI view: KPIs, cost timeline, operation/category/provider
+    breakdowns, latency, and the recent-usage audit log.
+
+    Deleted-fact policy (CLAUDE.md) is asymmetric here. The KPI, cost
+    timeline, operation, latency and provider queries below aggregate
+    AIUsageLogs alone - no join to Facts - so rows whose fact was later
+    deleted (FactID is NULL) are included by construction: the spend really
+    happened. The category breakdown cannot attribute a NULL-FactID row to
+    any category, so it buckets those under a literal deleted-fact marker via
+    a LEFT JOIN rather than dropping them with an INNER JOIN, which would
+    stop its total reconciling with the KPI total. The recent-usage log is the
+    audit trail and falls back through the insert-time content snapshot so a
+    since-deleted fact's entry still renders instead of vanishing.
+    """
+    profile_id = get_default_profile_id()
+
+    # Allowlist, never interpolated into SQL.
+    requested = (request.args.get('range') or '').strip()
+    range_key = requested if requested in PROGRESS_RANGES else '30d'
+    days = PROGRESS_RANGES[range_key]
+
+    try:
+        rows = fetch_query("SELECT CAST(dbo.LondonNow() AS DATE) AS today")
+        today = rows[0]['today'] if rows else datetime.now().date()
+    except Exception as e:
+        logger.warning(f"Could not fetch London date for AI window: {e}")
+        today = datetime.now().date()
+    if isinstance(today, datetime):
+        today = today.date()
+    elif isinstance(today, str):
+        try:
+            today = datetime.strptime(today, '%Y-%m-%d').date()
+        except ValueError:
+            today = datetime.now().date()
+    elif not isinstance(today, date):
+        today = datetime.now().date()
+
+    start = None if days is None else today - timedelta(days=days - 1)
+    start_str = start.strftime('%Y-%m-%d') if start else '1900-01-01'
+
+    def one(query, params=None, default=None):
+        try:
+            rows = fetch_query(query, params)
+            return rows[0] if rows else (default or {})
+        except pyodbc.Error as e:
+            logger.warning(f"AI query failed: {e}")
+            return default or {}
+
+    # Aggregate over all rows for this profile in the window - no join to
+    # Facts, so a deleted fact's spend still counts here.
+    summary = one("""
+        SELECT
+            COALESCE(SUM(Cost), 0) as TotalCost,
+            COALESCE(SUM(TotalTokens), 0) as TotalTokens,
+            COUNT(*) as Calls,
+            AVG(CAST(LatencyMs AS FLOAT)) as AvgLatencyMs,
+            SUM(CASE WHEN Status = 'SUCCESS' THEN 1 ELSE 0 END) as SuccessCount
+        FROM AIUsageLogs
+        WHERE ProfileID = ? AND CreatedAt >= ?
+    """, (profile_id, start_str))
+
+    cost_rows = fetch_query("""
+        SELECT
+            CONVERT(varchar, CreatedAt, 23) as Date,
+            COUNT(*) as Calls,
+            COALESCE(SUM(Cost), 0) as DailyCost,
+            COALESCE(SUM(TotalTokens), 0) as DailyTokens
+        FROM AIUsageLogs
+        WHERE ProfileID = ? AND CreatedAt >= ?
+        GROUP BY CONVERT(varchar, CreatedAt, 23)
+        ORDER BY CONVERT(varchar, CreatedAt, 23)
+    """, (profile_id, start_str)) or []
+
+    operation_rows = fetch_query("""
+        SELECT
+            COALESCE(OperationType, 'EXPLANATION') as OperationType,
+            COUNT(*) as CallCount,
+            COALESCE(SUM(Cost), 0) as TotalCost,
+            COALESCE(SUM(TotalTokens), 0) as TotalTokens
+        FROM AIUsageLogs
+        WHERE ProfileID = ? AND CreatedAt >= ?
+        GROUP BY OperationType
+        ORDER BY COUNT(*) DESC
+    """, (profile_id, start_str)) or []
+
+    # A NULL-FactID row (its fact was deleted) cannot be attributed to a
+    # category. LEFT JOIN through Facts/Categories and COALESCE it into a
+    # literal '(deleted)' bucket instead of losing it to an INNER JOIN, so
+    # this column's costs still sum to kpis.totalCost above.
+    category_rows = fetch_query("""
+        SELECT
+            COALESCE(c.CategoryName, '(deleted)') as CategoryName,
+            COUNT(*) as CallCount,
+            COALESCE(SUM(ai.Cost), 0) as TotalCost
+        FROM AIUsageLogs ai
+        LEFT JOIN Facts f ON ai.FactID = f.FactID
+        LEFT JOIN Categories c ON f.CategoryID = c.CategoryID
+        WHERE ai.ProfileID = ? AND ai.CreatedAt >= ?
+        GROUP BY c.CategoryName
+        ORDER BY COUNT(*) DESC
+    """, (profile_id, start_str)) or []
+
+    latency = one("""
+        SELECT
+            AVG(CAST(LatencyMs AS FLOAT)) as AvgMs,
+            COUNT(*) as Samples
+        FROM AIUsageLogs
+        WHERE ProfileID = ? AND CreatedAt >= ? AND LatencyMs IS NOT NULL
+    """, (profile_id, start_str))
+
+    # PERCENTILE_CONT is a window function - it needs its own OVER () and
+    # cannot sit in the same plain-aggregate SELECT as the AVG/COUNT above,
+    # so it gets its own scalar query.
+    p95_row = one("""
+        SELECT TOP 1
+            PERCENTILE_CONT(0.95) WITHIN GROUP (ORDER BY CAST(LatencyMs AS FLOAT)) OVER () as P95Ms
+        FROM AIUsageLogs
+        WHERE ProfileID = ? AND CreatedAt >= ? AND LatencyMs IS NOT NULL
+    """, (profile_id, start_str))
+
+    provider_rows = fetch_query("""
+        SELECT
+            COALESCE(Provider, 'Unknown') as Provider,
+            COUNT(*) as CallCount,
+            COALESCE(SUM(Cost), 0) as TotalCost,
+            AVG(CAST(LatencyMs AS FLOAT)) as AvgLatency
+        FROM AIUsageLogs
+        WHERE ProfileID = ? AND CreatedAt >= ?
+        GROUP BY Provider
+        ORDER BY COUNT(*) DESC
+    """, (profile_id, start_str)) or []
+
+    # Audit log: falls back through the content snapshot captured at insert
+    # time, then a placeholder label, so a since-deleted fact's entry still
+    # renders instead of vanishing - CLAUDE.md's documented exception to the
+    # drop-deleted-rows rule.
+    recent_rows = fetch_query(f"""
+        SELECT TOP {TOP_N_REVIEWS}
+            ai.CreatedAt,
+            COALESCE(LEFT(f.Content, 100), LEFT(ai.FactContentSnapshot, 100), 'Deleted Fact') as FactContent,
+            ai.OperationType,
+            ai.TotalTokens,
+            ai.Cost,
+            ai.LatencyMs,
+            ai.Status,
+            ai.ModelName as Model
+        FROM AIUsageLogs ai
+        LEFT JOIN Facts f ON ai.FactID = f.FactID
+        WHERE ai.ProfileID = ? AND ai.CreatedAt >= ?
+        ORDER BY ai.CreatedAt DESC
+    """, (profile_id, start_str)) or []
+
+    calls = int((summary or {}).get('Calls', 0) or 0)
+    success_count = (summary or {}).get('SuccessCount')
+    avg_latency_ms = (summary or {}).get('AvgLatencyMs')
+    latency_avg = (latency or {}).get('AvgMs')
+    latency_samples = int((latency or {}).get('Samples', 0) or 0)
+    p95 = (p95_row or {}).get('P95Ms')
+
+    return jsonify({
+        'range': range_key,
+        'kpis': {
+            'totalCost': float((summary or {}).get('TotalCost', 0) or 0),
+            'totalTokens': int((summary or {}).get('TotalTokens', 0) or 0),
+            'calls': calls,
+            'avgLatencyMs': float(avg_latency_ms) if avg_latency_ms is not None else None,
+            'successRate': round((int(success_count or 0) / calls) * 100, 1) if calls else None,
+        },
+        'costOverTime': [
+            {
+                'date': r.get('Date'),
+                'cost': float(r.get('DailyCost') or 0),
+                'tokens': int(r.get('DailyTokens') or 0),
+                'calls': int(r.get('Calls') or 0),
+            } for r in cost_rows
+        ],
+        'byOperation': [
+            {
+                'operation': r.get('OperationType'),
+                'calls': int(r.get('CallCount') or 0),
+                'cost': float(r.get('TotalCost') or 0),
+                'tokens': int(r.get('TotalTokens') or 0),
+            } for r in operation_rows
+        ],
+        'byCategory': [
+            {
+                'category': r.get('CategoryName'),
+                'calls': int(r.get('CallCount') or 0),
+                'cost': float(r.get('TotalCost') or 0),
+            } for r in category_rows
+        ],
+        'latency': {
+            'avgMs': float(latency_avg) if latency_avg is not None else None,
+            'p95Ms': float(p95) if p95 is not None else None,
+            'samples': latency_samples,
+        },
+        'byProvider': [
+            {
+                'provider': r.get('Provider'),
+                'calls': int(r.get('CallCount') or 0),
+                'cost': float(r.get('TotalCost') or 0),
+                'avgLatencyMs': float(r['AvgLatency']) if r.get('AvgLatency') is not None else None,
+            } for r in provider_rows
+        ],
+        'recent': [
+            {
+                'at': r.get('CreatedAt'),
+                'fact': r.get('FactContent'),
+                'operation': r.get('OperationType'),
+                'tokens': int(r.get('TotalTokens') or 0),
+                'cost': float(r.get('Cost') or 0),
+                'latencyMs': int(r.get('LatencyMs') or 0),
+                'status': r.get('Status'),
+                'model': r.get('Model'),
+            } for r in recent_rows
+        ],
+    })
+
+
 def calculate_review_streak(profile_id: int):
     """Calculate the current review streak for a profile"""
     query = """

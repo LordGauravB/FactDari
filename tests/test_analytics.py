@@ -1230,3 +1230,152 @@ class TestExploreTimingEndpoint:
             assert isinstance(row['shown'], int)
         # 30-day window, one entry per day
         assert len(payload['questions']) >= 29
+
+
+class TestAIEndpoint:
+    def _payload(self, side_effect=None, url='/api/ai'):
+        import analytics_factdari as a
+        if side_effect is None:
+            side_effect = lambda query, params=None: []
+        with patch.object(a, 'fetch_query', side_effect=side_effect), \
+             patch.object(a, 'get_default_profile_id', return_value=1):
+            a.app.config['TESTING'] = True
+            return json.loads(a.app.test_client().get(url).data)
+
+    def test_route_is_registered(self):
+        with patch('pyodbc.connect'):
+            from analytics_factdari import app
+            assert '/api/ai' in [r.rule for r in app.url_map.iter_rules()]
+
+    def test_returns_the_documented_top_level_keys(self):
+        payload = self._payload()
+        for key in ('range', 'kpis', 'costOverTime', 'byOperation',
+                    'byCategory', 'latency', 'byProvider', 'recent'):
+            assert key in payload, f"missing key: {key}"
+        for key in ('totalCost', 'totalTokens', 'calls', 'avgLatencyMs', 'successRate'):
+            assert key in payload['kpis']
+        for key in ('avgMs', 'p95Ms', 'samples'):
+            assert key in payload['latency']
+
+    @pytest.mark.parametrize("value,expected", [
+        ('7d', '7d'), ('30d', '30d'), ('6m', '6m'), ('all', 'all'),
+        ('bogus', '30d'), ('', '30d'), (None, '30d'),
+    ])
+    def test_range_is_validated_against_an_allowlist(self, value, expected):
+        url = '/api/ai' if value is None else f'/api/ai?range={value}'
+        payload = self._payload(url=url)
+        assert payload['range'] == expected
+
+    def test_range_allowlist_reaches_the_sql_not_just_the_response(self):
+        """payload['range'] is computed from the sanitised key; the WHERE can
+        still use the raw one. Assert on what actually executed."""
+        import analytics_factdari as a
+        captured = []
+
+        def spy(query, params=None):
+            captured.append((query, params))
+            return []
+
+        with patch.object(a, 'fetch_query', side_effect=spy), \
+             patch.object(a, 'get_default_profile_id', return_value=1):
+            a.app.config['TESTING'] = True
+            a.app.test_client().get("/api/ai?range=all'; DROP TABLE AIUsageLogs--")
+        assert captured
+        for query, _ in captured:
+            assert 'DROP TABLE' not in query.upper()
+
+    def test_kpis_and_latency_are_null_with_zero_samples(self):
+        """An average/rate over zero rows is undefined, not zero - reporting
+        0 would read as 'instant, all failed' rather than 'no data yet'."""
+        payload = self._payload()
+        assert payload['kpis']['avgLatencyMs'] is None
+        assert payload['kpis']['successRate'] is None
+        assert payload['kpis']['totalCost'] == 0
+        assert payload['kpis']['totalTokens'] == 0
+        assert payload['kpis']['calls'] == 0
+        assert payload['latency']['avgMs'] is None
+        assert payload['latency']['p95Ms'] is None
+        assert payload['latency']['samples'] == 0
+
+    def test_kpis_success_rate_computed_from_summary_row(self):
+        def side_effect(query, params=None):
+            if 'AvgLatencyMs' in query and 'SuccessCount' in query:
+                return [{'TotalCost': 1.5, 'TotalTokens': 1000, 'Calls': 4,
+                          'AvgLatencyMs': 250.0, 'SuccessCount': 3}]
+            return []
+        payload = self._payload(side_effect)
+        assert payload['kpis']['totalCost'] == 1.5
+        assert payload['kpis']['totalTokens'] == 1000
+        assert payload['kpis']['calls'] == 4
+        assert payload['kpis']['avgLatencyMs'] == 250.0
+        assert payload['kpis']['successRate'] == 75.0
+
+    def test_by_category_buckets_deleted_facts_under_a_literal_label(self):
+        """The COALESCE that turns a NULL CategoryName into '(deleted)' runs
+        in SQL, which this mock bypasses entirely - so the row handed back
+        here simulates SQL's own output (already coalesced), and the
+        assertion is that ai_data passes it through rather than dropping or
+        relabelling it. The companion source-inspection test below is what
+        actually proves the SQL performs that COALESCE."""
+        def side_effect(query, params=None):
+            if 'CategoryName' in query:
+                return [{'CategoryName': '(deleted)', 'CallCount': 2, 'TotalCost': 0.5},
+                        {'CategoryName': 'Science', 'CallCount': 5, 'TotalCost': 1.2}]
+            return []
+        payload = self._payload(side_effect)
+        categories = {row['category']: row for row in payload['byCategory']}
+        assert '(deleted)' in categories
+        assert categories['(deleted)']['calls'] == 2
+        assert categories['(deleted)']['cost'] == 0.5
+        assert 'Science' in categories
+
+    def test_by_category_sql_coalesces_null_category_to_the_deleted_marker(self):
+        import io, os, re
+        root = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+        src = io.open(os.path.join(root, 'analytics_factdari.py'), encoding='utf-8').read()
+        start = src.index('def ai_data')
+        end = src.index('\n@app.route', start + 10) if '\n@app.route' in src[start:] else len(src)
+        block = re.sub(r'(?m)#.*$', '', src[start:end])
+        assert "COALESCE(c.CategoryName, '(deleted)')" in block
+
+    def test_by_category_uses_left_join_not_inner(self):
+        """An INNER JOIN through Facts would silently drop NULL-FactID rows,
+        so byCategory's total would stop reconciling with kpis.totalCost."""
+        import io, os, re
+        root = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+        src = io.open(os.path.join(root, 'analytics_factdari.py'), encoding='utf-8').read()
+        start = src.index('def ai_data')
+        end = src.index('\n@app.route', start + 10) if '\n@app.route' in src[start:] else len(src)
+        block = re.sub(r'(?m)#.*$', '', src[start:end])
+        anchor = block.index("'(deleted)'")
+        category_block = block[max(0, anchor - 100):anchor + 500]
+        assert 'LEFT JOIN Facts' in category_block
+        assert 'INNER JOIN Facts' not in category_block
+
+    def test_aggregates_include_deleted_fact_rows(self):
+        """CLAUDE.md: aggregate AI totals include FactID IS NULL rows - the
+        spend really happened. Only ranking/audit tables filter them."""
+        import io, os, re
+        root = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+        src = io.open(os.path.join(root, 'analytics_factdari.py'), encoding='utf-8').read()
+        start = src.index('def ai_data')
+        end = src.index('\n@app.route', start + 10) if '\n@app.route' in src[start:] else len(src)
+        block = re.sub(r'(?m)#.*$', '', src[start:end])
+        summary = block[:block.index('byCategory')] if 'byCategory' in block else block
+        assert 'FactID IS NOT NULL' not in summary, (
+            "aggregate AI queries must not exclude deleted-fact rows"
+        )
+
+    def test_recent_log_preserves_deleted_facts_via_snapshot(self):
+        """Comments are stripped first: an earlier draft of this function had
+        a comment ABOVE the query that mentioned both FactContentSnapshot and
+        'Deleted Fact' in prose, which let a bare substring check pass even
+        after the fallback was deleted from the actual SQL."""
+        import io, os, re
+        root = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+        src = io.open(os.path.join(root, 'analytics_factdari.py'), encoding='utf-8').read()
+        start = src.index('def ai_data')
+        end = src.index('\n@app.route', start + 10) if '\n@app.route' in src[start:] else len(src)
+        block = re.sub(r'(?m)#.*$', '', src[start:end])
+        assert 'FactContentSnapshot' in block
+        assert "'Deleted Fact'" in block
