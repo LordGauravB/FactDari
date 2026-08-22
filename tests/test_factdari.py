@@ -6,6 +6,7 @@ from datetime import datetime, timedelta
 from unittest.mock import MagicMock
 import time
 
+import pytest
 import requests
 
 import config
@@ -987,3 +988,117 @@ def test_factdari_only_reads_config_keys_that_exist():
     referenced |= set(re.findall(r"UI_CONFIG\.get\(['\"]([a-z_]+)['\"]", source))
     missing = sorted(k for k in referenced if k not in config.UI_CONFIG)
     assert missing == [], f"factdari.py reads UI_CONFIG keys that no longer exist: {missing}"
+
+
+def _factdari_source():
+    import io
+    import os
+    path = os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))),
+                        'factdari.py')
+    return io.open(path, encoding='utf-8').read()
+
+
+def _blank_out_comments(source):
+    """Replace comment text with spaces, character-for-character, so line
+    numbers and byte offsets in the un-commented source stay aligned with the
+    original file. Uses tokenize (not a naive '#' split) so a literal '#'
+    inside a string or raw-string regex (e.g. the markdown heading pattern
+    elsewhere in factdari.py) is never mistaken for a comment marker.
+    """
+    import io
+    import tokenize
+
+    chars = list(source)
+    lines = source.splitlines(keepends=True)
+    line_start_offset = [0]
+    for line in lines:
+        line_start_offset.append(line_start_offset[-1] + len(line))
+
+    tokens = tokenize.generate_tokens(io.StringIO(source).readline)
+    for tok in tokens:
+        if tok.type == tokenize.COMMENT:
+            srow, scol = tok.start
+            erow, ecol = tok.end
+            start = line_start_offset[srow - 1] + scol
+            end = line_start_offset[erow - 1] + ecol
+            for i in range(start, end):
+                chars[i] = ' '
+    return ''.join(chars)
+
+
+def _enclosing_call_statement(source, match_start):
+    """Return the full `name(...)` statement that contains position
+    match_start, by walking outward to the nearest unmatched '(' and then
+    forward to its matching ')' (tracking nesting depth). This finds the
+    real end of a multi-line tk.Button(...)/config(...) call instead of
+    guessing with a fixed-width character window, which can either cut off
+    a wrapped fg= argument or bleed into an unrelated following statement.
+    """
+    depth = 0
+    i = match_start
+    start = None
+    while i > 0:
+        i -= 1
+        if source[i] == ')':
+            depth += 1
+        elif source[i] == '(':
+            if depth == 0:
+                start = i
+                break
+            depth -= 1
+    if start is None:
+        return source[match_start:match_start + 200]
+
+    depth = 0
+    j = start
+    while j < len(source):
+        if source[j] == '(':
+            depth += 1
+        elif source[j] == ')':
+            depth -= 1
+            if depth == 0:
+                return source[start:j + 1]
+        j += 1
+    return source[start:]
+
+
+class TestWidgetFilledControlsMeetAA:
+    """Spec 7.1: fg=self.INK on a filled control measured 2.05-2.73:1 against
+    the current dark palette, below the 4.5:1 AA text threshold. The fix
+    exposes tokens_generated.DARK['accent_ink'] to the widget as
+    UI_CONFIG['on_fill'] and re-points every filled control's fg at it.
+    """
+
+    FILLS = ('accent', 'success', 'danger', 'warning')
+
+    def test_on_fill_ink_is_exposed_to_the_widget(self):
+        assert 'on_fill' in config.UI_CONFIG
+
+    @pytest.mark.parametrize("fill", FILLS)
+    def test_on_fill_ink_clears_aa_on_every_filled_control(self, fill):
+        from scripts.build_tokens import contrast_ratio
+        ratio = contrast_ratio(config.UI_CONFIG['on_fill'], config.UI_CONFIG[fill])
+        assert ratio >= 4.5, f"on_fill on {fill} is {ratio:.2f}:1"
+
+    def test_no_filled_control_still_paints_ink(self):
+        """Every bg=self.<FILL> button must use fg=self.ON_FILL, not
+        fg=self.INK. Comments are stripped first (via tokenize, so string
+        literals containing '#' are untouched) and each candidate is checked
+        against the whole enclosing call statement, not a fixed character
+        window, so a wrapped fg= argument on a later line is still found and
+        a match inside a comment can never count. The offending pattern is
+        matched with a trailing word boundary so a legitimate
+        fg=self.INK_MUTED can never be mistaken for the forbidden
+        fg=self.INK (the same class of bug as an 'ai-category' substring
+        matching inside 'ai-category-chart').
+        """
+        import re
+
+        source = _blank_out_comments(_factdari_source())
+        offenders = []
+        for match in re.finditer(r'bg=self\.(?:ACCENT|SUCCESS|DANGER|WARNING)\b', source):
+            statement = _enclosing_call_statement(source, match.start())
+            if re.search(r'fg=self\.INK\b', statement):
+                line = source[:match.start()].count('\n') + 1
+                offenders.append(line)
+        assert offenders == [], f"filled controls still using INK at lines {offenders}"

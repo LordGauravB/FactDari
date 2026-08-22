@@ -131,6 +131,10 @@ UI_CONFIG = {
     'success': os.environ.get('FACTDARI_COLOR_SUCCESS', tokens_generated.DARK['success']),
     'warning': os.environ.get('FACTDARI_COLOR_WARNING', tokens_generated.DARK['warning']),
     'danger': os.environ.get('FACTDARI_COLOR_DANGER', tokens_generated.DARK['danger']),
+    # Text that sits ON a filled control. UI_CONFIG['ink'] is for text on the
+    # ground/surface; on a filled accent/success/danger/warning button it
+    # measures 2.05-2.73:1, below AA. See spec 7.1.
+    'on_fill': os.environ.get('FACTDARI_COLOR_ON_FILL', tokens_generated.DARK['accent_ink']),
 
     # Fonts - tkinter can only use locally installed faces.
     'font_family': tokens_generated.FONTS['widget']['ui'],

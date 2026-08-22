@@ -70,7 +70,7 @@ class TestUIConfig:
         """Every widget colour is a hex value drawn from a semantic role."""
         import config
         color_keys = ['ground', 'surface', 'surface_sunken', 'ink', 'ink_muted',
-                      'rule', 'accent', 'success', 'warning', 'danger']
+                      'rule', 'accent', 'success', 'warning', 'danger', 'on_fill']
         for key in color_keys:
             color = config.UI_CONFIG[key]
             assert color.startswith('#'), f"{key} = {color!r} is not hex"

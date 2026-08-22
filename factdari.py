@@ -348,8 +348,8 @@ class FactDariApp:
                               fg=self.SUCCESS, bg=self.GROUND, font=(self.NORMAL_FONT[0], 12, 'italic'))
         
         # Create start reviewing button
-        self.start_button = tk.Button(self.content_frame, text="Start Reviewing", command=self.start_reviewing, 
-                              bg=self.SUCCESS, fg=self.INK, cursor="hand2", borderwidth=0, 
+        self.start_button = tk.Button(self.content_frame, text="Start Reviewing", command=self.start_reviewing,
+                              bg=self.SUCCESS, fg=self.ON_FILL, cursor="hand2", borderwidth=0,
                               highlightthickness=0, padx=20, pady=10,
                               font=self.LARGE_FONT)
         
@@ -361,13 +361,13 @@ class FactDariApp:
 
         # Previous button
         self.prev_button = tk.Button(self.nav_buttons, text="Previous", command=self.show_previous_fact,
-                           bg=self.ACCENT, fg=self.INK,
+                           bg=self.ACCENT, fg=self.ON_FILL,
                            cursor="hand2", borderwidth=0, highlightthickness=0, padx=10, pady=5, width=10)
         self.prev_button.pack(side="left", padx=5)
 
         # Next button
         self.next_button = tk.Button(self.nav_buttons, text="Next", command=self.show_next_fact,
-                                bg=self.ACCENT, fg=self.INK, cursor="hand2", borderwidth=0,
+                                bg=self.ACCENT, fg=self.ON_FILL, cursor="hand2", borderwidth=0,
                                 highlightthickness=0, padx=10, pady=5, width=10)
         self.next_button.pack(side="left", padx=5)
         
@@ -439,7 +439,7 @@ class FactDariApp:
             text="Reveal Answer",
             command=self.reveal_answer,
             bg=self.SUCCESS,
-            fg=self.INK,
+            fg=self.ON_FILL,
             cursor="hand2",
             borderwidth=0,
             highlightthickness=0,
@@ -649,7 +649,7 @@ class FactDariApp:
         row("Mark as Known", "k")
         row("Static Position", "s")
 
-        tk.Button(win, text="Close", command=on_close, bg=self.ACCENT, fg=self.INK, cursor="hand2", borderwidth=0, highlightthickness=0, padx=10, pady=5).pack(pady=10)
+        tk.Button(win, text="Close", command=on_close, bg=self.ACCENT, fg=self.ON_FILL, cursor="hand2", borderwidth=0, highlightthickness=0, padx=10, pady=5).pack(pady=10)
 
     def show_achievements_window(self):
         """Display achievements, status, and progress."""
@@ -801,7 +801,7 @@ class FactDariApp:
 
         btn_frame = tk.Frame(dlg, bg=self.GROUND)
         btn_frame.pack(pady=10)
-        tk.Button(btn_frame, text=ok_text, command=on_ok, bg=self.DANGER if ok_text.lower()=="delete" else self.ACCENT, fg=self.INK, borderwidth=0, highlightthickness=0, padx=12, pady=5).pack(side='left', padx=6)
+        tk.Button(btn_frame, text=ok_text, command=on_ok, bg=self.DANGER if ok_text.lower()=="delete" else self.ACCENT, fg=self.ON_FILL, borderwidth=0, highlightthickness=0, padx=12, pady=5).pack(side='left', padx=6)
         tk.Button(btn_frame, text=cancel_text, command=on_cancel, bg=self.INK_MUTED, fg=self.INK, borderwidth=0, highlightthickness=0, padx=12, pady=5).pack(side='left', padx=6)
 
         dlg.bind('<Return>', lambda e: on_ok())
@@ -843,7 +843,7 @@ class FactDariApp:
 
         btn_frame = tk.Frame(dlg, bg=self.GROUND)
         btn_frame.pack(pady=10)
-        tk.Button(btn_frame, text="OK", command=on_ok, bg=self.ACCENT, fg=self.INK, borderwidth=0, highlightthickness=0, padx=12, pady=5).pack(side='left', padx=6)
+        tk.Button(btn_frame, text="OK", command=on_ok, bg=self.ACCENT, fg=self.ON_FILL, borderwidth=0, highlightthickness=0, padx=12, pady=5).pack(side='left', padx=6)
         tk.Button(btn_frame, text="Cancel", command=on_cancel, bg=self.INK_MUTED, fg=self.INK, borderwidth=0, highlightthickness=0, padx=12, pady=5).pack(side='left', padx=6)
 
         dlg.bind('<Return>', lambda e: on_ok())
@@ -1224,6 +1224,7 @@ class FactDariApp:
         self.SUCCESS = config.UI_CONFIG['success']
         self.WARNING = config.UI_CONFIG['warning']
         self.DANGER = config.UI_CONFIG['danger']
+        self.ON_FILL = config.UI_CONFIG['on_fill']
 
     def _ai_headers(self, api_key: str):
         """Build request headers for the OpenRouter chat completions call."""
@@ -3012,12 +3013,12 @@ class FactDariApp:
         # Buttons row
         btn_row = tk.Frame(add_window, bg=self.GROUND)
         btn_row.pack(pady=20)
-        save_close_btn = tk.Button(btn_row, text="Save & Close", bg=self.SUCCESS, fg=self.INK,
+        save_close_btn = tk.Button(btn_row, text="Save & Close", bg=self.SUCCESS, fg=self.ON_FILL,
                                     command=lambda: save_fact(True), cursor="hand2", borderwidth=0,
                                     highlightthickness=0, padx=10, pady=5,
                                     font=(self.NORMAL_FONT[0], self.NORMAL_FONT[1], 'bold'))
         save_close_btn.pack(side='left', padx=6)
-        add_another_btn = tk.Button(btn_row, text="Save & Add Another", bg=self.ACCENT, fg=self.INK,
+        add_another_btn = tk.Button(btn_row, text="Save & Add Another", bg=self.ACCENT, fg=self.ON_FILL,
                                     command=lambda: save_fact(False), cursor="hand2", borderwidth=0,
                                     highlightthickness=0, padx=10, pady=5,
                                     font=(self.NORMAL_FONT[0], self.NORMAL_FONT[1], 'bold'))
@@ -3230,7 +3231,7 @@ class FactDariApp:
                 self.clear_status_after_delay()
         
         # Update button
-        update_button = tk.Button(edit_window, text="Update Fact", bg=self.ACCENT, fg=self.INK, 
+        update_button = tk.Button(edit_window, text="Update Fact", bg=self.ACCENT, fg=self.ON_FILL,
                                 command=update_fact, cursor="hand2", borderwidth=0, 
                                 highlightthickness=0, padx=10, pady=5,
                                 font=(self.NORMAL_FONT[0], self.NORMAL_FONT[1], 'bold'))
@@ -3431,7 +3432,7 @@ class FactDariApp:
         new_cat_entry = tk.Entry(add_frame, width=20, font=self.NORMAL_FONT)
         new_cat_entry.pack(side="left", padx=5, fill="x", expand=True)
         
-        add_button = tk.Button(add_frame, text="Add", bg=self.SUCCESS, fg=self.INK, 
+        add_button = tk.Button(add_frame, text="Add", bg=self.SUCCESS, fg=self.ON_FILL,
                             command=lambda: self._add_category(new_cat_entry), 
                             cursor="hand2", borderwidth=0, highlightthickness=0, padx=10)
         add_button.pack(side="left", padx=5)
@@ -3511,13 +3512,13 @@ class FactDariApp:
         action_frame.pack(fill="x", padx=20, pady=10)
         
         # Rename button
-        rename_button = tk.Button(action_frame, text="Rename", bg=self.ACCENT, fg=self.INK, 
+        rename_button = tk.Button(action_frame, text="Rename", bg=self.ACCENT, fg=self.ON_FILL,
                                 command=lambda: self._rename_category(cat_listbox, refresh_callback), 
                                 cursor="hand2", borderwidth=0, highlightthickness=0, padx=10, pady=5)
         rename_button.pack(side="left", padx=5)
         
         # Delete button
-        delete_button_cat = tk.Button(action_frame, text="Delete", bg=self.DANGER, fg=self.INK, 
+        delete_button_cat = tk.Button(action_frame, text="Delete", bg=self.DANGER, fg=self.ON_FILL, 
                                     command=lambda: self._delete_category(cat_listbox, refresh_callback), 
                                     cursor="hand2", borderwidth=0, highlightthickness=0, padx=10, pady=5)
         delete_button_cat.pack(side="left", padx=5)
