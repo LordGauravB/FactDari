@@ -1841,22 +1841,186 @@ def today_data():
     })
 
 
+PROGRESS_RANGES = {'7d': 7, '30d': 30, '6m': 182, 'all': None}
+
+
+@app.route('/api/progress')
+@csrf.exempt  # Exempt from CSRF (read-only endpoint)
+@limiter.limit(f"{config.ANALYTICS_CONFIG['rate_limit_per_second']}/second")
+def progress_data():
+    """Data for the Progress view."""
+    profile_id = get_default_profile_id()
+
+    # Allowlist, never interpolated into SQL.
+    requested = (request.args.get('range') or '').strip()
+    range_key = requested if requested in PROGRESS_RANGES else '30d'
+    days = PROGRESS_RANGES[range_key]
+
+    try:
+        rows = fetch_query("SELECT CAST(dbo.LondonNow() AS DATE) AS today")
+        today = rows[0]['today'] if rows else datetime.now().date()
+    except Exception as e:
+        logger.warning(f"Could not fetch London date for Progress window: {e}")
+        today = datetime.now().date()
+    if isinstance(today, datetime):
+        today = today.date()
+    elif isinstance(today, str):
+        try:
+            today = datetime.strptime(today, '%Y-%m-%d').date()
+        except ValueError:
+            today = datetime.now().date()
+    elif not isinstance(today, date):
+        today = datetime.now().date()
+
+    start = None if days is None else today - timedelta(days=days - 1)
+    start_str = start.strftime('%Y-%m-%d') if start else '1900-01-01'
+
+    known_rows = fetch_query("""
+        SELECT CONVERT(varchar, pf.KnownSince, 23) as Date, COUNT(*) as Known
+        FROM ProfileFacts pf
+        INNER JOIN Facts f ON f.FactID = pf.FactID
+        WHERE pf.ProfileID = ? AND f.CreatedBy = ?
+          AND pf.KnownSince IS NOT NULL AND pf.KnownSince >= ?
+        GROUP BY CONVERT(varchar, pf.KnownSince, 23)
+        ORDER BY CONVERT(varchar, pf.KnownSince, 23)
+    """, (profile_id, profile_id, start_str)) or []
+
+    added_rows = fetch_query("""
+        SELECT CONVERT(varchar, f.DateAdded, 23) as Date, COUNT(*) as Added
+        FROM Facts f
+        WHERE f.CreatedBy = ? AND f.DateAdded >= ?
+        GROUP BY CONVERT(varchar, f.DateAdded, 23)
+        ORDER BY CONVERT(varchar, f.DateAdded, 23)
+    """, (profile_id, start_str)) or []
+
+    known_by = {str(r['Date']): int(r['Known'] or 0) for r in known_rows}
+    added_by = {str(r['Date']): int(r['Added'] or 0) for r in added_rows}
+    all_days = sorted(set(known_by) | set(added_by))
+    knowledge = [
+        {'date': d, 'known': known_by.get(d, 0), 'added': added_by.get(d, 0)}
+        for d in all_days
+    ]
+
+    # One query replacing seven overlapping category charts.
+    #
+    # Question coverage uses a correlated EXISTS, NOT a join. A fact has MANY
+    # questions (the refresh lifecycle regenerates a set of them), so joining
+    # Questions would multiply each fact's row and silently inflate every SUM
+    # below - known counts, favourites and reviews alike. ProfileFacts is safe
+    # to join: it is one row per (profile, fact).
+    #
+    # SQL Server rejects a subquery - EXISTS or scalar - directly inside a CASE
+    # that is itself an argument to an aggregate ("Cannot perform an aggregate
+    # function on an expression containing an aggregate or a subquery", error
+    # 130), even correlated against a joined column and not itself an
+    # aggregate. Verified live against the real DB in Step 6. OUTER APPLY
+    # evaluates the correlated EXISTS per row first, so SUM only ever
+    # aggregates a plain 0/1 column.
+    categories = fetch_query("""
+        SELECT
+            c.CategoryName,
+            COUNT(DISTINCT f.FactID) as Facts,
+            SUM(CASE WHEN pf.IsEasy = 1 THEN 1 ELSE 0 END) as Known,
+            SUM(CASE WHEN pf.IsFavorite = 1 THEN 1 ELSE 0 END) as Favourites,
+            SUM(COALESCE(pf.PersonalReviewCount, 0)) as Reviews,
+            SUM(qc.HasQuestions) as WithQuestions
+        FROM Categories c
+        LEFT JOIN Facts f ON c.CategoryID = f.CategoryID AND f.CreatedBy = ?
+        LEFT JOIN ProfileFacts pf ON pf.FactID = f.FactID AND pf.ProfileID = ?
+        OUTER APPLY (
+            SELECT CASE WHEN EXISTS (
+                    SELECT 1 FROM Questions q WHERE q.FactID = f.FactID
+                ) THEN 1 ELSE 0 END as HasQuestions
+        ) qc
+        WHERE c.CreatedBy = ? AND c.IsActive = 1
+        GROUP BY c.CategoryName
+        HAVING COUNT(DISTINCT f.FactID) > 0
+        ORDER BY COUNT(DISTINCT f.FactID) DESC
+    """, (profile_id, profile_id, profile_id)) or []
+
+    heat_rows = fetch_query("""
+        SET DATEFIRST 1; -- Monday = 1
+        SELECT DATEPART(weekday, rl.ReviewDate) as Dow,
+               DATEPART(hour, rl.ReviewDate) as Hr,
+               COUNT(*) as Reviews
+        FROM FactLogs rl
+        JOIN ReviewSessions rs ON rs.SessionID = rl.SessionID
+        WHERE (rl.Action IS NULL OR rl.Action = 'view')
+          AND COALESCE(rl.TimedOut, 0) = 0
+          AND rs.ProfileID = ?
+        GROUP BY DATEPART(weekday, rl.ReviewDate), DATEPART(hour, rl.ReviewDate)
+    """, (profile_id,)) or []
+
+    heatmap = [[0] * 24 for _ in range(7)]
+    for r in heat_rows:
+        dow = int(r.get('Dow') or 1) - 1
+        hr = int(r.get('Hr') or 0)
+        if 0 <= dow < 7 and 0 <= hr < 24:
+            heatmap[dow][hr] = int(r.get('Reviews') or 0)
+
+    velocity_rows = fetch_query("""
+        SELECT DATEDIFF(day, f.DateAdded, pf.KnownSince) as Days
+        FROM ProfileFacts pf
+        INNER JOIN Facts f ON f.FactID = pf.FactID
+        WHERE pf.ProfileID = ? AND f.CreatedBy = ?
+          AND pf.KnownSince IS NOT NULL AND f.DateAdded IS NOT NULL
+          AND DATEDIFF(day, f.DateAdded, pf.KnownSince) >= 0
+    """, (profile_id, profile_id)) or []
+    spans = sorted(int(r['Days']) for r in velocity_rows if r.get('Days') is not None)
+    median = None
+    if spans:
+        mid = len(spans) // 2
+        median = float(spans[mid]) if len(spans) % 2 else (spans[mid - 1] + spans[mid]) / 2.0
+
+    ach_total = fetch_query("SELECT COUNT(*) as Total FROM Achievements") or []
+    ach_unlocked = fetch_query(
+        "SELECT COUNT(*) as Unlocked FROM AchievementUnlocks WHERE ProfileID = ?",
+        (profile_id,)) or []
+    ach_recent = fetch_query(f"""
+        SELECT TOP {TOP_N_DEFAULT} a.Name, a.Category, au.UnlockDate
+        FROM AchievementUnlocks au
+        JOIN Achievements a ON a.AchievementID = au.AchievementID
+        WHERE au.ProfileID = ?
+        ORDER BY au.UnlockDate DESC
+    """, (profile_id,)) or []
+
+    streak = calculate_review_streak(profile_id)
+
+    return jsonify({
+        'range': range_key,
+        'streak': {
+            'current': int(streak.get('current_streak', 0) or 0),
+            'longest': int(streak.get('longest_streak', 0) or 0),
+            'lastReview': streak.get('last_review'),
+        },
+        'knowledge': knowledge,
+        'categories': [
+            {
+                'category': r.get('CategoryName'),
+                'facts': int(r.get('Facts') or 0),
+                'known': int(r.get('Known') or 0),
+                'pct': round((int(r.get('Known') or 0) / int(r.get('Facts') or 1)) * 100, 1),
+                'reviews': int(r.get('Reviews') or 0),
+                'favourites': int(r.get('Favourites') or 0),
+                'questionCoverage': round(
+                    (int(r.get('WithQuestions') or 0) / int(r.get('Facts') or 1)) * 100, 1),
+            } for r in categories
+        ],
+        'heatmap': heatmap,
+        'velocity': {'medianDays': median, 'count': len(spans)},
+        'achievements': {
+            'unlocked': int(ach_unlocked[0]['Unlocked']) if ach_unlocked else 0,
+            'total': int(ach_total[0]['Total']) if ach_total else 0,
+            'recent': [
+                {'name': r.get('Name'), 'category': r.get('Category'), 'at': r.get('UnlockDate')}
+                for r in ach_recent
+            ],
+        },
+    })
+
+
 def calculate_review_streak(profile_id: int):
     """Calculate the current review streak for a profile"""
-    # Fetch longest streak from GamificationProfile
-    profile_longest = 0
-    try:
-        profile_row = fetch_query(
-            "SELECT LongestStreak FROM GamificationProfile WHERE ProfileID = ?",
-            (profile_id,)
-        )
-        if profile_row:
-            profile_longest = int(profile_row[0].get('LongestStreak', 0) or 0)
-    except pyodbc.Error as e:
-        logger.error(f"Database error fetching longest streak: {e}")
-    except (ValueError, TypeError, IndexError, KeyError) as e:
-        logger.warning(f"Data error parsing longest streak: {e}")
-
     query = """
     SELECT DISTINCT CONVERT(date, rl.ReviewDate) as ReviewDate
     FROM FactLogs rl
@@ -1870,7 +2034,7 @@ def calculate_review_streak(profile_id: int):
     review_dates = fetch_query(query, (profile_id,))
 
     if not review_dates:
-        return {'current_streak': 0, 'longest_streak': profile_longest, 'last_review': None}
+        return {'current_streak': 0, 'longest_streak': 0, 'last_review': None}
 
     # Coerce DB values to date objects
     def to_date(val):
@@ -1893,10 +2057,21 @@ def calculate_review_streak(profile_id: int):
         today = datetime.now().date()
     yesterday = today - timedelta(days=1)
 
+    # Longest run in the same log data. Previously this read the check-in
+    # high-water mark column on GamificationProfile, which meant current and
+    # longest counted different things in one tile.
+    longest = 0
+    run = 0
+    previous = None
+    for day in sorted(set(ordered_dates)):
+        run = run + 1 if previous is not None and (day - previous).days == 1 else 1
+        longest = max(longest, run)
+        previous = day
+
     # Determine starting day for streak (today or yesterday)
     start = ordered_dates[0]
     if start not in (today, yesterday):
-        return {'current_streak': 0, 'longest_streak': profile_longest, 'last_review': start.isoformat()}
+        return {'current_streak': 0, 'longest_streak': longest, 'last_review': start.isoformat()}
 
     # Count consecutive days backward from the start day
     current_streak = 1
@@ -1911,7 +2086,7 @@ def calculate_review_streak(profile_id: int):
 
     return {
         'current_streak': current_streak,
-        'longest_streak': profile_longest,
+        'longest_streak': longest,
         'last_review': last_review
     }
 

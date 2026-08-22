@@ -6,6 +6,7 @@ from unittest.mock import patch, MagicMock
 import os
 import sys
 import json
+import pytest
 
 sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 
@@ -524,8 +525,8 @@ class TestAnalyticsHelpers:
         old_date = (datetime.now().date() - timedelta(days=5)).isoformat()
         with patch('analytics_factdari.fetch_query') as mock_fetch:
             mock_fetch.side_effect = [
-                [{'LongestStreak': 7}],
                 [{'ReviewDate': old_date}],
+                [],
             ]
 
             result = calculate_review_streak(1)
@@ -646,3 +647,90 @@ def test_level_progress_matches_the_configured_total_at_level_99():
     assert consumed == total, (
         f"levels 1-99 should require exactly {total} XP, got {consumed}"
     )
+
+
+class TestProgressEndpoint:
+    def test_route_is_registered(self):
+        with patch('pyodbc.connect'):
+            from analytics_factdari import app
+            assert '/api/progress' in [r.rule for r in app.url_map.iter_rules()]
+
+    def test_returns_the_documented_top_level_keys(self):
+        import analytics_factdari as a
+        with patch.object(a, 'fetch_query', return_value=[]), \
+             patch.object(a, 'get_default_profile_id', return_value=1):
+            a.app.config['TESTING'] = True
+            resp = a.app.test_client().get('/api/progress')
+            assert resp.status_code == 200
+            payload = json.loads(resp.data)
+            for key in ('range', 'streak', 'knowledge', 'categories',
+                        'heatmap', 'velocity', 'achievements'):
+                assert key in payload, f"missing key: {key}"
+
+    def test_heatmap_is_always_seven_by_twentyfour(self):
+        """A sparse history must still produce a complete grid."""
+        import analytics_factdari as a
+        with patch.object(a, 'fetch_query', return_value=[]), \
+             patch.object(a, 'get_default_profile_id', return_value=1):
+            a.app.config['TESTING'] = True
+            payload = json.loads(a.app.test_client().get('/api/progress').data)
+            assert len(payload['heatmap']) == 7
+            assert all(len(row) == 24 for row in payload['heatmap'])
+            assert all(cell == 0 for row in payload['heatmap'] for cell in row)
+
+    @pytest.mark.parametrize("value,expected", [
+        ('7d', '7d'), ('30d', '30d'), ('6m', '6m'), ('all', 'all'),
+        ('bogus', '30d'), ('', '30d'), (None, '30d'),
+    ])
+    def test_range_is_validated_against_an_allowlist(self, value, expected):
+        """An unrecognised range must fall back, never reach SQL."""
+        import analytics_factdari as a
+        with patch.object(a, 'fetch_query', return_value=[]), \
+             patch.object(a, 'get_default_profile_id', return_value=1):
+            a.app.config['TESTING'] = True
+            url = '/api/progress' if value is None else f'/api/progress?range={value}'
+            payload = json.loads(a.app.test_client().get(url).data)
+            assert payload['range'] == expected
+
+
+class TestReviewStreakDefinition:
+    def test_longest_streak_is_derived_from_the_same_log_data(self):
+        """current and longest must share one definition, not mix two.
+
+        The old code took current from FactLogs but longest from
+        GamificationProfile.LongestStreak - a check-in high-water mark - so a
+        tile could read "current 5, best 14" with the two numbers counting
+        different things.
+        """
+        import io, os
+        root = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+        src = io.open(os.path.join(root, 'analytics_factdari.py'), encoding='utf-8').read()
+        start = src.index('def calculate_review_streak')
+        end = src.index('\ndef ', start + 10)
+        block = src[start:end]
+        assert 'LongestStreak' not in block, (
+            "calculate_review_streak must compute longest from its own date "
+            "sequence, not read the check-in high-water mark"
+        )
+
+
+class TestCategoryAggregatesAreNotInflated:
+    def test_category_query_does_not_join_questions(self):
+        """A fact has MANY questions, so joining Questions multiplies its row
+        and inflates every SUM in the same SELECT - known, favourites and
+        reviews would all read high. Coverage must use a correlated EXISTS.
+        """
+        import io, os
+        root = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+        src = io.open(os.path.join(root, 'analytics_factdari.py'), encoding='utf-8').read()
+        start = src.index('def progress_data')
+        end = src.index('\n@app.route', start + 10) if '\n@app.route' in src[start:] else len(src)
+        block = src[start:end]
+        category_start = block.index('as Facts')
+        category_block = block[category_start - 400:category_start + 900]
+        assert 'JOIN Questions' not in category_block, (
+            "use a correlated EXISTS for question coverage, not a join"
+        )
+        assert 'EXISTS' in category_block, (
+            "question coverage must be computed with a correlated subquery"
+        )
