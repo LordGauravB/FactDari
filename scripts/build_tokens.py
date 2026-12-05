@@ -1,12 +1,13 @@
-"""Generate tokens_generated.py from tokens.json.
+"""Generate tokens_generated.py and static/css/tokens.css from tokens.json.
 
 Run after any change to tokens.json:
 
     python scripts/build_tokens.py
 
-tests/test_build_tokens.py fails if the committed artifact is stale, so the
-two can never silently drift apart. config.py reads tokens_generated.py to
-colour and size the desktop widget.
+tests/test_build_tokens.py fails if either committed artifact is stale, so
+they can never silently drift apart. config.py reads tokens_generated.py to
+colour and size the desktop widget; the analytics web page links
+static/css/tokens.css, built from the `web` section.
 """
 import io
 import json
@@ -71,6 +72,53 @@ def render_python(tokens=None):
     return "\n".join(parts)
 
 
+CSS_HEADER = """/* GENERATED FILE - DO NOT EDIT BY HAND.
+   Source: tokens.json (the "web" section)
+   Regenerate: python scripts/build_tokens.py
+   Guarded by: tests/test_build_tokens.py */
+"""
+
+CSS_PATH = os.path.join(REPO_ROOT, "static", "css", "tokens.css")
+
+
+def _css_name(token):
+    return token.replace("_", "-")
+
+
+def _font_stack(fonts):
+    def quote(name):
+        return name if name in ("system-ui", "sans-serif", "serif") else f'"{name}"'
+    return ", ".join(quote(n) for n in [fonts["ui"], *fonts["fallback"]])
+
+
+def render_css(tokens=None):
+    """Return the full static/css/tokens.css text for the web page."""
+    web = (tokens or load_tokens())["web"]
+    lines = [CSS_HEADER, ":root {", "  color-scheme: light;"]
+    for key, value in web["palette"].items():
+        lines.append(f"  --{_css_name(key)}: {value};")
+    for ramp, steps in web["ramps"].items():
+        for index, value in enumerate(steps, start=1):
+            lines.append(f"  --{_css_name(ramp)}-{index}: {value};")
+    categories = web.get("categories", [])
+    for n, colours in enumerate(categories, start=1):
+        lines.append(f"  --cat-{n}-soft: {colours['soft']};")
+        lines.append(f"  --cat-{n}-mid: {colours['mid']};")
+        lines.append(f"  --cat-{n}: {colours['strong']};")
+    lines.append(f"  --font-ui: {_font_stack(web['fonts'])};")
+    lines.append("}")
+    # A category's marks carry data-hue="n" (its id, wrapped to the palette's
+    # length) and read --hue-soft, --hue-mid and --hue from here.
+    for n in range(1, len(categories) + 1):
+        lines.append("")
+        lines.append(f'[data-hue="{n}"] {{')
+        lines.append(f"  --hue-soft: var(--cat-{n}-soft);")
+        lines.append(f"  --hue-mid: var(--cat-{n}-mid);")
+        lines.append(f"  --hue: var(--cat-{n});")
+        lines.append("}")
+    return "\n".join(lines) + "\n"
+
+
 def write_if_changed(path, text):
     """Write text to path. Returns True if the file changed."""
     old = None
@@ -86,9 +134,12 @@ def write_if_changed(path, text):
 
 
 def main():
-    path = os.path.join(REPO_ROOT, "tokens_generated.py")
-    changed = write_if_changed(path, render_python())
-    print(f"{'wrote' if changed else 'unchanged'}: {path}")
+    for path, text in (
+        (os.path.join(REPO_ROOT, "tokens_generated.py"), render_python()),
+        (CSS_PATH, render_css()),
+    ):
+        changed = write_if_changed(path, text)
+        print(f"{'wrote' if changed else 'unchanged'}: {path}")
 
 
 if __name__ == "__main__":

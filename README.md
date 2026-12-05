@@ -10,7 +10,7 @@ A lightweight desktop widget application for displaying and managing facts, desi
 - **Knowledge Tracking**: Mark facts as "Known" or "Not Known" to track your learning progress
 - **Review Tracking**: Automatically tracks when and how often you review each fact
 - **Text-to-Speech**: Listen to facts with built-in TTS support
-- **Analytics Dashboard**: Web-based analytics of your learning patterns (being rebuilt; see below)
+- **Analytics Page**: A local web page of your review history, collection, achievements and AI use (see below)
 - **Gamification**: XP, levels, daily streaks, and unlockable achievements
 - **Navigation Controls**: Easy navigation through facts with previous/next buttons
 - **Search & Filter**: Filter facts by category, favorites, or knowledge status
@@ -31,12 +31,33 @@ A lightweight desktop widget application for displaying and managing facts, desi
 - AI-powered fact explanations with usage tracking
 - AI-generated questions for active recall practice
 
-### Analytics Dashboard
+### Analytics Page
 
-The analytics web page is being rebuilt from scratch. Until it returns,
-`analytics_factdari.py` serves only its JSON data endpoints (`/api/today`,
-`/api/progress`, `/api/explore/facts`, `/api/explore/sessions`,
-`/api/explore/timing` and `/api/ai`).
+The widget's analytics button opens a web page served by `analytics_factdari.py`
+on this PC. It is laid out like a classroom periodic table: each category is an
+element tile in its own poster colour, ordered by how many facts it holds and
+filled up as you learn it, and the facts you have never seen show as dashed
+gaps. Achievements are a sticker chart of gold stars. It has five pages:
+
+- **Overview**: your last review and best run in one sentence, the category
+  tiles, your level and the next goals, and every day since your first review.
+- **Activity**: reviews by month, runs and gaps, the day-and-hour heatmap,
+  sessions, and how long a fact takes to read.
+- **Collection**: every fact as one square on a wall chart, the categories
+  table, how often facts come round, facts known over time, a searchable list
+  of every fact, and the latest adds, edits and deletions.
+- **Achievements**: every achievement as a grid of targets, and the next goal
+  in every track.
+- **AI & app**: what the AI cost and did, cost by month, models and providers,
+  the questions it wrote, and the latest calls.
+
+Every chart has a "Show as table" button, and its hover readout is also
+reachable with the keyboard. The page is plain HTML, CSS and JavaScript: no
+build step, no chart library, and nothing loaded from the internet. Its design
+system is in [DESIGN.md](DESIGN.md). The data comes from the page's JSON
+endpoints (`/api/today`, `/api/progress`, `/api/explore/facts`,
+`/api/explore/sessions`, `/api/explore/timing`, `/api/ai`, `/api/history` and
+`/api/collection`).
 
 ## Installation
 
@@ -116,11 +137,11 @@ The timer resumes automatically when the dialog closes.
   ```
   python analytics_factdari.py
   ```
-- It listens on `http://localhost:5000` and currently serves JSON only; the web page is being rebuilt
+- It listens on `http://localhost:5000`: the page is at `/`, and the widget's analytics button (`g`) opens it
 
 ## Screenshots
 
-Below are sample screenshots of the desktop widget. Image files live in `Resources/application_images`.
+Below are screenshots of the desktop widget and the analytics page. Image files live in `Resources/application_images`.
 
 ### Desktop Widget
 
@@ -160,6 +181,38 @@ Below are sample screenshots of the desktop widget. Image files live in `Resourc
   
   Confirmation prompt before deleting a fact. The app logs a delete action snapshot and updates session counters.
 
+### Analytics Page
+
+- Overview
+
+  ![Analytics Overview](Resources/application_images/Analytics_Overview.png)
+
+  The last review and best run in one sentence, one element tile per category (filled to the share you know; the dashed count is facts never seen), a key tile explaining how to read them, the level and the four nearest goals, and every day since the first review with the best run and the longest gap marked.
+
+- Activity
+
+  ![Analytics Activity](Resources/application_images/Analytics_Activity.png)
+
+  Reviews by month, runs of review days and the gaps between them, and when in the week reviews happen.
+
+- Collection
+
+  ![Analytics Collection](Resources/application_images/Analytics_Collection.png)
+
+  Every fact as one square, grouped by category and drawn in its category's colour: filled in when known, outlined when seen, a dashed gap when never seen. Hover a square, or move through them with the arrow keys, to read the fact.
+
+- Achievements
+
+  ![Analytics Achievements](Resources/application_images/Analytics_Achievements.png)
+
+  Every achievement as a slot on a sticker chart, showing its target: a gold star once earned, the next one with its progress, or an empty dashed slot.
+
+- AI & app
+
+  ![Analytics AI](Resources/application_images/Analytics_AI.png)
+
+  What the AI cost, how many calls failed, how long responses took, and what each task cost.
+
 ### Startup Configuration
 For Windows users, use the VBS script to configure automatic startup:
 ```
@@ -170,7 +223,7 @@ util/RunFactDari.vbs
 
 - **Frontend**: Python tkinter for the desktop widget
 - **Backend**: SQL Server database for fact storage
-- **Analytics**: Flask JSON API (the web page is being rebuilt)
+- **Analytics**: Flask serving a plain HTML, CSS and JavaScript page over its own JSON API (no build step, no chart library, nothing loaded from the internet)
 - **Speech**: pyttsx3 for text-to-speech functionality
 - **AI**: OpenRouter API with DeepSeek V4 Pro model (Non-Think mode) for fact explanations and question generation
 - **Configuration**: Centralized config.py for all settings
@@ -359,9 +412,16 @@ tests/
 ├── test_config.py           # Tests for config.py
 ├── test_gamification.py     # Tests for gamification.py
 ├── test_analytics.py        # Tests for analytics_factdari.py
+├── test_analytics_page_api.py     # The JSON shapes the analytics page reads
+├── test_analytics_integration.py  # Analytics endpoints against the real DB (integration)
+├── test_web_page.py         # Static guards for templates/ and static/ (no innerHTML, en-GB, no CDN)
+├── test_js_suite.py         # Runs tests/js/*.test.mjs with node --test
+├── test_build_tokens.py     # tokens.json and its generated files stay in step
+├── test_design_tokens.py    # Colour contrast for the widget and the page
 ├── test_factdari.py         # Tests for factdari.py helpers
 ├── test_integration_db.py   # DB-backed tests (marked @pytest.mark.integration)
-└── test_ui_smoke.py         # tkinter smoke tests (marked @pytest.mark.ui)
+├── test_ui_smoke.py         # tkinter smoke tests (marked @pytest.mark.ui)
+└── js/                      # node --test suites for the page's pure JS logic
 ```
 
 ### Test Categories

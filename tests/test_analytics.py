@@ -1317,8 +1317,11 @@ class TestExploreTimingEndpoint:
                 return [{'CategoryName': 'History', 'AvgSeconds': 5.0, 'Samples': 3}]
             return []
         payload = self._payload(side_effect)
+        # medianSeconds comes from a separate per-value query this fake
+        # leaves empty, so it is null here; tests/test_analytics_page_api.py
+        # covers it.
         assert payload['reviewTimeByCategory'] == [
-            {'category': 'History', 'avgSeconds': 5.0, 'samples': 3}
+            {'category': 'History', 'avgSeconds': 5.0, 'samples': 3, 'medianSeconds': None}
         ]
 
     def test_category_query_filters_timed_out_and_active_categories(self):
@@ -1349,7 +1352,12 @@ class TestExploreTimingEndpoint:
         assert 'CreatedDate' not in block
 
     def test_questions_series_is_zero_filled_across_the_window(self):
+        """The London date is pinned: the fixture rows sit in August 2026,
+        and with the real clock the 30-day window walked past them, so this
+        failed on every run from mid-September on."""
         def side_effect(query, params=None):
+            if 'LondonNow' in query and 'today' in query:
+                return [{'today': date(2026, 8, 22)}]
             if 'GeneratedAt' in query:
                 return [{'Date': '2026-08-10', 'Generated': 4}]
             if 'QuestionShownAt' in query:
@@ -1363,8 +1371,9 @@ class TestExploreTimingEndpoint:
             assert 'generated' in row and 'shown' in row
             assert isinstance(row['generated'], int)
             assert isinstance(row['shown'], int)
-        # 30-day window, one entry per day
-        assert len(payload['questions']) >= 29
+        # 30-day window, one entry per day, ending on the London date
+        assert len(payload['questions']) == 30
+        assert dates[-1] == '2026-08-22'
 
 
 class TestAIEndpoint:

@@ -1,4 +1,4 @@
-from flask import Flask, jsonify, request
+from flask import Flask, jsonify, request, render_template
 from flask.json.provider import DefaultJSONProvider
 from flask_wtf.csrf import CSRFProtect
 from flask_limiter import Limiter
@@ -6,6 +6,7 @@ from flask_limiter.util import get_remote_address
 import pyodbc
 from datetime import datetime, timedelta, date
 import os
+import statistics
 import config  # Import the config module
 
 # Set up logging
@@ -167,6 +168,109 @@ def london_today(context):
     if isinstance(value, date):
         return value
     return datetime.now().date()
+
+
+def london_now(context):
+    """The current London wall-clock time from SQL, as a naive ISO string
+    (YYYY-MM-DDTHH:MM:SS), for the `asOf` stamp on each response.
+
+    Read from dbo.LondonNow() for the same reason london_today() is: the
+    host's clock is not London's. A failure returns None rather than the
+    host's local time - a stamp in the wrong zone would be a fabricated
+    value, while None reads as "unknown".
+    """
+    try:
+        rows = fetch_query("SELECT dbo.LondonNow() AS AsOf")
+    except Exception as e:
+        logger.warning(f"Could not fetch London time for {context} asOf: {e}")
+        return None
+    return iso_datetime(rows[0].get('AsOf') if rows else None)
+
+
+def as_date(value):
+    """Normalise a driver value (date, datetime or 'YYYY-MM-DD...' string)
+    to a date, or None. The ODBC driver hands DATE columns back as strings
+    on this setup, so string input is the common case, not an edge case."""
+    if value is None:
+        return None
+    if isinstance(value, datetime):
+        return value.date()
+    if isinstance(value, date):
+        return value
+    try:
+        return datetime.strptime(str(value).strip()[:10], '%Y-%m-%d').date()
+    except ValueError:
+        return None
+
+
+def iso_date(value):
+    """YYYY-MM-DD, or None. JSON contract format, not a display format."""
+    d = as_date(value)
+    return d.isoformat() if d else None
+
+
+def iso_datetime(value):
+    """Naive ISO datetime to the second (YYYY-MM-DDTHH:MM:SS), or None.
+
+    SQL Server DATETIME carries milliseconds, which isoformat() would emit
+    as a microseconds suffix; the page's contract is whole seconds.
+    """
+    if value is None:
+        return None
+    if isinstance(value, datetime):
+        return value.strftime('%Y-%m-%dT%H:%M:%S')
+    if isinstance(value, date):
+        return value.isoformat() + 'T00:00:00'
+    text = str(value).strip().replace(' ', 'T')
+    try:
+        return datetime.fromisoformat(text[:19]).strftime('%Y-%m-%dT%H:%M:%S')
+    except ValueError:
+        return None
+
+
+# The page loads nothing from anywhere but this server: no CDN, no remote
+# fonts, no inline script or style. Set on every response (page, static files
+# and JSON alike) so no route can forget it.
+CONTENT_SECURITY_POLICY = "; ".join([
+    "default-src 'self'",
+    "script-src 'self'",
+    "style-src 'self'",
+    "img-src 'self' data:",
+    "font-src 'self'",
+    "connect-src 'self'",
+    "object-src 'none'",
+    "base-uri 'none'",
+    "frame-ancestors 'none'",
+    "form-action 'none'",
+])
+
+SECURITY_HEADERS = {
+    'Content-Security-Policy': CONTENT_SECURITY_POLICY,
+    'X-Content-Type-Options': 'nosniff',
+    'Referrer-Policy': 'no-referrer',
+}
+
+
+@app.after_request
+def set_security_headers(response):
+    for name, value in SECURITY_HEADERS.items():
+        response.headers[name] = value
+    # The page and its files change with the code, not on a schedule. With
+    # no Cache-Control the browser guesses a lifetime from Last-Modified and
+    # keeps running old scripts after an update; no-cache makes it revalidate
+    # every time, which costs a 304 for an unchanged file.
+    if request.path == '/' or request.path.startswith('/static/'):
+        response.headers['Cache-Control'] = 'no-cache'
+    return response
+
+
+@app.route('/')
+@csrf.exempt  # A GET page; CSRFProtect only guards unsafe methods anyway
+@limiter.limit(f"{config.ANALYTICS_CONFIG['rate_limit_per_second']}/second")
+def index():
+    """The analytics page. Its files are served from /static/ by Flask's
+    default static route."""
+    return render_template('index.html')
 
 
 def level_progress(xp_val: int, stored_level: int):
@@ -397,6 +501,7 @@ def today_data():
     xp_for = int(progress.get('next_level_requirement', 0) or 0)
 
     return jsonify({
+        'asOf': london_now('Today'),
         'kpis': {
             'streak': int(review_streak.get('current_streak', 0) or 0),
             'longestStreak': int(review_streak.get('longest_streak', 0) or 0),
@@ -568,14 +673,21 @@ def progress_data():
     # aggregate. Verified live against the real DB in Step 6. OUTER APPLY
     # evaluates the correlated EXISTS per row first, so SUM only ever
     # aggregates a plain 0/1 column.
+    #
+    # Seen = a ProfileFacts row with PersonalReviewCount > 0 (a NULL row from
+    # the LEFT JOIN fails the test, so never-touched facts count as unseen).
+    # Grouped by CategoryID as well as the name so each row carries its id.
     categories = fetch_query("""
         SELECT
+            c.CategoryID,
             c.CategoryName,
             COUNT(DISTINCT f.FactID) as Facts,
             SUM(CASE WHEN pf.IsEasy = 1 THEN 1 ELSE 0 END) as Known,
             SUM(CASE WHEN pf.IsFavorite = 1 THEN 1 ELSE 0 END) as Favourites,
             SUM(COALESCE(pf.PersonalReviewCount, 0)) as Reviews,
-            SUM(qc.HasQuestions) as WithQuestions
+            SUM(qc.HasQuestions) as WithQuestions,
+            SUM(CASE WHEN pf.PersonalReviewCount > 0 THEN 1 ELSE 0 END) as Seen,
+            MAX(pf.LastViewedByUser) as LastReviewed
         FROM Categories c
         LEFT JOIN Facts f ON c.CategoryID = f.CategoryID AND f.CreatedBy = ?
         LEFT JOIN ProfileFacts pf ON pf.FactID = f.FactID AND pf.ProfileID = ?
@@ -585,7 +697,7 @@ def progress_data():
                 ) THEN 1 ELSE 0 END as HasQuestions
         ) qc
         WHERE c.CreatedBy = ? AND c.IsActive = 1
-        GROUP BY c.CategoryName
+        GROUP BY c.CategoryID, c.CategoryName
         HAVING COUNT(DISTINCT f.FactID) > 0
         ORDER BY COUNT(DISTINCT f.FactID) DESC
     """, (profile_id, profile_id, profile_id)) or []
@@ -650,9 +762,63 @@ def progress_data():
         ORDER BY a.Category, a.Threshold, a.Name
     """, (profile_id,)) or []
 
+    all_achievements = [
+        {
+            'name': r.get('Name'),
+            'category': r.get('Category'),
+            'threshold': int(r.get('Threshold') or 0),
+            'rewardXp': int(r.get('RewardXP') or 0),
+            'at': r.get('UnlockDate'),
+            'unlocked': r.get('UnlockDate') is not None,
+        } for r in ach_all
+    ]
+
+    # Track progress, counted exactly the way
+    # gamification.Gamification.get_achievements_with_status() counts
+    # ProgressCurrent - replicated here as read-only SQL rather than importing
+    # gamification.py, whose profile lookup can INSERT a profile row. known and
+    # favorites are live counts over ProfileFacts (unscoped by category, as
+    # there); the rest are the lifetime counters on GamificationProfile.
+    track_profile = fetch_query("""
+        SELECT TotalReviews, TotalAdds, TotalEdits, TotalDeletes,
+               CurrentStreak, LastCheckinDate
+        FROM GamificationProfile
+        WHERE ProfileID = ?
+    """, (profile_id,)) or []
+    track_facts = fetch_query("""
+        SELECT
+            SUM(CASE WHEN IsEasy = 1 THEN 1 ELSE 0 END) AS EasyCount,
+            SUM(CASE WHEN IsFavorite = 1 THEN 1 ELSE 0 END) AS FavoriteCount
+        FROM ProfileFacts
+        WHERE ProfileID = ?
+    """, (profile_id,)) or []
+    gp = track_profile[0] if track_profile else {}
+    pf_counts = track_facts[0] if track_facts else {}
+
+    # The stored CurrentStreak is only rewritten by daily_checkin(), which
+    # counts a run as alive when the last review day is today or yesterday.
+    # Once LastCheckinDate is older than London yesterday the stored value is
+    # stale until the next check-in resets it, so report 0 - the value
+    # daily_checkin() would write. No check-in ever also means 0.
+    last_checkin = as_date(gp.get('LastCheckinDate'))
+    streak_current = int(gp.get('CurrentStreak') or 0)
+    if last_checkin is None or last_checkin < today - timedelta(days=1):
+        streak_current = 0
+
+    track_counters = {
+        'reviews': int(gp.get('TotalReviews') or 0),
+        'known': int(pf_counts.get('EasyCount') or 0),
+        'streak': streak_current,
+        'favorites': int(pf_counts.get('FavoriteCount') or 0),
+        'edits': int(gp.get('TotalEdits') or 0),
+        'deletes': int(gp.get('TotalDeletes') or 0),
+        'adds': int(gp.get('TotalAdds') or 0),
+    }
+
     streak = calculate_review_streak(profile_id)
 
     return jsonify({
+        'asOf': london_now('Progress'),
         'range': range_key,
         'streak': {
             'current': int(streak.get('current_streak', 0) or 0),
@@ -673,6 +839,10 @@ def progress_data():
                 'favourites': int(r.get('Favourites') or 0),
                 'questionCoverage': round(
                     (int(r.get('WithQuestions') or 0) / int(r.get('Facts') or 1)) * 100, 1),
+                'id': int(r['CategoryID']) if r.get('CategoryID') is not None else None,
+                'seen': int(r.get('Seen') or 0),
+                'neverSeen': int(r.get('Facts') or 0) - int(r.get('Seen') or 0),
+                'lastReviewed': iso_datetime(r.get('LastReviewed')),
             } for r in categories
         ],
         'heatmap': heatmap,
@@ -680,22 +850,53 @@ def progress_data():
         'achievements': {
             'unlocked': int(ach_unlocked[0]['Unlocked']) if ach_unlocked else 0,
             'total': int(ach_total[0]['Total']) if ach_total else 0,
-            'all': [
-                {
-                    'name': r.get('Name'),
-                    'category': r.get('Category'),
-                    'threshold': int(r.get('Threshold') or 0),
-                    'rewardXp': int(r.get('RewardXP') or 0),
-                    'at': r.get('UnlockDate'),
-                    'unlocked': r.get('UnlockDate') is not None,
-                } for r in ach_all
-            ],
+            'all': all_achievements,
             'recent': [
                 {'name': r.get('Name'), 'category': r.get('Category'), 'at': r.get('UnlockDate')}
                 for r in ach_recent
             ],
+            'tracks': achievement_tracks(all_achievements, track_counters),
         },
     })
+
+
+# The order the page lists achievement tracks in; any category not named here
+# follows, alphabetically.
+TRACK_ORDER = ('reviews', 'known', 'streak', 'favorites', 'edits', 'deletes', 'adds')
+
+
+def achievement_tracks(achievements, counters):
+    """One entry per achievement category: progress, tiers unlocked, and the
+    next tier - the lowest-threshold one not yet unlocked, or None for all
+    three `next*` keys once every tier is unlocked.
+
+    `achievements` is the /api/progress `achievements.all` list (one dict per
+    achievement with category/threshold/name/rewardXp/unlocked); `counters`
+    maps category -> current count. A category with no counter reports 0,
+    as get_achievements_with_status() does.
+    """
+    by_track = {}
+    for a in achievements:
+        by_track.setdefault(str(a.get('category') or ''), []).append(a)
+
+    ordered = [t for t in TRACK_ORDER if t in by_track]
+    ordered += sorted(t for t in by_track if t not in TRACK_ORDER)
+
+    tracks = []
+    for track in ordered:
+        tiers = by_track[track]
+        locked = [a for a in tiers if not a.get('unlocked')]
+        nxt = min(locked, key=lambda a: (a.get('threshold') or 0, a.get('name') or '')) if locked else None
+        tracks.append({
+            'track': track,
+            'current': int(counters.get(track, 0) or 0),
+            'unlocked': len(tiers) - len(locked),
+            'total': len(tiers),
+            'next': nxt['threshold'] if nxt else None,
+            'nextName': nxt['name'] if nxt else None,
+            'nextRewardXp': nxt['rewardXp'] if nxt else None,
+        })
+    return tracks
 
 
 # Correlated subqueries, repeated verbatim in the SELECT list and here. They
@@ -935,7 +1136,27 @@ def explore_sessions():
         ORDER BY s.StartTime DESC
     """, (profile_id,)) or []
 
+    # Lifetime summary over EVERY session, not just the TOP_N_SESSIONS rows
+    # above, so the totals stay right after the 100th session. Same session
+    # filter, duration column and unique-facts definition as the rows, so a
+    # summary and a row can never disagree about what a session's length or
+    # fact count is.
+    all_sessions = fetch_query("""
+        SELECT
+            s.DurationSeconds,
+            COUNT(DISTINCT rl.FactID) as UniqueFactsReviewed
+        FROM ReviewSessions s
+        LEFT JOIN FactLogs rl ON s.SessionID = rl.SessionID
+            AND (rl.Action IS NULL OR rl.Action = 'view')
+            AND COALESCE(rl.TimedOut, 0) = 0
+        WHERE s.DurationSeconds IS NOT NULL
+          AND s.ProfileID = ?
+        GROUP BY s.SessionID, s.DurationSeconds
+    """, (profile_id,)) or []
+
     return jsonify({
+        'asOf': london_now('sessions'),
+        'summary': session_summary(all_sessions),
         'rows': [
             {
                 'sessionId': int(r.get('SessionID')),
@@ -950,6 +1171,25 @@ def explore_sessions():
     })
 
 
+def session_summary(sessions):
+    """Count, total, medians and longest over a list of session rows
+    (DurationSeconds, UniqueFactsReviewed). With no sessions the count is 0
+    and every other figure is None: a median of nothing is undefined, not 0.
+    """
+    durations = [int(r.get('DurationSeconds') or 0) for r in sessions]
+    facts = [int(r.get('UniqueFactsReviewed') or 0) for r in sessions]
+    if not durations:
+        return {'count': 0, 'totalSeconds': None, 'medianSeconds': None,
+                'medianFacts': None, 'longestSeconds': None}
+    return {
+        'count': len(durations),
+        'totalSeconds': sum(durations),
+        'medianSeconds': statistics.median(durations),
+        'medianFacts': statistics.median(facts),
+        'longestSeconds': max(durations),
+    }
+
+
 TIMING_WINDOW_DAYS = 30
 
 
@@ -961,11 +1201,9 @@ def explore_timing():
     and the two question timelines into one payload."""
     profile_id = get_default_profile_id()
 
-    category_rows = fetch_query("""
-        SELECT
-            c.CategoryName,
-            AVG(CAST(rl.FactReadingTime AS FLOAT)) as AvgSeconds,
-            COUNT(*) as Samples
+    # Shared by the average and the median below, so medianSeconds is taken
+    # over exactly the rows avgSeconds averages.
+    category_reading_from = """
         FROM FactLogs rl
         JOIN ReviewSessions rs ON rs.SessionID = rl.SessionID
         JOIN Facts f ON f.FactID = rl.FactID
@@ -974,8 +1212,41 @@ def explore_timing():
           AND COALESCE(rl.TimedOut, 0) = 0
           AND c.IsActive = 1
           AND rs.ProfileID = ?
+    """
+
+    category_rows = fetch_query(f"""
+        SELECT
+            c.CategoryName,
+            AVG(CAST(rl.FactReadingTime AS FLOAT)) as AvgSeconds,
+            COUNT(*) as Samples
+        {category_reading_from}
         GROUP BY c.CategoryName
         ORDER BY AVG(CAST(rl.FactReadingTime AS FLOAT)) DESC
+    """, (profile_id,)) or []
+
+    # One row per (category, distinct reading time) with its frequency; the
+    # median is taken in Python from these counts.
+    category_spread_rows = fetch_query(f"""
+        SELECT c.CategoryName, rl.FactReadingTime as Seconds, COUNT(*) as N
+        {category_reading_from}
+        GROUP BY c.CategoryName, rl.FactReadingTime
+    """, (profile_id,)) or []
+    category_counts = {}
+    for r in category_spread_rows:
+        category_counts.setdefault(r.get('CategoryName'), []).append(
+            (r.get('Seconds'), r.get('N')))
+
+    # Lifetime spread of per-view reading time: the fact_reading filter below
+    # plus the TimedOut exclusion (a timed-out view's duration is the idle
+    # timeout, not reading). Grouped by distinct value, binned in Python.
+    spread_rows = fetch_query("""
+        SELECT rl.FactReadingTime as Seconds, COUNT(*) as N
+        FROM FactLogs rl
+        JOIN ReviewSessions rs ON rs.SessionID = rl.SessionID
+        WHERE rl.FactReadingTime > 0
+          AND COALESCE(rl.TimedOut, 0) = 0
+          AND rs.ProfileID = ?
+        GROUP BY rl.FactReadingTime
     """, (profile_id,)) or []
 
     fact_reading = fetch_query("""
@@ -1064,8 +1335,10 @@ def explore_timing():
                 'category': r.get('CategoryName'),
                 'avgSeconds': float(r.get('AvgSeconds') or 0),
                 'samples': int(r.get('Samples') or 0),
+                'medianSeconds': median_of_counts(category_counts.get(r.get('CategoryName'), [])),
             } for r in category_rows
         ],
+        'readingSpread': reading_spread(spread_rows),
         'readingTimes': {
             'factAvgSeconds': float(fact_avg) if fact_avg is not None else None,
             'questionAvgSeconds': float(question_avg) if question_avg is not None else None,
@@ -1077,6 +1350,50 @@ def explore_timing():
         'actions': actions,
         'questions': questions,
     })
+
+
+# Bin edges for readingSpread, in seconds. Bins are half-open [from, to): a
+# 2-second view lands in the 2-4 bin. The last bin, from the last edge, is
+# open-ended (to = None).
+READING_SPREAD_EDGES = (0, 2, 4, 6, 8, 10, 15, 20, 30, 60)
+
+
+def median_of_counts(value_counts):
+    """Median of a multiset given as (value, count) pairs, as a float, or
+    None when it is empty. Same result as statistics.median over the
+    expanded values (the mean of the middle two for an even total)."""
+    values = []
+    for value, count in value_counts:
+        if value is None:
+            continue
+        values.extend([value] * int(count or 0))
+    return float(statistics.median(values)) if values else None
+
+
+def reading_spread(rows):
+    """Histogram of reading times from rows of (Seconds, N): fixed bins at
+    READING_SPREAD_EDGES, plus the median and sample count over the same rows.
+    Every bin is always present, zero-filled, so the axis never shifts."""
+    edges = READING_SPREAD_EDGES
+    bins = [{'from': lo, 'to': hi, 'count': 0} for lo, hi in zip(edges, edges[1:])]
+    bins.append({'from': edges[-1], 'to': None, 'count': 0})
+
+    pairs = []
+    for r in rows:
+        seconds, count = r.get('Seconds'), int(r.get('N') or 0)
+        if seconds is None or count <= 0:
+            continue
+        pairs.append((seconds, count))
+        for b in bins:
+            if seconds >= b['from'] and (b['to'] is None or seconds < b['to']):
+                b['count'] += count
+                break
+
+    return {
+        'bins': bins,
+        'median': median_of_counts(pairs),
+        'samples': sum(count for _, count in pairs),
+    }
 
 
 @app.route('/api/ai')
@@ -1152,7 +1469,9 @@ def ai_data():
             COALESCE(OperationType, 'EXPLANATION') as OperationType,
             COUNT(*) as CallCount,
             COALESCE(SUM(Cost), 0) as TotalCost,
-            COALESCE(SUM(TotalTokens), 0) as TotalTokens
+            COALESCE(SUM(TotalTokens), 0) as TotalTokens,
+            AVG(CAST(LatencyMs AS FLOAT)) as AvgLatency,
+            SUM(CASE WHEN Status = 'SUCCESS' THEN 1 ELSE 0 END) as Successes
         FROM AIUsageLogs
         WHERE ProfileID = ? AND CreatedAt >= ?
         GROUP BY OperationType
@@ -1206,6 +1525,67 @@ def ai_data():
         ORDER BY COUNT(*) DESC
     """, (profile_id, start_str)) or []
 
+    # Same window and NULL-FactID-inclusive aggregation as byProvider, split
+    # one level finer: one provider routes several model ids.
+    model_rows = fetch_query("""
+        SELECT
+            COALESCE(ModelName, 'Unknown') as ModelName,
+            COALESCE(Provider, 'Unknown') as Provider,
+            COUNT(*) as CallCount,
+            COALESCE(SUM(Cost), 0) as TotalCost,
+            AVG(CAST(LatencyMs AS FLOAT)) as AvgLatency
+        FROM AIUsageLogs
+        WHERE ProfileID = ? AND CreatedAt >= ?
+        GROUP BY ModelName, Provider
+        ORDER BY COUNT(*) DESC, COALESCE(ModelName, 'Unknown')
+    """, (profile_id, start_str)) or []
+
+    # Lifetime, ignoring `range`: spend by calendar month (CreatedAt is London
+    # time, so the month boundary is London's). Cost is the stored per-call
+    # figure, never re-estimated.
+    monthly_rows = fetch_query("""
+        SELECT
+            CONVERT(varchar(7), CreatedAt, 23) as Month,
+            COUNT(*) as Calls,
+            COALESCE(SUM(Cost), 0) as TotalCost
+        FROM AIUsageLogs
+        WHERE ProfileID = ?
+        GROUP BY CONVERT(varchar(7), CreatedAt, 23)
+        ORDER BY CONVERT(varchar(7), CreatedAt, 23)
+    """, (profile_id,)) or []
+
+    # Lifetime question figures. Questions has no ProfileID, so it is scoped
+    # through the owning fact (f.CreatedBy), as explore_timing does; its rows
+    # cascade-delete with the fact, so there are no ghost rows to include or
+    # exclude. "Never shown" is a LEFT JOIN against the profile's distinct
+    # shown question ids rather than a NOT EXISTS inside SUM, which SQL
+    # Server rejects (error 130, see progress_data).
+    question_totals = one("""
+        SELECT
+            COUNT(*) as Generated,
+            COUNT(DISTINCT q.FactID) as FactsCovered,
+            SUM(CASE WHEN shown.QuestionID IS NULL THEN 1 ELSE 0 END) as NeverShown
+        FROM Questions q
+        JOIN Facts f ON f.FactID = q.FactID
+        LEFT JOIN (
+            SELECT DISTINCT ql.QuestionID
+            FROM QuestionLogs ql
+            WHERE ql.ProfileID = ?
+        ) shown ON shown.QuestionID = q.QuestionID
+        WHERE f.CreatedBy = ? AND q.Status = 'SUCCESS'
+    """, (profile_id, profile_id))
+
+    # Reading time averages only positive durations, the same rule as
+    # explore_timing's question reading tile, so the two figures agree.
+    question_logs = one("""
+        SELECT
+            COUNT(*) as Shown,
+            AVG(CASE WHEN QuestionReadingDurationSec > 0
+                     THEN CAST(QuestionReadingDurationSec AS FLOAT) END) as AvgReadSeconds
+        FROM QuestionLogs
+        WHERE ProfileID = ?
+    """, (profile_id,))
+
     # Audit log: falls back through the content snapshot captured at insert
     # time, then a placeholder label, so a since-deleted fact's entry still
     # renders instead of vanishing - CLAUDE.md's documented exception to the
@@ -1232,9 +1612,14 @@ def ai_data():
     latency_avg = (latency or {}).get('AvgMs')
     latency_samples = int((latency or {}).get('Samples', 0) or 0)
     p95 = (p95_row or {}).get('P95Ms')
+    avg_read = (question_logs or {}).get('AvgReadSeconds')
 
     return jsonify({
+        'asOf': london_now('AI'),
         'range': range_key,
+        # The currency the widget stamps on every AIUsageLogs row
+        # (CurrencyCode), from the same config value.
+        'currency': config.AI_PRICING.get('currency', 'USD') or 'USD',
         'kpis': {
             'totalCost': float((summary or {}).get('TotalCost', 0) or 0),
             'totalTokens': int((summary or {}).get('TotalTokens', 0) or 0),
@@ -1256,6 +1641,8 @@ def ai_data():
                 'calls': int(r.get('CallCount') or 0),
                 'cost': float(r.get('TotalCost') or 0),
                 'tokens': int(r.get('TotalTokens') or 0),
+                'avgLatencyMs': float(r['AvgLatency']) if r.get('AvgLatency') is not None else None,
+                'successes': int(r.get('Successes') or 0),
             } for r in operation_rows
         ],
         'byCategory': [
@@ -1278,6 +1665,29 @@ def ai_data():
                 'avgLatencyMs': float(r['AvgLatency']) if r.get('AvgLatency') is not None else None,
             } for r in provider_rows
         ],
+        'byModel': [
+            {
+                'model': r.get('ModelName'),
+                'provider': r.get('Provider'),
+                'calls': int(r.get('CallCount') or 0),
+                'cost': float(r.get('TotalCost') or 0),
+                'avgLatencyMs': float(r['AvgLatency']) if r.get('AvgLatency') is not None else None,
+            } for r in model_rows
+        ],
+        'monthly': [
+            {
+                'month': r.get('Month'),
+                'calls': int(r.get('Calls') or 0),
+                'cost': float(r.get('TotalCost') or 0),
+            } for r in monthly_rows
+        ],
+        'questions': {
+            'generated': int((question_totals or {}).get('Generated') or 0),
+            'factsCovered': int((question_totals or {}).get('FactsCovered') or 0),
+            'shown': int((question_logs or {}).get('Shown') or 0),
+            'neverShown': int((question_totals or {}).get('NeverShown') or 0),
+            'avgReadSeconds': float(avg_read) if avg_read is not None else None,
+        },
         'recent': [
             {
                 'at': r.get('CreatedAt'),
@@ -1308,7 +1718,8 @@ def calculate_review_streak(profile_id: int):
     review_dates = fetch_query(query, (profile_id,))
 
     if not review_dates:
-        return {'current_streak': 0, 'longest_streak': 0, 'last_review': None}
+        return {'current_streak': 0, 'longest_streak': 0, 'last_review': None,
+                'longest_start': None, 'longest_end': None}
 
     # Coerce DB values to date objects
     def to_date(val):
@@ -1332,18 +1743,35 @@ def calculate_review_streak(profile_id: int):
     # Longest run in the same log data. Previously this read the check-in
     # high-water mark column on GamificationProfile, which meant current and
     # longest counted different things in one tile.
+    #
+    # The run's first and last day ride along. Only a strictly longer run
+    # replaces the recorded one, so when two runs tie the earliest is kept.
     longest = 0
+    longest_start = longest_end = None
     run = 0
+    run_start = None
     previous = None
     for day in sorted(set(ordered_dates)):
-        run = run + 1 if previous is not None and (day - previous).days == 1 else 1
-        longest = max(longest, run)
+        if previous is not None and (day - previous).days == 1:
+            run += 1
+        else:
+            run = 1
+            run_start = day
+        if run > longest:
+            longest = run
+            longest_start, longest_end = run_start, day
         previous = day
+
+    longest_range = {
+        'longest_start': longest_start.isoformat() if longest_start else None,
+        'longest_end': longest_end.isoformat() if longest_end else None,
+    }
 
     # Determine starting day for streak (today or yesterday)
     start = ordered_dates[0]
     if start not in (today, yesterday):
-        return {'current_streak': 0, 'longest_streak': longest, 'last_review': start.isoformat()}
+        return {'current_streak': 0, 'longest_streak': longest,
+                'last_review': start.isoformat(), **longest_range}
 
     # Count consecutive days backward from the start day
     current_streak = 1
@@ -1359,8 +1787,186 @@ def calculate_review_streak(profile_id: int):
     return {
         'current_streak': current_streak,
         'longest_streak': longest,
-        'last_review': last_review
+        'last_review': last_review,
+        **longest_range,
     }
+
+
+@app.route('/api/history')
+@csrf.exempt  # Exempt from CSRF (read-only endpoint)
+@limiter.limit(f"{config.ANALYTICS_CONFIG['rate_limit_per_second']}/second")
+def history_data():
+    """Every day with at least one review, across all history (no window),
+    plus the review streak and its longest run's dates.
+
+    A view is counted exactly as /api/today's totalReviews counts one - same
+    joins, same Action and TimedOut filters, same profile scoping through
+    ReviewSessions - so sum(days[].views) equals kpis.totalReviews. There is
+    deliberately no join to Facts and no FactID filter: this is an aggregate
+    total, and a review of a fact since deleted (FactID NULL) still happened.
+    ReviewDate is written via dbo.LondonNow(), so its date part is the London
+    day.
+    """
+    profile_id = get_default_profile_id()
+    today = london_today('history')
+
+    day_rows = fetch_query("""
+        SELECT
+            CONVERT(date, rl.ReviewDate) as ReviewDay,
+            COUNT(*) as Views,
+            COUNT(DISTINCT rl.SessionID) as Sessions,
+            COALESCE(SUM(CAST(rl.FactReadingTime AS BIGINT)), 0) as Seconds
+        FROM FactLogs rl
+        JOIN ReviewSessions rs ON rs.SessionID = rl.SessionID
+        WHERE (rl.Action IS NULL OR rl.Action = 'view')
+          AND COALESCE(rl.TimedOut, 0) = 0
+          AND rs.ProfileID = ?
+        GROUP BY CONVERT(date, rl.ReviewDate)
+        ORDER BY CONVERT(date, rl.ReviewDate)
+    """, (profile_id,)) or []
+
+    days = []
+    for r in day_rows:
+        day = iso_date(r.get('ReviewDay'))
+        if day is None:
+            continue
+        days.append({
+            'date': day,
+            'views': int(r.get('Views') or 0),
+            'sessions': int(r.get('Sessions') or 0),
+            'seconds': int(r.get('Seconds') or 0),
+        })
+    days.sort(key=lambda d: d['date'])
+
+    streak = calculate_review_streak(profile_id)
+
+    return jsonify({
+        'asOf': london_now('history'),
+        'today': today.isoformat(),
+        'firstDay': days[0]['date'] if days else None,
+        'lastDay': days[-1]['date'] if days else None,
+        'days': days,
+        'streak': {
+            'current': int(streak.get('current_streak', 0) or 0),
+            'longest': int(streak.get('longest_streak', 0) or 0),
+            'longestStart': streak.get('longest_start'),
+            'longestEnd': streak.get('longest_end'),
+            'lastReview': streak.get('last_review'),
+        },
+    })
+
+
+# Display order of a fact's state within its category on the wall chart.
+COLLECTION_STATE_ORDER = {'known': 0, 'seen': 1, 'unseen': 2}
+
+COLLECTION_TEXT_CHARS = 140
+
+
+def fact_state(is_known, reviews):
+    """'known' if marked known, else 'seen' if reviewed at least once, else
+    'unseen'. Known wins even at zero reviews: the flag is the user's own
+    statement, and the review counter only counts views."""
+    if is_known:
+        return 'known'
+    if int(reviews or 0) > 0:
+        return 'seen'
+    return 'unseen'
+
+
+@app.route('/api/collection')
+@csrf.exempt  # Exempt from CSRF (read-only endpoint)
+@limiter.limit(f"{config.ANALYTICS_CONFIG['rate_limit_per_second']}/second")
+def collection_data():
+    """One short row per fact, for the wall chart, plus the categories.
+
+    Scoped like /api/explore/facts and /api/progress's category query
+    (f.CreatedBy, c.CreatedBy, c.IsActive) so per-category counts here match
+    the facts/seen/neverSeen columns there. The question count reuses
+    QUESTION_COUNT_SQL, the same correlated count explore/facts shows, and
+    runs inside the one query - no per-fact round trips.
+    """
+    profile_id = get_default_profile_id()
+
+    categories = fetch_query("""
+        SELECT c.CategoryID, c.CategoryName
+        FROM Categories c
+        WHERE c.CreatedBy = ? AND c.IsActive = 1
+        ORDER BY c.CategoryID
+    """, (profile_id,)) or []
+
+    rows = fetch_query(f"""
+        SELECT
+            f.FactID,
+            f.CategoryID,
+            COALESCE(pf.IsEasy, 0) AS IsKnown,
+            COALESCE(pf.PersonalReviewCount, 0) AS Reviews,
+            COALESCE(pf.IsFavorite, 0) AS IsFavorite,
+            pf.LastViewedByUser AS LastSeen,
+            {QUESTION_COUNT_SQL} AS Questions,
+            LEFT(f.Content, {COLLECTION_TEXT_CHARS}) AS FactText
+        FROM Facts f
+        JOIN Categories c ON f.CategoryID = c.CategoryID
+        LEFT JOIN ProfileFacts pf ON pf.FactID = f.FactID AND pf.ProfileID = ?
+        WHERE f.CreatedBy = ? AND c.CreatedBy = ? AND c.IsActive = 1
+    """, (profile_id, profile_id, profile_id)) or []
+
+    facts = []
+    for r in rows:
+        reviews = int(r.get('Reviews') or 0)
+        facts.append({
+            'id': int(r.get('FactID') or 0),
+            'categoryId': int(r.get('CategoryID') or 0),
+            'state': fact_state(bool(r.get('IsKnown')), reviews),
+            'reviews': reviews,
+            'favourite': bool(r.get('IsFavorite')),
+            'lastSeen': iso_datetime(r.get('LastSeen')),
+            'questions': int(r.get('Questions') or 0),
+            'text': r.get('FactText'),
+        })
+
+    # Sorted here rather than in SQL so the order is computed from the very
+    # same `state` the payload reports - two derivations could disagree.
+    facts.sort(key=lambda f: (f['categoryId'], COLLECTION_STATE_ORDER[f['state']],
+                              -f['reviews'], f['id']))
+
+    # Adds, edits and deletions, newest first. A record of what happened, so
+    # deleted facts stay in it and read from the content snapshot taken when
+    # the row was written (the deleted-fact policy's feed exception).
+    change_rows = fetch_query(f"""
+        SELECT TOP {TOP_N_REVIEWS}
+            rl.ReviewDate AS EventAt,
+            rl.Action,
+            COALESCE(f.Content, rl.FactContentSnapshot, 'Deleted fact') AS Title,
+            COALESCE(c.CategoryName, '') AS Category,
+            CASE WHEN f.FactID IS NULL THEN 1 ELSE 0 END AS IsGone
+        FROM FactLogs rl
+        JOIN ReviewSessions rs ON rs.SessionID = rl.SessionID
+        LEFT JOIN Facts f ON f.FactID = rl.FactID
+        LEFT JOIN Categories c
+               ON c.CategoryID = COALESCE(f.CategoryID, rl.CategoryIDSnapshot)
+        WHERE rs.ProfileID = ?
+          AND rl.Action IN ('add', 'edit', 'delete')
+        ORDER BY rl.ReviewDate DESC
+    """, (profile_id,)) or []
+
+    return jsonify({
+        'asOf': london_now('collection'),
+        'categories': [
+            {'id': int(r.get('CategoryID') or 0), 'name': r.get('CategoryName')}
+            for r in categories
+        ],
+        'facts': facts,
+        'changes': [
+            {
+                'at': iso_datetime(r.get('EventAt')),
+                'type': r.get('Action'),
+                'text': r.get('Title'),
+                'category': r.get('Category'),
+                'gone': bool(r.get('IsGone')),
+            } for r in change_rows
+        ],
+    })
+
 
 if __name__ == '__main__':
     # Use environment variable for debug mode (default: False for production safety)
