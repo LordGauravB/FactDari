@@ -1,0 +1,480 @@
+/* FactDari analytics: page frame, type, and the browser surfaces.
+   Colours come from tokens.css (generated from tokens.json). */
+
+@font-face {
+  font-family: "Libre Franklin";
+  font-style: normal;
+  font-weight: 100 900;
+  font-display: swap;
+  src: url("../fonts/libre-franklin-latin.woff2") format("woff2");
+  unicode-range: U+0000-00FF, U+0131, U+0152-0153, U+02BB-02BC, U+02C6, U+02DA, U+02DC, U+0304, U+0308, U+0329, U+2000-206F, U+20AC, U+2122, U+2191, U+2193, U+2212, U+2215, U+FEFF, U+FFFD;
+}
+
+@font-face {
+  font-family: "Libre Franklin";
+  font-style: normal;
+  font-weight: 100 900;
+  font-display: swap;
+  src: url("../fonts/libre-franklin-latin-ext.woff2") format("woff2");
+  unicode-range: U+0100-02BA, U+02BD-02C5, U+02C7-02CC, U+02CE-02D7, U+02DD-02FF, U+0304, U+0308, U+0329, U+1D00-1DBF, U+1E00-1E9F, U+1EF2-1EFF, U+2020, U+20A0-20AB, U+20AD-20C4, U+2113, U+2C60-2C7F, U+A720-A7FF;
+}
+
+:root {
+  --step--2: 0.75rem;     /* 12px: tile small print */
+  --step--1: 0.8125rem;   /* 13px: captions, axis labels */
+  --step-0: 0.9375rem;    /* 15px: body */
+  --step-1: 1.125rem;     /* 18px: section headings */
+  --step-2: 1.5rem;       /* 24px */
+  --step-3: 1.875rem;     /* 30px: status line */
+  --step-4: 3rem;         /* 48px: the one large figure per view */
+
+  --space-1: 0.25rem;
+  --space-2: 0.5rem;
+  --space-3: 0.75rem;
+  --space-4: 1rem;
+  --space-5: 1.5rem;
+  --space-6: 2rem;
+  --space-7: 3rem;
+  --space-8: 4rem;
+
+  --sheet-max: 86rem;
+  --gutter: clamp(1rem, 3vw, 2.5rem);
+  --ease-out: cubic-bezier(0.16, 1, 0.3, 1);
+
+  accent-color: var(--mark);
+  scrollbar-color: var(--gap) var(--surface-sunken);
+}
+
+*,
+*::before,
+*::after {
+  box-sizing: border-box;
+}
+
+html {
+  -webkit-text-size-adjust: 100%;
+  text-size-adjust: 100%;
+}
+
+body {
+  margin: 0;
+  min-height: 100dvh;
+  display: flex;
+  flex-direction: column;
+  background: var(--bg);
+  color: var(--text);
+  font-family: var(--font-ui);
+  font-size: var(--step-0);
+  line-height: 1.5;
+  font-optical-sizing: auto;
+}
+
+h1, h2, h3, h4, p, ul, ol, dl, dd, figure {
+  margin: 0;
+}
+
+h1, h2, h3 {
+  line-height: 1.2;
+  text-wrap: balance;
+}
+
+p {
+  text-wrap: pretty;
+}
+
+ul, ol {
+  padding: 0;
+  list-style: none;
+}
+
+a {
+  color: inherit;
+  text-underline-offset: 0.2em;
+  text-decoration-thickness: 1px;
+}
+
+a:hover {
+  text-decoration-thickness: 2px;
+}
+
+button {
+  font: inherit;
+  color: inherit;
+}
+
+table {
+  font-variant-numeric: tabular-nums;
+}
+
+::selection {
+  background: var(--next);
+  color: var(--text);
+}
+
+:focus-visible {
+  outline: 2px solid var(--focus);
+  outline-offset: 2px;
+}
+
+/* A component's own display rule must never beat the hidden attribute. */
+[hidden] {
+  display: none !important;
+}
+
+.visually-hidden {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
+}
+
+.skip-link {
+  position: absolute;
+  inset-inline-start: var(--space-4);
+  inset-block-start: -10rem;
+  z-index: 10;
+  padding: var(--space-2) var(--space-4);
+  background: var(--next);
+  color: var(--text);
+  font-weight: 600;
+}
+
+.skip-link:focus-visible {
+  inset-block-start: var(--space-2);
+}
+
+/* ---- Top bar ------------------------------------------------------------ */
+
+.topbar {
+  background: var(--bar);
+  color: var(--bar-text);
+}
+
+.topbar :focus-visible {
+  outline-color: var(--focus-on-bar);
+}
+
+.topbar-inner {
+  max-width: var(--sheet-max);
+  margin-inline: auto;
+  padding-inline: var(--gutter);
+  display: flex;
+  align-items: stretch;
+  gap: var(--space-6);
+  min-height: 3.5rem;
+}
+
+.wordmark {
+  align-self: center;
+  font-size: 1.3125rem;
+  font-weight: 800;
+  letter-spacing: -0.02em;
+  text-decoration: none;
+  white-space: nowrap;
+}
+
+.topnav {
+  display: flex;
+  min-width: 0;
+}
+
+.topnav ul {
+  display: flex;
+  gap: var(--space-1);
+  overflow-x: auto;
+  scrollbar-width: none;
+}
+
+.topnav a {
+  display: flex;
+  align-items: center;
+  height: 100%;
+  padding-inline: var(--space-3);
+  color: var(--bar-text-muted);
+  font-weight: 500;
+  text-decoration: none;
+  white-space: nowrap;
+  border-block: 3px solid transparent;
+}
+
+.topnav a:hover {
+  color: var(--bar-text);
+}
+
+/* The current page is marked by a yellow rule and full-white text, not by
+   colour alone. */
+.topnav a[aria-current="page"] {
+  color: var(--bar-text);
+  font-weight: 700;
+  border-block-end-color: var(--next);
+}
+
+.topbar-meta {
+  margin-inline-start: auto;
+  display: flex;
+  align-items: center;
+  gap: var(--space-4);
+}
+
+.as-of {
+  color: var(--bar-text-muted);
+  font-size: var(--step--1);
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+
+.bar-button {
+  padding: var(--space-1) var(--space-3);
+  min-height: 2rem;
+  border: 1px solid var(--bar-text-muted);
+  border-radius: 2px;
+  background: transparent;
+  color: var(--bar-text);
+  font-size: var(--step--1);
+  font-weight: 600;
+  cursor: pointer;
+}
+
+.bar-button:hover {
+  background: var(--bar-text);
+  color: var(--bar);
+}
+
+.bar-button[aria-busy="true"] {
+  cursor: progress;
+  opacity: 0.7;
+}
+
+/* ---- The sheet: one printed chart pinned to the page --------------------- */
+
+.sheet {
+  width: min(100% - 2 * var(--gutter), var(--sheet-max));
+  margin: var(--space-6) auto var(--space-7);
+  padding: var(--space-6) var(--gutter) var(--space-7);
+  background: var(--surface);
+  border: 1px solid var(--border);
+  flex: 1 0 auto;
+  /* At least a screen tall, so the footer starts below the fold and the
+     first render cannot push it down in view (a layout shift). */
+  min-block-size: 100dvh;
+  transition: opacity 0.2s var(--ease-out);
+}
+
+/* Focus lands on the sheet or a page heading after navigation, so screen
+   readers start at the new page. Nothing to operate there, so no ring. */
+.sheet:focus,
+h1[tabindex="-1"]:focus {
+  outline: none;
+}
+
+/* A refresh keeps the old numbers on screen, dimmed, until new ones land:
+   no placeholders, no layout jump. */
+.sheet[aria-busy="true"] {
+  opacity: 0.55;
+}
+
+.footer {
+  width: min(100% - 2 * var(--gutter), var(--sheet-max));
+  margin: 0 auto var(--space-6);
+  color: var(--text-muted);
+  font-size: var(--step--1);
+}
+
+/* ---- Sections ------------------------------------------------------------ */
+
+.section {
+  padding-block: var(--space-6) 0;
+}
+
+.section + .section {
+  margin-block-start: var(--space-6);
+  border-block-start: 1px solid var(--border);
+}
+
+.section-head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: var(--space-2) var(--space-5);
+  margin-block-end: var(--space-4);
+}
+
+.section-head h2 {
+  font-size: var(--step-1);
+  font-weight: 800;
+  letter-spacing: -0.01em;
+}
+
+.section-head .summary {
+  color: var(--text-muted);
+  max-width: 70ch;
+}
+
+.section-head .head-actions {
+  margin-inline-start: auto;
+  display: flex;
+  gap: var(--space-3);
+}
+
+.page-title {
+  display: flex;
+  align-items: center;
+  gap: var(--space-3);
+  font-size: var(--step-2);
+  font-weight: 800;
+  letter-spacing: -0.01em;
+}
+
+/* Each page is an element on the table: Ra for Activity, Co for
+   Collection, Au (gold) for Achievements, Si for AI. Decoration only; the
+   heading's name is its text. */
+.title-badge {
+  flex: none;
+  display: grid;
+  grid-template-rows: auto 1fr;
+  inline-size: 3rem;
+  block-size: 3rem;
+  padding: 0.2rem 0.3rem 0.25rem;
+  background: var(--badge-ground);
+  border: 2px solid var(--badge-edge);
+  line-height: 1;
+}
+
+.title-badge-number {
+  font-size: var(--step--2);
+  font-weight: 700;
+  letter-spacing: 0;
+  font-variant-numeric: tabular-nums;
+}
+
+.title-badge-symbol {
+  align-self: end;
+  justify-self: center;
+  font-size: var(--step-2);
+  letter-spacing: -0.03em;
+}
+
+.title-badge.tone-mark { --badge-ground: var(--surface-sunken); --badge-edge: var(--mark); }
+.title-badge.tone-known { --badge-ground: var(--known-1); --badge-edge: var(--known); }
+.title-badge.tone-sticker { --badge-ground: var(--sticker); --badge-edge: var(--sticker-edge); }
+.title-badge.tone-ai { --badge-ground: var(--ai-soft); --badge-edge: var(--ai); }
+
+/* Figures that count up when a page opens (ui/motion.js). The moving copy
+   holds the final width, so the sentence around it never shifts. */
+[data-count] {
+  font-variant-numeric: tabular-nums;
+}
+
+.count-moving {
+  display: inline-block;
+  text-align: end;
+  white-space: nowrap;
+}
+
+.lede {
+  margin-block-start: var(--space-2);
+  max-width: 72ch;
+  font-size: var(--step-1);
+  color: var(--text-muted);
+}
+
+.lede strong {
+  color: var(--text);
+}
+
+/* ---- States -------------------------------------------------------------- */
+
+.state-message {
+  padding: var(--space-4) 0;
+  color: var(--text-muted);
+  max-width: 65ch;
+}
+
+.state-error {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-3);
+  padding: var(--space-3) var(--space-4);
+  background: var(--danger-soft);
+  color: var(--danger);
+  border: 1px solid var(--danger);
+}
+
+.state-error p {
+  font-weight: 600;
+}
+
+.text-button {
+  padding: var(--space-1) var(--space-3);
+  min-height: 2rem;
+  border: 1px solid currentColor;
+  border-radius: 2px;
+  background: var(--surface);
+  font-size: var(--step--1);
+  font-weight: 600;
+  cursor: pointer;
+}
+
+.text-button:hover {
+  background: var(--text);
+  border-color: var(--text);
+  color: var(--surface);
+}
+
+.link-more {
+  font-weight: 600;
+  font-size: var(--step--1);
+}
+
+@media (max-width: 52rem) {
+  .topbar-inner {
+    flex-wrap: wrap;
+    gap: 0 var(--space-4);
+    padding-block-start: var(--space-2);
+  }
+
+  .topbar-meta {
+    order: 2;
+  }
+
+  .topnav {
+    order: 3;
+    flex-basis: 100%;
+    min-height: 2.75rem;
+  }
+
+  /* Every page stays in sight: the links wrap rather than scroll out of
+     view behind a hidden scrollbar. */
+  .topnav ul {
+    flex-wrap: wrap;
+    overflow: visible;
+    gap: 0;
+  }
+
+  .topnav a {
+    padding-inline: var(--space-2);
+    min-height: 2.75rem;
+  }
+
+  .topnav li:first-child a {
+    padding-inline-start: 0;
+  }
+
+  .as-of {
+    display: none;
+  }
+}
+
+/* Dates and other figures never break at their hyphens. */
+.nowrap {
+  white-space: nowrap;
+}
+
+@media (forced-colors: active) {
+  .topnav a[aria-current="page"] {
+    border-block-end-color: Highlight;
+  }
+}

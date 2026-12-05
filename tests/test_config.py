@@ -5,6 +5,8 @@ Tests configuration loading, environment variable handling, and helper functions
 import os
 import sys
 
+import pytest
+
 sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 
 
@@ -65,13 +67,13 @@ class TestUIConfig:
         assert config.UI_CONFIG['window_height'] > 0
 
     def test_colors_are_hex(self):
-        """Test that color values are valid hex codes."""
+        """Every widget colour is a hex value drawn from a semantic role."""
         import config
-        color_keys = ['bg_color', 'text_color', 'green_color', 'blue_color',
-                      'red_color', 'yellow_color', 'gray_color']
+        color_keys = ['ground', 'surface', 'surface_sunken', 'ink', 'ink_muted',
+                      'rule', 'accent', 'success', 'warning', 'danger', 'on_fill']
         for key in color_keys:
             color = config.UI_CONFIG[key]
-            assert color.startswith('#') or color in ('white', 'black')
+            assert color.startswith('#'), f"{key} = {color!r} is not hex"
 
     def test_font_family_exists(self):
         """Test that font family is defined."""
@@ -181,6 +183,16 @@ class TestAIPricingConfig:
         """Test default AI model is DeepSeek V4 Pro (OpenRouter slug)."""
         import config
         assert config.AI_PRICING['model'] == 'deepseek/deepseek-v4-pro'
+
+    def test_ai_default_prices_match_openrouter_catalogue(self):
+        """Fallback prices match OpenRouter's list price for deepseek/deepseek-v4-pro.
+
+        These apply only when a response omits usage.cost; the actual billed
+        cost returned by OpenRouter is preferred everywhere else.
+        """
+        import config
+        assert config.AI_PRICING['prompt_cost_per_1k'] == 0.0016
+        assert config.AI_PRICING['completion_cost_per_1k'] == 0.0032
 
     def test_ai_endpoint_default_is_openrouter(self):
         """Test default AI endpoint points at OpenRouter."""
@@ -438,3 +450,76 @@ class TestSetupLogging:
         logger = config.setup_logging('test_with_handlers')
         # Should have at least one handler (console)
         assert len(logger.handlers) >= 1
+
+
+class TestWidgetDrawsFromTokens:
+    """The widget must draw every colour and font from the generated tokens."""
+
+    # UI_CONFIG key -> tokens_generated.DARK key. The left side must not change:
+    # factdari.py reads UI_CONFIG['ground'], ['ink'], ['rule'] and friends.
+    COLOUR_MAP = {
+        'ground': 'bg',
+        'surface': 'surface',
+        'surface_sunken': 'surface_sunken',
+        'ink': 'text',
+        'ink_muted': 'text_muted',
+        'rule': 'border',
+        'accent': 'accent',
+        'success': 'success',
+        'warning': 'warning',
+        'danger': 'danger',
+    }
+
+    def test_every_widget_colour_comes_from_the_dark_palette(self):
+        import config
+        import tokens_generated as tg
+        for ui_key, token_key in self.COLOUR_MAP.items():
+            assert config.UI_CONFIG[ui_key] == tg.DARK[token_key], (
+                f"UI_CONFIG['{ui_key}'] should be DARK['{token_key}']"
+            )
+
+    def test_widget_config_keys_are_unchanged(self):
+        """factdari.py reads these names directly - renaming breaks the widget."""
+        import config
+        for ui_key in self.COLOUR_MAP:
+            assert ui_key in config.UI_CONFIG
+
+    def test_widget_fonts_come_from_tokens(self):
+        import config
+        import tokens_generated as tg
+        assert config.UI_CONFIG['font_family'] == tg.FONTS['widget']['ui']
+        assert config.UI_CONFIG['font_family_mono'] == tg.FONTS['widget']['mono']
+
+    def test_widget_type_sizes_come_from_tokens(self):
+        import config
+        import tokens_generated as tg
+        assert config.UI_CONFIG['title_font_size'] == tg.WIDGET_TYPE['title']
+        assert config.UI_CONFIG['normal_font_size'] == tg.WIDGET_TYPE['normal']
+        assert config.UI_CONFIG['small_font_size'] == tg.WIDGET_TYPE['small']
+        assert config.UI_CONFIG['large_font_size'] == tg.WIDGET_TYPE['large']
+        assert config.UI_CONFIG['stats_font_size'] == tg.WIDGET_TYPE['stats']
+
+    def test_colour_env_overrides_still_work(self, monkeypatch):
+        monkeypatch.setenv('FACTDARI_COLOR_ACCENT', '#ABCDEF')
+        import importlib
+        import config as config_module
+        importlib.reload(config_module)
+        assert config_module.UI_CONFIG['accent'] == '#ABCDEF'
+        monkeypatch.delenv('FACTDARI_COLOR_ACCENT')
+        importlib.reload(config_module)
+
+    def test_design_tokens_module_is_gone(self):
+        with pytest.raises(ImportError):
+            import design_tokens  # noqa: F401
+
+    def test_widget_is_flat(self):
+        import config
+        assert config.UI_CONFIG['corner_radius'] == 0
+
+    def test_old_appearance_keys_are_gone(self):
+        import config
+        for dead in ('bg_color', 'text_color', 'green_color', 'blue_color',
+                     'red_color', 'yellow_color', 'gray_color', 'status_color',
+                     'listbox_bg_color', 'title_bg_color',
+                     'brand_fact_color', 'brand_dari_color'):
+            assert dead not in config.UI_CONFIG, f"{dead} should have been renamed"

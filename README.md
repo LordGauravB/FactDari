@@ -10,7 +10,7 @@ A lightweight desktop widget application for displaying and managing facts, desi
 - **Knowledge Tracking**: Mark facts as "Known" or "Not Known" to track your learning progress
 - **Review Tracking**: Automatically tracks when and how often you review each fact
 - **Text-to-Speech**: Listen to facts with built-in TTS support
-- **Analytics Dashboard**: Web-based analytics to visualize your learning patterns
+- **Analytics Page**: A local web page of your review history, collection, achievements and AI use (see below)
 - **Gamification**: XP, levels, daily streaks, and unlockable achievements
 - **Navigation Controls**: Easy navigation through facts with previous/next buttons
 - **Search & Filter**: Filter facts by category, favorites, or knowledge status
@@ -31,92 +31,33 @@ A lightweight desktop widget application for displaying and managing facts, desi
 - AI-powered fact explanations with usage tracking
 - AI-generated questions for active recall practice
 
-### Analytics Dashboard
+### Analytics Page
 
-The analytics dashboard provides comprehensive visualizations of your learning patterns. All charts and tables are interactive with Chart.js.
+The widget's analytics button opens a web page served by `analytics_factdari.py`
+on this PC. It is laid out like a classroom periodic table: each category is an
+element tile in its own poster colour, ordered by how many facts it holds and
+filled up as you learn it, and the facts you have never seen show as dashed
+gaps. Achievements are a sticker chart of gold stars. It has five pages:
 
-| Feature | Description |
-|---------|-------------|
-| **Overview Tab** | |
-| Category Distribution | Pie chart showing facts per category |
-| Favorite Categories | Doughnut chart of favorites by category |
-| Known Categories | Doughnut chart of known facts by category |
-| Categories Viewed Today | Pie chart of today's reviewed categories |
-| Knowledge Progress | Doughnut showing known vs unknown ratio |
-| Weekly Review Pattern | Radar chart of reviews by day of week (lifetime) |
-| Peak Review Hours | Horizontal bar of top 5 active hours (lifetime) |
-| **Progress Tab** | |
-| Facts Added Timeline | Bar + cumulative line of last 10 dates |
-| Category Reviews | Horizontal bar of total reviews per category (lifetime) |
-| Monthly Progress | Mixed chart of reviews, unique facts, active days (last 6 months) |
-| Category Completion Rate | Percentage of facts marked as "known" per category |
-| Learning Velocity | Average days from fact creation to marked as "known" |
-| Action Breakdown | Pie chart of action types (view, add, edit, delete) |
-| Peak Productivity Hours | Session efficiency (facts/min) by hour of day |
-| **Insights Tab** | |
-| Most Reviewed Facts | Table with medals for top 10 (expandable to all) |
-| Least Reviewed Facts | Table with days since last review (expandable) |
-| Favorite Facts &mdash; Random 10 | Random 10 favorites table (expandable to all) |
-| Known Facts &mdash; Random 10 | Random 10 known facts table (expandable to all) |
-| Review Activity Heatmap | Hour × Day grid for last 30 days |
-| Reviews Per Day | Line chart with unique facts and total reviews (last 30 days) |
-| **Session Analytics Tab** | |
-| Session Metrics | Cards for avg/total/max duration, session count, facts/session, best efficiency |
-| Session Duration Distribution | Pie chart bucketed from < 1min to > 1hr |
-| Review Time Per Fact | Stats display (avg/min/max) from FactLogs |
-| Daily Session Duration | Multi-line trend chart (last 30 days) |
-| Category Review Time | Horizontal bar of avg review time by category |
-| Session Efficiency | Table of top 100 sessions with facts/min and reviews/min |
-| Recent Sessions | Table of last 100 sessions |
-| Last 50 Card Reviews | Table of recent reviews (expandable to 500) |
-| Timeout Analysis | Combo chart of daily timeout counts and percentage |
-| Session Actions | Bar chart and table of add/edit/delete per session |
-| **Achievements Tab** | |
-| Recent Achievements | Table of last 10 unlocked achievements |
-| All Achievements | Badge grid with unlock status, progress bars, filter tabs |
-| **AI Usage Tab** | |
-| AI Usage Metrics | Cards for total calls, tokens, cost, avg cost, latency, success rate |
-| AI Cost Timeline | Bar + cumulative line of daily costs (last 30 days) |
-| Token Distribution | Doughnut of input vs output tokens |
-| AI Usage by Category | Pie chart of AI calls per fact category |
-| AI Usage Trend | Line chart of daily calls and tokens |
-| AI Reading Time | Stats display (avg/min/max reading duration) |
-| API Latency Distribution | Pie chart bucketed from < 0.5s to > 5s |
-| AI Provider Comparison | Table comparing providers by cost, latency, success rate |
-| Most Explained Facts | Table of top 10 facts by AI call count |
-| Recent AI Usage Log | Table of last 50 AI API calls with model details |
-| **Questions Tab** | |
-| Question Metrics | Cards for total questions, shown today, successful/failed question counts, avg reading time |
-| Questions Generated Timeline | Bar chart of daily question generation - successful vs failed (last 30 days) |
-| Questions by Category | Pie chart of question distribution across categories |
-| Facts Question Coverage | Pie chart showing facts with questions vs without |
-| Question Coverage by Category | Stacked bar chart with percentages per category |
-| Reading Time Distribution | Pie chart of question reading time buckets |
-| Question Reading Time Stats | Avg/Min/Max reading time display |
-| Questions Shown Timeline | Bar chart of daily questions displayed (last 30 days) |
-| Most Questioned Facts | Table of facts with most generated questions (expandable) |
-| Recent Question Activity | Table of recent question views and engagement (expandable) |
-| Recently Refreshed Facts | Top 50 facts with question refresh countdown near 50 |
-| Due for Refresh Facts | Top 50 facts with question refresh countdown near 0 |
-| **Global Features** | |
-| XP Progress Bar | Visual level progression with XP breakdown |
-| Key Metrics | Cards for total facts, viewed today, streak, active categories, favorites, known |
-| Lifetime Stats | Cards for facts added/edited/deleted, total reviews, current/best streak |
-| Currency Toggle | USD/GBP conversion for all AI cost displays |
-| Auto-Refresh | Data refreshes every 5 minutes with countdown timer |
-| Metric Info Icons | Clickable info buttons on metric cards showing descriptions and SQL formulas |
+- **Overview**: your last review and best run in one sentence, the category
+  tiles, your level and the next goals, and every day since your first review.
+- **Activity**: reviews by month, runs and gaps, the day-and-hour heatmap,
+  sessions, and how long a fact takes to read.
+- **Collection**: every fact as one square on a wall chart, the categories
+  table, how often facts come round, facts known over time, a searchable list
+  of every fact, and the latest adds, edits and deletions.
+- **Achievements**: every achievement as a grid of targets, and the next goal
+  in every track.
+- **AI & app**: what the AI cost and did, cost by month, models and providers,
+  the questions it wrote, and the latest calls.
 
-### Metric Info Icons
-
-All metric cards across the dashboard feature an information icon (ℹ️) that opens a modal with:
-- **Description**: Plain-English explanation of what the metric measures
-- **Formula**: The SQL query or calculation used to derive the value
-
-Available on:
-- **Key Metrics**: Total Facts, Viewed Today, Review Streak, Active Categories, Favorites, Known Facts
-- **Lifetime Stats**: Facts Added, Facts Edited, Facts Deleted, Total Reviews, Day Streak
-- **Session Metrics**: Average Session, Total Time, Longest Session, Total Sessions, Avg Facts/Session, Best Efficiency
-- **AI Usage Metrics**: Total AI Calls, Total Tokens, Total Cost, Avg Cost/Call, Avg Latency, Success Rate
+Every chart has a "Show as table" button, and its hover readout is also
+reachable with the keyboard. The page is plain HTML, CSS and JavaScript: no
+build step, no chart library, and nothing loaded from the internet. Its design
+system is in [DESIGN.md](DESIGN.md). The data comes from the page's JSON
+endpoints (`/api/today`, `/api/progress`, `/api/explore/facts`,
+`/api/explore/sessions`, `/api/explore/timing`, `/api/ai`, `/api/history` and
+`/api/collection`).
 
 ## Installation
 
@@ -196,12 +137,11 @@ The timer resumes automatically when the dialog closes.
   ```
   python analytics_factdari.py
   ```
-- Open your browser to `http://localhost:5000`
-- View comprehensive statistics about your fact review patterns
+- It listens on `http://localhost:5000`: the page is at `/`, and the widget's analytics button (`g`) opens it
 
 ## Screenshots
 
-Below are sample screenshots of the desktop widget and the analytics dashboard. Image files live in `Resources/application_images`.
+Below are screenshots of the desktop widget and the analytics page. Image files live in `Resources/application_images`.
 
 ### Desktop Widget
 
@@ -241,43 +181,37 @@ Below are sample screenshots of the desktop widget and the analytics dashboard. 
   
   Confirmation prompt before deleting a fact. The app logs a delete action snapshot and updates session counters.
 
-### Analytics Dashboard
+### Analytics Page
 
 - Overview
-  
-  ![Analytics Overview](Resources/application_images/Analytics_Page_Overview.png)
-  
-  High‑level summary: category distribution, daily review activity, favorites/known totals, and quick KPIs for a fast health check.
 
-- Insights
-  
-  ![Analytics Insights](Resources/application_images/Analytics_Page_Insights.png)
-  
-  Deeper patterns: weekly review radar, top review hours, known vs. unknown ratio to spot trends.
+  ![Analytics Overview](Resources/application_images/Analytics_Overview.png)
 
-- Session
-  
-  ![Analytics Session](Resources/application_images/Analytics_Page_Session.png)
-  
-  Session analytics: duration stats, duration distribution, facts/reviews per minute, recent sessions, and last card reviews.
+  The last review and best run in one sentence, one element tile per category (filled to the share you know; the dashed count is facts never seen), a key tile explaining how to read them, the level and the four nearest goals, and every day since the first review with the best run and the longest gap marked.
 
-- Progress
-  
-  ![Analytics Progress](Resources/application_images/Analytics_Page_Progress.png)
-  
-  Progress over time: monthly reviews/unique facts/active days with a combined chart, and facts‑added timeline for growth.
+- Activity
+
+  ![Analytics Activity](Resources/application_images/Analytics_Activity.png)
+
+  Reviews by month, runs of review days and the gaps between them, and when in the week reviews happen.
+
+- Collection
+
+  ![Analytics Collection](Resources/application_images/Analytics_Collection.png)
+
+  Every fact as one square, grouped by category and drawn in its category's colour: filled in when known, outlined when seen, a dashed gap when never seen. Hover a square, or move through them with the arrow keys, to read the fact.
 
 - Achievements
 
-  ![Analytics Achievements](Resources/application_images/Analytics_Page_Achievements.png)
+  ![Analytics Achievements](Resources/application_images/Analytics_Achievements.png)
 
-  Achievement catalog with unlock status, thresholds, rewards, and recent unlocks—mirrors in‑app achievements UI.
+  Every achievement as a slot on a sticker chart, showing its target: a gold star once earned, the next one with its progress, or an empty dashed slot.
 
-- AI Usage
+- AI & app
 
-  ![Analytics AIUsage](Resources/application_images/Analytics_Page_AIUsage.png)
+  ![Analytics AI](Resources/application_images/Analytics_AI.png)
 
-  AI analytics dashboard showing total API calls, token usage (input/output), cost tracking over time, latency distribution, most explained facts, and recent usage log with model details.
+  What the AI cost, how many calls failed, how long responses took, and what each task cost.
 
 ### Startup Configuration
 For Windows users, use the VBS script to configure automatic startup:
@@ -289,7 +223,7 @@ util/RunFactDari.vbs
 
 - **Frontend**: Python tkinter for the desktop widget
 - **Backend**: SQL Server database for fact storage
-- **Analytics**: Flask web server with Chart.js visualizations
+- **Analytics**: Flask serving a plain HTML, CSS and JavaScript page over its own JSON API (no build step, no chart library, nothing loaded from the internet)
 - **Speech**: pyttsx3 for text-to-speech functionality
 - **AI**: OpenRouter API with DeepSeek V4 Pro model (Non-Think mode) for fact explanations and question generation
 - **Configuration**: Centralized config.py for all settings
@@ -336,6 +270,36 @@ Edit `config.py` to customize:
 - `FACTDARI_XP_FAVORITE` (default: `1`), `FACTDARI_XP_KNOWN` (default: `10`), `FACTDARI_XP_ADD` (default: `2`), `FACTDARI_XP_EDIT` (default: `1`), `FACTDARI_XP_DELETE` (default: `0`)
 - `FACTDARI_XP_DAILY_CHECKIN` (default: `2`): XP on daily streak check-in
 
+### Design system
+
+The desktop widget's colours, fonts and type sizes come from a single source
+of truth, `tokens.json` (data only, no logic).
+
+After changing `tokens.json`, regenerate the widget's token module:
+
+```bash
+python scripts/build_tokens.py
+```
+
+This writes `tokens_generated.py` (read by `config.py` for the desktop
+widget), which carries a `GENERATED FILE - DO NOT EDIT BY HAND` header — edit
+`tokens.json` and regenerate instead of hand-editing it.
+`tests/test_build_tokens.py` fails if it drifts from `tokens.json`, so it can
+never go stale. Contrast maths (`relative_luminance`, `contrast_ratio`) live in
+`scripts/build_tokens.py`. Further tests keep it honest: no literal colours in
+`factdari.py`, and every text colour at 4.5:1 contrast or better against each
+background the widget uses.
+
+The desktop widget is dark, since it floats above other windows.
+
+The UI/UX guidance skill used to design the system is **not tracked in git**
+(`.claude/` is gitignored). To reinstall it:
+
+```bash
+git clone --depth 1 https://github.com/nextlevelbuilder/ui-ux-pro-max-skill /tmp/uiux
+cp -r /tmp/uiux/.claude/skills/ui-ux-pro-max .claude/skills/
+```
+
 ### AI Configuration
 - `FACTDARI_OPENROUTER_API_KEY` or `OPENROUTER_API_KEY`: Your OpenRouter API key (required for AI explanations and question generation)
 - The AI feature uses the DeepSeek V4 Pro model (`deepseek/deepseek-v4-pro`) via OpenRouter
@@ -343,7 +307,7 @@ Edit `config.py` to customize:
 - `FACTDARI_AI_ENDPOINT`: override the API endpoint (default: `https://openrouter.ai/api/v1/chat/completions`)
 - `FACTDARI_AI_REFERER` / `FACTDARI_AI_TITLE`: optional OpenRouter attribution headers (`HTTP-Referer` / `X-Title`)
 - `FACTDARI_AI_REASONING_ENABLED` (default: `false`): runs DeepSeek V4 Pro in Non-Think mode for fast, direct answers; set to `true` to enable thinking
-- `FACTDARI_AI_PROMPT_COST_PER_1K` (default: `0.0021`) and `FACTDARI_AI_COMPLETION_COST_PER_1K` (default: `0.0044`): per-1K-token prices used for cost tracking ($2.10 / $4.40 per 1M tokens)
+- `FACTDARI_AI_PROMPT_COST_PER_1K` (default: `0.0016`) and `FACTDARI_AI_COMPLETION_COST_PER_1K` (default: `0.0032`): **fallback** per-1K-token prices ($1.60 / $3.20 per 1M, DeepSeek V4 Pro list price). Normally unused — cost tracking logs the actual billed amount OpenRouter returns in `usage.cost` on each response. These apply only if a response omits it.
 - Cost tracking is automatic based on token usage
 - All AI usage is logged to the `AIUsageLogs` table for analytics
 - Questions are cached in the `Questions` table and refresh based on `QuestionsRefreshCountdown`
@@ -448,9 +412,16 @@ tests/
 ├── test_config.py           # Tests for config.py
 ├── test_gamification.py     # Tests for gamification.py
 ├── test_analytics.py        # Tests for analytics_factdari.py
+├── test_analytics_page_api.py     # The JSON shapes the analytics page reads
+├── test_analytics_integration.py  # Analytics endpoints against the real DB (integration)
+├── test_web_page.py         # Static guards for templates/ and static/ (no innerHTML, en-GB, no CDN)
+├── test_js_suite.py         # Runs tests/js/*.test.mjs with node --test
+├── test_build_tokens.py     # tokens.json and its generated files stay in step
+├── test_design_tokens.py    # Colour contrast for the widget and the page
 ├── test_factdari.py         # Tests for factdari.py helpers
 ├── test_integration_db.py   # DB-backed tests (marked @pytest.mark.integration)
-└── test_ui_smoke.py         # tkinter smoke tests (marked @pytest.mark.ui)
+├── test_ui_smoke.py         # tkinter smoke tests (marked @pytest.mark.ui)
+└── js/                      # node --test suites for the page's pure JS logic
 ```
 
 ### Test Categories

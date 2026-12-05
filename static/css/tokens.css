@@ -1,0 +1,189 @@
+/* GENERATED FILE - DO NOT EDIT BY HAND.
+   Source: tokens.json (the "web" section)
+   Regenerate: python scripts/build_tokens.py
+   Guarded by: tests/test_build_tokens.py */
+
+:root {
+  color-scheme: light;
+  --bg: #F3F5F8;
+  --surface: #FFFFFF;
+  --surface-sunken: #E8ECF2;
+  --text: #1D2B4F;
+  --text-muted: #4C5878;
+  --text-on-fill: #FFFFFF;
+  --bar: #1D2B4F;
+  --bar-text: #FFFFFF;
+  --bar-text-muted: #AEB9D6;
+  --border: #D3D9E3;
+  --rule: #1D2B4F;
+  --axis: #A3ADC0;
+  --mark: #2C3E6E;
+  --known: #2E9C80;
+  --gap: #6B7794;
+  --next: #F2C94C;
+  --next-soft: #FBEFC4;
+  --sticker: #F7C243;
+  --sticker-edge: #A06604;
+  --ai: #6A57D2;
+  --ai-soft: #ECE9FB;
+  --danger: #B3261E;
+  --danger-soft: #FDECEA;
+  --focus: #1D2B4F;
+  --focus-on-bar: #F2C94C;
+  --known-1: #DDF1E8;
+  --known-2: #ABDFC9;
+  --known-3: #6FC6A6;
+  --known-4: #45AD90;
+  --known-5: #1B6E59;
+  --heat-1: #E6EBF4;
+  --heat-2: #C3CDE3;
+  --heat-3: #91A2C9;
+  --heat-4: #5D73A8;
+  --heat-5: #364C85;
+  --heat-6: #1D2B4F;
+  --cat-1-soft: #B5F0CF;
+  --cat-1-mid: #6DD6A2;
+  --cat-1: #03A26B;
+  --cat-2-soft: #C9E3FE;
+  --cat-2-mid: #8AC3FE;
+  --cat-2: #338DDF;
+  --cat-3-soft: #FFD8AD;
+  --cat-3-mid: #F1AF5D;
+  --cat-3: #BC7802;
+  --cat-4-soft: #B7E8FF;
+  --cat-4-mid: #55CDFC;
+  --cat-4: #037DA2;
+  --cat-5-soft: #FED6C2;
+  --cat-5-mid: #FEA476;
+  --cat-5: #9F4503;
+  --cat-6-soft: #C8ECBB;
+  --cat-6-mid: #96D180;
+  --cat-6: #327506;
+  --cat-7-soft: #FECFED;
+  --cat-7-mid: #F39DD7;
+  --cat-7: #C361A5;
+  --cat-8-soft: #F3D2FE;
+  --cat-8-mid: #DFA4F2;
+  --cat-8: #85429A;
+  --cat-9-soft: #FFD4CF;
+  --cat-9-mid: #FEA199;
+  --cat-9: #D55F59;
+  --cat-10-soft: #A3EFF7;
+  --cat-10-mid: #39D4E4;
+  --cat-10: #0195A1;
+  --cat-11-soft: #D5DEFE;
+  --cat-11-mid: #A8BAFE;
+  --cat-11: #4858B7;
+  --cat-12-soft: #FED2DD;
+  --cat-12-mid: #FE9CB7;
+  --cat-12: #A4345C;
+  --cat-13-soft: #A7F1E4;
+  --cat-13-mid: #46D8C4;
+  --cat-13: #098E7F;
+  --cat-14-soft: #F1DFA7;
+  --cat-14-mid: #DABB56;
+  --cat-14: #786101;
+  --cat-15-soft: #E1DAFF;
+  --cat-15-mid: #C3AFFE;
+  --cat-15: #9174D9;
+  --cat-16-soft: #DDE6AD;
+  --cat-16-mid: #BBC764;
+  --cat-16: #879203;
+  --font-ui: "Libre Franklin", "Segoe UI", system-ui, sans-serif;
+}
+
+[data-hue="1"] {
+  --hue-soft: var(--cat-1-soft);
+  --hue-mid: var(--cat-1-mid);
+  --hue: var(--cat-1);
+}
+
+[data-hue="2"] {
+  --hue-soft: var(--cat-2-soft);
+  --hue-mid: var(--cat-2-mid);
+  --hue: var(--cat-2);
+}
+
+[data-hue="3"] {
+  --hue-soft: var(--cat-3-soft);
+  --hue-mid: var(--cat-3-mid);
+  --hue: var(--cat-3);
+}
+
+[data-hue="4"] {
+  --hue-soft: var(--cat-4-soft);
+  --hue-mid: var(--cat-4-mid);
+  --hue: var(--cat-4);
+}
+
+[data-hue="5"] {
+  --hue-soft: var(--cat-5-soft);
+  --hue-mid: var(--cat-5-mid);
+  --hue: var(--cat-5);
+}
+
+[data-hue="6"] {
+  --hue-soft: var(--cat-6-soft);
+  --hue-mid: var(--cat-6-mid);
+  --hue: var(--cat-6);
+}
+
+[data-hue="7"] {
+  --hue-soft: var(--cat-7-soft);
+  --hue-mid: var(--cat-7-mid);
+  --hue: var(--cat-7);
+}
+
+[data-hue="8"] {
+  --hue-soft: var(--cat-8-soft);
+  --hue-mid: var(--cat-8-mid);
+  --hue: var(--cat-8);
+}
+
+[data-hue="9"] {
+  --hue-soft: var(--cat-9-soft);
+  --hue-mid: var(--cat-9-mid);
+  --hue: var(--cat-9);
+}
+
+[data-hue="10"] {
+  --hue-soft: var(--cat-10-soft);
+  --hue-mid: var(--cat-10-mid);
+  --hue: var(--cat-10);
+}
+
+[data-hue="11"] {
+  --hue-soft: var(--cat-11-soft);
+  --hue-mid: var(--cat-11-mid);
+  --hue: var(--cat-11);
+}
+
+[data-hue="12"] {
+  --hue-soft: var(--cat-12-soft);
+  --hue-mid: var(--cat-12-mid);
+  --hue: var(--cat-12);
+}
+
+[data-hue="13"] {
+  --hue-soft: var(--cat-13-soft);
+  --hue-mid: var(--cat-13-mid);
+  --hue: var(--cat-13);
+}
+
+[data-hue="14"] {
+  --hue-soft: var(--cat-14-soft);
+  --hue-mid: var(--cat-14-mid);
+  --hue: var(--cat-14);
+}
+
+[data-hue="15"] {
+  --hue-soft: var(--cat-15-soft);
+  --hue-mid: var(--cat-15-mid);
+  --hue: var(--cat-15);
+}
+
+[data-hue="16"] {
+  --hue-soft: var(--cat-16-soft);
+  --hue-mid: var(--cat-16-mid);
+  --hue: var(--cat-16);
+}

@@ -58,7 +58,8 @@ class ToolTip:
         tw.wm_overrideredirect(True)
         tw.wm_geometry(f"+{x}+{y}")
         label = tk.Label(tw, text=self.text, justify='left',
-                         background="#333333", foreground="#ffffff",
+                         background=config.UI_CONFIG['surface'],
+                         foreground=config.UI_CONFIG['ink'],
                          relief='solid', borderwidth=1,
                          font=("Trebuchet MS", 9))
         label.pack(ipadx=6, ipady=3)
@@ -92,19 +93,7 @@ class FactDariApp:
         self.CORNER_RADIUS = config.UI_CONFIG['corner_radius']
         
         # Colors
-        self.BG_COLOR = config.UI_CONFIG['bg_color']
-        self.TITLE_BG_COLOR = config.UI_CONFIG['title_bg_color']
-        self.LISTBOX_BG_COLOR = config.UI_CONFIG['listbox_bg_color']
-        self.TEXT_COLOR = config.UI_CONFIG['text_color']
-        self.GREEN_COLOR = config.UI_CONFIG['green_color']
-        self.BLUE_COLOR = config.UI_CONFIG['blue_color']
-        self.RED_COLOR = config.UI_CONFIG['red_color']
-        self.YELLOW_COLOR = config.UI_CONFIG['yellow_color']
-        self.GRAY_COLOR = config.UI_CONFIG['gray_color']
-        self.STATUS_COLOR = config.UI_CONFIG['status_color']
-        # Brand colors for welcome page
-        self.BRAND_FACT_COLOR = config.UI_CONFIG.get('brand_fact_color', '#34d399')
-        self.BRAND_DARI_COLOR = config.UI_CONFIG.get('brand_dari_color', '#38bdf8')
+        self._init_theme()
         
         # Fonts
         self.TITLE_FONT = config.get_font('title')
@@ -201,7 +190,7 @@ class FactDariApp:
         self.root = tk.Tk()
         self.root.geometry(f"{self.WINDOW_WIDTH}x{self.WINDOW_HEIGHT}")
         self.root.overrideredirect(True)
-        self.root.configure(bg=self.BG_COLOR)
+        self.root.configure(bg=self.GROUND)
 
         # Ensure DB schema supports sessions + durations
         try:
@@ -263,15 +252,15 @@ class FactDariApp:
     def setup_ui(self):
         """Set up all UI elements"""
         # Title bar
-        self.title_bar = tk.Frame(self.root, bg=self.TITLE_BG_COLOR, height=30, relief='raised')
+        self.title_bar = tk.Frame(self.root, bg=self.SURFACE_SUNKEN, height=30, relief='raised')
         self.title_bar.pack(side="top", fill="x")
         
-        tk.Label(self.title_bar, text="FactDari", fg=self.TEXT_COLOR, bg=self.TITLE_BG_COLOR, 
+        tk.Label(self.title_bar, text="FactDari", fg=self.INK, bg=self.SURFACE_SUNKEN, 
                 font=(self.NORMAL_FONT[0], 12, 'bold')).pack(side="left", padx=5, pady=5)
         
         # Category selection - create but don't pack yet
-        self.category_frame = tk.Frame(self.title_bar, bg='#000000')
-        tk.Label(self.category_frame, text="Category:", fg="white", bg='#000000', 
+        self.category_frame = tk.Frame(self.title_bar, bg=self.SURFACE_SUNKEN)
+        tk.Label(self.category_frame, text="Category:", fg=self.INK, bg=self.SURFACE_SUNKEN, 
                 font=(self.SMALL_FONT[0], self.SMALL_FONT[1])).pack(side="left", padx=5)
         
         self.category_var = tk.StringVar(self.root, value="All Categories")
@@ -280,13 +269,13 @@ class FactDariApp:
         style = ttk.Style()
         style.theme_use('default')
         style.configure('Custom.TCombobox', 
-                        background=self.BG_COLOR,
-                        fieldbackground='#333333',
-                        foreground=self.TEXT_COLOR,
-                        arrowcolor=self.TEXT_COLOR,
-                        bordercolor=self.GREEN_COLOR,
-                        lightcolor=self.GREEN_COLOR,
-                        darkcolor=self.GREEN_COLOR)
+                        background=self.GROUND,
+                        fieldbackground=self.SURFACE,
+                        foreground=self.INK,
+                        arrowcolor=self.INK,
+                        bordercolor=self.SUCCESS,
+                        lightcolor=self.SUCCESS,
+                        darkcolor=self.SUCCESS)
         
         # Create the combobox with custom styling
         self.category_dropdown = ttk.Combobox(self.category_frame, 
@@ -300,24 +289,25 @@ class FactDariApp:
         self.category_dropdown.pack(side="left")
         
         # Use option_add to style dropdown items
-        self.root.option_add('*TCombobox*Listbox*Background', '#333333')
-        self.root.option_add('*TCombobox*Listbox*Foreground', self.TEXT_COLOR)
-        self.root.option_add('*TCombobox*Listbox*selectBackground', self.GREEN_COLOR)
+        self.root.option_add('*TCombobox*Listbox*Background', self.SURFACE)
+        self.root.option_add('*TCombobox*Listbox*Foreground', self.INK)
+        self.root.option_add('*TCombobox*Listbox*selectBackground', self.SUCCESS)
+        self.root.option_add('*TCombobox*Listbox*selectForeground', self.ON_FILL)
         
         # Main content area
-        self.content_frame = tk.Frame(self.root, bg=self.BG_COLOR)
+        self.content_frame = tk.Frame(self.root, bg=self.GROUND)
         self.content_frame.pack(side="top", fill="both", expand=True, padx=10, pady=5)
         
         # Fact display
-        self.fact_frame = tk.Frame(self.content_frame, bg=self.BG_COLOR)
+        self.fact_frame = tk.Frame(self.content_frame, bg=self.GROUND)
         self.fact_frame.pack(side="top", fill="both", expand=True, pady=5)
 
         # Add top padding to push content down
-        self.padding_frame = tk.Frame(self.fact_frame, bg=self.BG_COLOR, height=30)
+        self.padding_frame = tk.Frame(self.fact_frame, bg=self.GROUND, height=30)
         self.padding_frame.pack(side="top", fill="x")
 
         # Brand header for Home (Fact light green, Dari sky blue)
-        self.brand_frame = tk.Frame(self.fact_frame, bg=self.BG_COLOR)
+        self.brand_frame = tk.Frame(self.fact_frame, bg=self.GROUND)
         # Render the entire header on a single Canvas for perfect baseline alignment
         brand_font = tkfont.Font(
             family=self.LARGE_FONT[0],
@@ -334,7 +324,7 @@ class FactDariApp:
         line_height = brand_font.metrics('linespace')
         self.brand_canvas = tk.Canvas(
             self.brand_frame,
-            bg=self.BG_COLOR,
+            bg=self.GROUND,
             highlightthickness=0,
             bd=0,
             width=total_width,
@@ -343,42 +333,42 @@ class FactDariApp:
         # Draw all segments aligned to top-left so they share the same baseline
         x = 0
         y = 0
-        self.brand_canvas.create_text(x, y, text=prefix_text, anchor='nw', fill=self.TEXT_COLOR, font=brand_font)
+        self.brand_canvas.create_text(x, y, text=prefix_text, anchor='nw', fill=self.INK, font=brand_font)
         x += w_prefix
-        self.brand_canvas.create_text(x, y, text=fact_text, anchor='nw', fill=self.BRAND_FACT_COLOR, font=brand_font)
+        self.brand_canvas.create_text(x, y, text=fact_text, anchor='nw', fill=self.SUCCESS, font=brand_font)
         x += w_fact
-        self.brand_canvas.create_text(x, y, text=dari_text, anchor='nw', fill=self.BRAND_DARI_COLOR, font=brand_font)
+        self.brand_canvas.create_text(x, y, text=dari_text, anchor='nw', fill=self.ACCENT, font=brand_font)
         self.brand_canvas.pack(side='left', padx=0)
 
-        self.fact_label = tk.Label(self.fact_frame, text="Welcome to FactDari!", fg=self.TEXT_COLOR, bg=self.BG_COLOR, 
+        self.fact_label = tk.Label(self.fact_frame, text="Welcome to FactDari!", fg=self.INK, bg=self.GROUND, 
                                   font=self.LARGE_FONT, wraplength=450, justify="center")
         self.fact_label.pack(side="top", fill="both", expand=True, padx=10, pady=10)
         
         # Create slogan label
         self.slogan_label = tk.Label(self.content_frame, text="Review and remember facts effortlessly", 
-                              fg=self.GREEN_COLOR, bg=self.BG_COLOR, font=(self.NORMAL_FONT[0], 12, 'italic'))
+                              fg=self.SUCCESS, bg=self.GROUND, font=(self.NORMAL_FONT[0], 12, 'italic'))
         
         # Create start reviewing button
-        self.start_button = tk.Button(self.content_frame, text="Start Reviewing", command=self.start_reviewing, 
-                              bg=self.GREEN_COLOR, fg=self.TEXT_COLOR, cursor="hand2", borderwidth=0, 
+        self.start_button = tk.Button(self.content_frame, text="Start Reviewing", command=self.start_reviewing,
+                              bg=self.SUCCESS, fg=self.ON_FILL, cursor="hand2", borderwidth=0,
                               highlightthickness=0, padx=20, pady=10,
                               font=self.LARGE_FONT)
         
         # Navigation buttons frame
-        self.nav_frame = tk.Frame(self.content_frame, bg=self.BG_COLOR)
+        self.nav_frame = tk.Frame(self.content_frame, bg=self.GROUND)
         
-        self.nav_buttons = tk.Frame(self.nav_frame, bg=self.BG_COLOR)
+        self.nav_buttons = tk.Frame(self.nav_frame, bg=self.GROUND)
         self.nav_buttons.pack(side="top")
 
         # Previous button
         self.prev_button = tk.Button(self.nav_buttons, text="Previous", command=self.show_previous_fact,
-                           bg=self.BLUE_COLOR, fg=self.TEXT_COLOR,
+                           bg=self.ACCENT, fg=self.ON_FILL,
                            cursor="hand2", borderwidth=0, highlightthickness=0, padx=10, pady=5, width=10)
         self.prev_button.pack(side="left", padx=5)
 
         # Next button
         self.next_button = tk.Button(self.nav_buttons, text="Next", command=self.show_next_fact,
-                                bg=self.BLUE_COLOR, fg=self.TEXT_COLOR, cursor="hand2", borderwidth=0,
+                                bg=self.ACCENT, fg=self.ON_FILL, cursor="hand2", borderwidth=0,
                                 highlightthickness=0, padx=10, pady=5, width=10)
         self.next_button.pack(side="left", padx=5)
         
@@ -386,49 +376,49 @@ class FactDariApp:
         self.load_icons()
         
         # Icon buttons frame
-        self.icon_buttons_frame = tk.Frame(self.content_frame, bg=self.BG_COLOR)
+        self.icon_buttons_frame = tk.Frame(self.content_frame, bg=self.GROUND)
         
         # Add button
-        self.add_icon_button = tk.Button(self.icon_buttons_frame, image=self.add_icon, bg=self.BG_COLOR, command=self.add_new_fact,
+        self.add_icon_button = tk.Button(self.icon_buttons_frame, image=self.add_icon, bg=self.GROUND, command=self.add_new_fact,
                                  cursor="hand2", borderwidth=0, highlightthickness=0)
         self.add_icon_button.pack(side="left", padx=10)
         
         # Create edit button
-        self.edit_icon_button = tk.Button(self.icon_buttons_frame, image=self.edit_icon, bg=self.BG_COLOR, command=self.edit_current_fact,
+        self.edit_icon_button = tk.Button(self.icon_buttons_frame, image=self.edit_icon, bg=self.GROUND, command=self.edit_current_fact,
                                   cursor="hand2", borderwidth=0, highlightthickness=0)
         self.edit_icon_button.pack(side="left", padx=10)
         
         # Create delete button
-        self.delete_icon_button = tk.Button(self.icon_buttons_frame, image=self.delete_icon, bg=self.BG_COLOR, command=self.delete_current_fact,
+        self.delete_icon_button = tk.Button(self.icon_buttons_frame, image=self.delete_icon, bg=self.GROUND, command=self.delete_current_fact,
                                     cursor="hand2", borderwidth=0, highlightthickness=0)
         self.delete_icon_button.pack(side="left", padx=10)
         
         # Create a spacer frame to help with centering
-        self.center_spacer = tk.Frame(self.icon_buttons_frame, bg=self.BG_COLOR, width=60)
+        self.center_spacer = tk.Frame(self.icon_buttons_frame, bg=self.GROUND, width=60)
         self.center_spacer.pack(side="left")
         
         # Single card warning label - positioned more to the left
         self.single_card_label = tk.Label(self.icon_buttons_frame, text="*Only 1 Card in Category*", 
-                                         fg=self.RED_COLOR, bg=self.BG_COLOR, 
+                                         fg=self.DANGER, bg=self.GROUND, 
                                          font=(self.NORMAL_FONT[0], 9, 'italic'))
         # Don't pack it initially, will be shown/hidden as needed
         
         # Status label - always visible
-        self.status_label = self.create_label(self.icon_buttons_frame, "", fg=self.STATUS_COLOR, 
+        self.status_label = self.create_label(self.icon_buttons_frame, "", fg=self.WARNING, 
                                         font=self.NORMAL_FONT, side='right')
         self.status_label.pack_configure(pady=5, padx=10)
         
         # Add home and speaker buttons
-        self.home_button = tk.Button(self.fact_frame, image=self.home_icon, bg=self.BG_COLOR, bd=0, highlightthickness=0, 
-                               cursor="hand2", activebackground=self.BG_COLOR, command=self.show_home_page)
+        self.home_button = tk.Button(self.fact_frame, image=self.home_icon, bg=self.GROUND, bd=0, highlightthickness=0, 
+                               cursor="hand2", activebackground=self.GROUND, command=self.show_home_page)
         self.home_button.place(relx=0, rely=0, anchor="nw", x=5, y=5)
         
-        self.speaker_button = tk.Button(self.fact_frame, image=self.speaker_icon, bg=self.BG_COLOR, command=self.speak_text, 
+        self.speaker_button = tk.Button(self.fact_frame, image=self.speaker_icon, bg=self.GROUND, command=self.speak_text, 
                                   cursor="hand2", borderwidth=0, highlightthickness=0)
         self.speaker_button.place(relx=1.0, rely=0, anchor="ne", x=-5, y=5)
         
         # Add graph button (middle between speak and star)
-        self.graph_button = tk.Button(self.fact_frame, image=self.graph_icon, bg=self.BG_COLOR, command=self.show_analytics, 
+        self.graph_button = tk.Button(self.fact_frame, image=self.graph_icon, bg=self.GROUND, command=self.show_analytics, 
                                 cursor="hand2", borderwidth=0, highlightthickness=0)
         self.graph_button.place(relx=1.0, rely=0, anchor="ne", x=-30, y=5)
 
@@ -436,7 +426,7 @@ class FactDariApp:
         self.ai_button = tk.Button(
             self.fact_frame,
             image=self.ai_icon,
-            bg=self.BG_COLOR,
+            bg=self.GROUND,
             command=self.explain_fact_with_ai,
             cursor="hand2",
             borderwidth=0,
@@ -449,8 +439,8 @@ class FactDariApp:
             self.nav_buttons,
             text="Reveal Answer",
             command=self.reveal_answer,
-            bg=self.GREEN_COLOR,
-            fg=self.TEXT_COLOR,
+            bg=self.SUCCESS,
+            fg=self.ON_FILL,
             cursor="hand2",
             borderwidth=0,
             highlightthickness=0,
@@ -461,24 +451,24 @@ class FactDariApp:
         # Not packed initially; shown only in question mode when question is displayed
 
         # Add easy/known button (left of the star)
-        self.easy_button = tk.Button(self.fact_frame, image=self.easy_icon, bg=self.BG_COLOR, command=self.toggle_easy,
+        self.easy_button = tk.Button(self.fact_frame, image=self.easy_icon, bg=self.GROUND, command=self.toggle_easy,
                                 cursor="hand2", borderwidth=0, highlightthickness=0)
         # Temporarily assign icon after loading icons
         # Will be placed/hidden depending on current screen
         self.easy_button.place(relx=1.0, rely=0, anchor="ne", x=-80, y=5)
 
         # Add star/favorite button (leftmost of the top-right icons)
-        self.star_button = tk.Button(self.fact_frame, image=self.white_star_icon, bg=self.BG_COLOR, command=self.toggle_favorite, 
+        self.star_button = tk.Button(self.fact_frame, image=self.white_star_icon, bg=self.GROUND, command=self.toggle_favorite, 
                                 cursor="hand2", borderwidth=0, highlightthickness=0)
         self.star_button.place(relx=1.0, rely=0, anchor="ne", x=-55, y=5)
 
         # Info button (shown on home page instead of star)
-        self.info_button = tk.Button(self.fact_frame, image=self.info_icon, bg=self.BG_COLOR, command=self.show_shortcuts_window,
+        self.info_button = tk.Button(self.fact_frame, image=self.info_icon, bg=self.GROUND, command=self.show_shortcuts_window,
                                 cursor="hand2", borderwidth=0, highlightthickness=0)
         # Initially not placed; placed when showing home page
 
         # Level label: show next to Home icon (top-left), clickable for Achievements
-        self.level_label = tk.Label(self.fact_frame, text="Level 1 - 0 XP", fg=self.GREEN_COLOR, bg=self.BG_COLOR,
+        self.level_label = tk.Label(self.fact_frame, text="Level 1 - 0 XP", fg=self.SUCCESS, bg=self.GROUND,
                                     font=self.STATS_FONT, cursor="hand2")
         # Place to the right of the Home icon (20px wide) with padding
         self.level_label.place(x=32, y=7)
@@ -488,24 +478,24 @@ class FactDariApp:
             pass
         
         # Bottom stats frame
-        self.stats_frame = tk.Frame(self.root, bg=self.BG_COLOR)
+        self.stats_frame = tk.Frame(self.root, bg=self.GROUND)
         
         # Stats labels
         self.fact_count_label = self.create_label(self.stats_frame, "Total Facts: 0", 
-                                            font=self.STATS_FONT, side='left', fg=self.BLUE_COLOR)
+                                            font=self.STATS_FONT, side='left', fg=self.ACCENT)
         self.fact_count_label.pack_configure(padx=10)
         
         self.review_stats_label = self.create_label(self.stats_frame, "Seen Today: 0", 
-                                       font=self.STATS_FONT, side='left', fg=self.BLUE_COLOR)
+                                       font=self.STATS_FONT, side='left', fg=self.ACCENT)
         self.review_stats_label.pack_configure(padx=10)
         
         self.coordinate_label = self.create_label(self.stats_frame, "Coordinates: ", 
-                                        font=self.STATS_FONT, side='left', fg=self.BLUE_COLOR)
+                                        font=self.STATS_FONT, side='left', fg=self.ACCENT)
         self.coordinate_label.pack_configure(padx=10)
         
         # Add GitHub link on the right side
         github_label = tk.Label(self.stats_frame, text="GitHub: LordGauravB", 
-                              fg=self.BLUE_COLOR, bg=self.BG_COLOR, font=self.STATS_FONT,
+                              fg=self.ACCENT, bg=self.GROUND, font=self.STATS_FONT,
                               cursor="hand2")
         github_label.pack(side='right', padx=10)
         github_label.bind("<Button-1>", lambda e: webbrowser.open("https://github.com/LordGauravB"))
@@ -618,7 +608,7 @@ class FactDariApp:
             win.geometry(f"{self.POPUP_INFO_SIZE}{self.POPUP_POSITION}")
         except Exception:
             win.geometry(self.POPUP_INFO_SIZE)
-        win.configure(bg=self.BG_COLOR)
+        win.configure(bg=self.GROUND)
 
         def on_close():
             try:
@@ -629,17 +619,17 @@ class FactDariApp:
 
         win.protocol("WM_DELETE_WINDOW", on_close)
 
-        header = tk.Label(win, text="Keyboard Shortcuts", fg=self.TEXT_COLOR, bg=self.BG_COLOR, font=self.TITLE_FONT)
+        header = tk.Label(win, text="Keyboard Shortcuts", fg=self.INK, bg=self.GROUND, font=self.TITLE_FONT)
         header.pack(pady=10)
 
-        content = tk.Frame(win, bg=self.BG_COLOR)
+        content = tk.Frame(win, bg=self.GROUND)
         content.pack(fill="both", expand=True, padx=20, pady=10)
 
         def row(label_text, keys_text):
-            r = tk.Frame(content, bg=self.BG_COLOR)
+            r = tk.Frame(content, bg=self.GROUND)
             r.pack(fill="x", pady=2)
-            tk.Label(r, text=label_text+":", fg=self.GREEN_COLOR, bg=self.BG_COLOR, font=(self.NORMAL_FONT[0], self.NORMAL_FONT[1], 'bold'), width=16, anchor='w').pack(side='left')
-            tk.Label(r, text=keys_text, fg=self.TEXT_COLOR, bg=self.BG_COLOR, font=self.NORMAL_FONT, anchor='w', justify='left').pack(side='left', fill='x', expand=True)
+            tk.Label(r, text=label_text+":", fg=self.SUCCESS, bg=self.GROUND, font=(self.NORMAL_FONT[0], self.NORMAL_FONT[1], 'bold'), width=16, anchor='w').pack(side='left')
+            tk.Label(r, text=keys_text, fg=self.INK, bg=self.GROUND, font=self.NORMAL_FONT, anchor='w', justify='left').pack(side='left', fill='x', expand=True)
 
         # List of shortcuts
         row("Home", "h")
@@ -660,7 +650,7 @@ class FactDariApp:
         row("Mark as Known", "k")
         row("Static Position", "s")
 
-        tk.Button(win, text="Close", command=on_close, bg=self.BLUE_COLOR, fg=self.TEXT_COLOR, cursor="hand2", borderwidth=0, highlightthickness=0, padx=10, pady=5).pack(pady=10)
+        tk.Button(win, text="Close", command=on_close, bg=self.ACCENT, fg=self.ON_FILL, cursor="hand2", borderwidth=0, highlightthickness=0, padx=10, pady=5).pack(pady=10)
 
     def show_achievements_window(self):
         """Display achievements, status, and progress."""
@@ -668,7 +658,7 @@ class FactDariApp:
             return
         if not getattr(self, 'gamify', None):
             try:
-                self.status_label.config(text="Gamification unavailable", fg=self.STATUS_COLOR)
+                self.status_label.config(text="Gamification unavailable", fg=self.WARNING)
                 self.clear_status_after_delay()
             except Exception:
                 pass
@@ -683,7 +673,7 @@ class FactDariApp:
             win.geometry(f"{self.POPUP_ACHIEVEMENTS_SIZE}{self.POPUP_POSITION}")
         except Exception:
             win.geometry(self.POPUP_ACHIEVEMENTS_SIZE)
-        win.configure(bg=self.BG_COLOR)
+        win.configure(bg=self.GROUND)
 
         def on_close():
             try:
@@ -694,14 +684,14 @@ class FactDariApp:
 
         win.protocol("WM_DELETE_WINDOW", on_close)
 
-        header = tk.Label(win, text="Achievements", fg=self.TEXT_COLOR, bg=self.BG_COLOR, font=self.TITLE_FONT)
+        header = tk.Label(win, text="Achievements", fg=self.INK, bg=self.GROUND, font=self.TITLE_FONT)
         header.pack(pady=(10, 4))
-        sub = tk.Label(win, text="Click a column to resize. Unlocked achievements show in green.", fg=self.STATUS_COLOR, bg=self.BG_COLOR, font=self.SMALL_FONT)
+        sub = tk.Label(win, text="Click a column to resize. Unlocked achievements show in green.", fg=self.WARNING, bg=self.GROUND, font=self.SMALL_FONT)
         sub.pack()
 
         # Treeview for achievements (with scrollbars so all columns are accessible even on small widths)
         cols = ("Status", "Name", "Category", "Progress", "Reward")
-        table_frame = tk.Frame(win, bg=self.BG_COLOR)
+        table_frame = tk.Frame(win, bg=self.GROUND)
         table_frame.pack(fill='both', expand=True, padx=10, pady=10)
         # Use grid to position tree + scrollbars
         try:
@@ -773,21 +763,21 @@ class FactDariApp:
             except Exception:
                 pass
         try:
-            tree.tag_configure('unlocked', foreground=self.GREEN_COLOR)
+            tree.tag_configure('unlocked', foreground=self.SUCCESS)
         except Exception:
             pass
 
         # Close button
-        btns = tk.Frame(win, bg=self.BG_COLOR)
+        btns = tk.Frame(win, bg=self.GROUND)
         btns.pack(pady=(0, 10))
         tk.Button(btns, text="Close", command=on_close,
-                  bg=self.GRAY_COLOR, fg=self.TEXT_COLOR, cursor="hand2", borderwidth=0, highlightthickness=0, padx=10, pady=5).pack(side='left', padx=6)
+                  bg=self.INK_MUTED, fg=self.ON_FILL, cursor="hand2", borderwidth=0, highlightthickness=0, padx=10, pady=5).pack(side='left', padx=6)
 
     def confirm_dialog(self, title, message, ok_text="OK", cancel_text="Cancel"):
         """Custom modal confirmation dialog positioned via UI config. Returns True/False."""
         dlg = tk.Toplevel(self.root)
         dlg.title(title)
-        dlg.configure(bg=self.BG_COLOR)
+        dlg.configure(bg=self.GROUND)
         dlg.transient(self.root)
         dlg.grab_set()
         try:
@@ -796,8 +786,8 @@ class FactDariApp:
             dlg.geometry(self.POPUP_CONFIRM_SIZE)
 
         # Content
-        tk.Label(dlg, text=title, fg=self.TEXT_COLOR, bg=self.BG_COLOR, font=self.TITLE_FONT).pack(pady=(10, 0))
-        msg = tk.Label(dlg, text=message, fg=self.TEXT_COLOR, bg=self.BG_COLOR, font=self.NORMAL_FONT, wraplength=360, justify='center')
+        tk.Label(dlg, text=title, fg=self.INK, bg=self.GROUND, font=self.TITLE_FONT).pack(pady=(10, 0))
+        msg = tk.Label(dlg, text=message, fg=self.INK, bg=self.GROUND, font=self.NORMAL_FONT, wraplength=360, justify='center')
         msg.pack(padx=20, pady=10, fill='x')
 
         result = {'value': False}
@@ -810,10 +800,10 @@ class FactDariApp:
             result['value'] = False
             dlg.destroy()
 
-        btn_frame = tk.Frame(dlg, bg=self.BG_COLOR)
+        btn_frame = tk.Frame(dlg, bg=self.GROUND)
         btn_frame.pack(pady=10)
-        tk.Button(btn_frame, text=ok_text, command=on_ok, bg=self.RED_COLOR if ok_text.lower()=="delete" else self.BLUE_COLOR, fg=self.TEXT_COLOR, borderwidth=0, highlightthickness=0, padx=12, pady=5).pack(side='left', padx=6)
-        tk.Button(btn_frame, text=cancel_text, command=on_cancel, bg=self.GRAY_COLOR, fg=self.TEXT_COLOR, borderwidth=0, highlightthickness=0, padx=12, pady=5).pack(side='left', padx=6)
+        tk.Button(btn_frame, text=ok_text, command=on_ok, bg=self.DANGER if ok_text.lower()=="delete" else self.ACCENT, fg=self.ON_FILL, borderwidth=0, highlightthickness=0, padx=12, pady=5).pack(side='left', padx=6)
+        tk.Button(btn_frame, text=cancel_text, command=on_cancel, bg=self.INK_MUTED, fg=self.ON_FILL, borderwidth=0, highlightthickness=0, padx=12, pady=5).pack(side='left', padx=6)
 
         dlg.bind('<Return>', lambda e: on_ok())
         dlg.bind('<Escape>', lambda e: on_cancel())
@@ -825,7 +815,7 @@ class FactDariApp:
         """Custom modal prompt dialog with entry. Returns str or None."""
         dlg = tk.Toplevel(self.root)
         dlg.title(title)
-        dlg.configure(bg=self.BG_COLOR)
+        dlg.configure(bg=self.GROUND)
         dlg.transient(self.root)
         dlg.grab_set()
         try:
@@ -833,8 +823,8 @@ class FactDariApp:
         except Exception:
             dlg.geometry(self.POPUP_RENAME_SIZE)
 
-        tk.Label(dlg, text=title, fg=self.TEXT_COLOR, bg=self.BG_COLOR, font=self.TITLE_FONT).pack(pady=(10, 0))
-        tk.Label(dlg, text=prompt, fg=self.TEXT_COLOR, bg=self.BG_COLOR, font=self.NORMAL_FONT, wraplength=380, justify='left').pack(padx=20, pady=(8, 4), anchor='w')
+        tk.Label(dlg, text=title, fg=self.INK, bg=self.GROUND, font=self.TITLE_FONT).pack(pady=(10, 0))
+        tk.Label(dlg, text=prompt, fg=self.INK, bg=self.GROUND, font=self.NORMAL_FONT, wraplength=380, justify='left').pack(padx=20, pady=(8, 4), anchor='w')
 
         entry = tk.Entry(dlg, font=self.NORMAL_FONT)
         entry.pack(padx=20, pady=6, fill='x')
@@ -852,10 +842,10 @@ class FactDariApp:
             result['value'] = None
             dlg.destroy()
 
-        btn_frame = tk.Frame(dlg, bg=self.BG_COLOR)
+        btn_frame = tk.Frame(dlg, bg=self.GROUND)
         btn_frame.pack(pady=10)
-        tk.Button(btn_frame, text="OK", command=on_ok, bg=self.BLUE_COLOR, fg=self.TEXT_COLOR, borderwidth=0, highlightthickness=0, padx=12, pady=5).pack(side='left', padx=6)
-        tk.Button(btn_frame, text="Cancel", command=on_cancel, bg=self.GRAY_COLOR, fg=self.TEXT_COLOR, borderwidth=0, highlightthickness=0, padx=12, pady=5).pack(side='left', padx=6)
+        tk.Button(btn_frame, text="OK", command=on_ok, bg=self.ACCENT, fg=self.ON_FILL, borderwidth=0, highlightthickness=0, padx=12, pady=5).pack(side='left', padx=6)
+        tk.Button(btn_frame, text="Cancel", command=on_cancel, bg=self.INK_MUTED, fg=self.ON_FILL, borderwidth=0, highlightthickness=0, padx=12, pady=5).pack(side='left', padx=6)
 
         dlg.bind('<Return>', lambda e: on_ok())
         dlg.bind('<Escape>', lambda e: on_cancel())
@@ -1082,7 +1072,7 @@ class FactDariApp:
             return
         if getattr(self, "ai_request_inflight", False):
             try:
-                self.status_label.config(text="AI request already in progress...", fg=self.STATUS_COLOR)
+                self.status_label.config(text="AI request already in progress...", fg=self.WARNING)
                 self.clear_status_after_delay()
             except Exception:
                 pass
@@ -1090,7 +1080,7 @@ class FactDariApp:
 
         fact_text = (self.fact_label.cget("text") or "").strip()
         if not fact_text:
-            self.status_label.config(text="No fact to explain", fg=self.RED_COLOR)
+            self.status_label.config(text="No fact to explain", fg=self.DANGER)
             self.clear_status_after_delay()
             return
 
@@ -1111,7 +1101,7 @@ class FactDariApp:
             win.geometry(f"{self.POPUP_EDIT_CARD_SIZE}{self.POPUP_POSITION}")
         except Exception:
             win.geometry(self.POPUP_EDIT_CARD_SIZE)
-        win.configure(bg=self.BG_COLOR)
+        win.configure(bg=self.GROUND)
         try:
             win.transient(self.root)
             win.grab_set()
@@ -1161,20 +1151,20 @@ class FactDariApp:
 
         win.protocol("WM_DELETE_WINDOW", on_close)
 
-        tk.Label(win, text="AI Explanation", fg=self.TEXT_COLOR, bg=self.BG_COLOR, font=self.TITLE_FONT).pack(pady=10)
+        tk.Label(win, text="AI Explanation", fg=self.INK, bg=self.GROUND, font=self.TITLE_FONT).pack(pady=10)
 
-        fact_frame = tk.Frame(win, bg=self.BG_COLOR)
+        fact_frame = tk.Frame(win, bg=self.GROUND)
         fact_frame.pack(fill="both", expand=False, padx=20, pady=5)
-        tk.Label(fact_frame, text="Fact", fg=self.TEXT_COLOR, bg=self.BG_COLOR, font=self.NORMAL_FONT).pack(anchor="w")
-        fact_box = tk.Text(fact_frame, height=4, wrap="word", font=self.NORMAL_FONT, bg=self.LISTBOX_BG_COLOR, fg=self.TEXT_COLOR, bd=0)
+        tk.Label(fact_frame, text="Fact", fg=self.INK, bg=self.GROUND, font=self.NORMAL_FONT).pack(anchor="w")
+        fact_box = tk.Text(fact_frame, height=4, wrap="word", font=self.NORMAL_FONT, bg=self.SURFACE, fg=self.INK, bd=0)
         fact_box.insert("1.0", fact_text)
         fact_box.config(state="disabled")
         fact_box.pack(fill="both", expand=True, pady=4)
 
-        explain_frame = tk.Frame(win, bg=self.BG_COLOR)
+        explain_frame = tk.Frame(win, bg=self.GROUND)
         explain_frame.pack(fill="both", expand=True, padx=20, pady=5)
-        tk.Label(explain_frame, text="AI Explanation", fg=self.TEXT_COLOR, bg=self.BG_COLOR, font=self.NORMAL_FONT).pack(anchor="w")
-        explain_box = tk.Text(explain_frame, height=8, wrap="word", font=self.NORMAL_FONT, bg=self.LISTBOX_BG_COLOR, fg=self.TEXT_COLOR, bd=0)
+        tk.Label(explain_frame, text="AI Explanation", fg=self.INK, bg=self.GROUND, font=self.NORMAL_FONT).pack(anchor="w")
+        explain_box = tk.Text(explain_frame, height=8, wrap="word", font=self.NORMAL_FONT, bg=self.SURFACE, fg=self.INK, bd=0)
         explain_box.insert("1.0", "Fetching explanation...")
         explain_box.config(state="disabled")
         explain_box.pack(fill="both", expand=True, pady=4)
@@ -1218,6 +1208,25 @@ class FactDariApp:
 
         threading.Thread(target=worker, daemon=True).start()
 
+    def _init_theme(self):
+        """Resolve every widget colour from the shared design tokens.
+
+        The widget is dark-only, so config.UI_CONFIG already carries the DARK
+        set. Names are semantic roles rather than appearances, so changing the
+        palette never requires touching a call site.
+        """
+        self.GROUND = config.UI_CONFIG['ground']
+        self.SURFACE = config.UI_CONFIG['surface']
+        self.SURFACE_SUNKEN = config.UI_CONFIG['surface_sunken']
+        self.INK = config.UI_CONFIG['ink']
+        self.INK_MUTED = config.UI_CONFIG['ink_muted']
+        self.RULE = config.UI_CONFIG['rule']
+        self.ACCENT = config.UI_CONFIG['accent']
+        self.SUCCESS = config.UI_CONFIG['success']
+        self.WARNING = config.UI_CONFIG['warning']
+        self.DANGER = config.UI_CONFIG['danger']
+        self.ON_FILL = config.UI_CONFIG['on_fill']
+
     def _ai_headers(self, api_key: str):
         """Build request headers for the OpenRouter chat completions call."""
         headers = {
@@ -1232,6 +1241,25 @@ class FactDariApp:
         if app_title:
             headers["X-Title"] = app_title
         return headers
+
+    @staticmethod
+    def _actual_cost_from_usage(raw_usage):
+        """Pull the true billed cost (USD credits) out of an OpenRouter usage block.
+
+        OpenRouter reports what the call actually cost in usage.cost. Prefer it over
+        _estimate_ai_cost(): the same model id is routed to different upstream
+        providers, so the effective per-token rate changes between calls. Returns
+        None when absent or unparseable, leaving callers to fall back to the estimate.
+        """
+        if not isinstance(raw_usage, dict):
+            return None
+        value = raw_usage.get("cost")
+        if value is None or isinstance(value, bool):
+            return None
+        try:
+            return float(value)
+        except (TypeError, ValueError):
+            return None
 
     def _call_openrouter_ai(self, fact_text: str, api_key: str):
         """Call OpenRouter to explain a fact; returns (text, usage_info)."""
@@ -1302,6 +1330,7 @@ class FactDariApp:
                 "input_tokens": input_tokens,
                 "output_tokens": output_tokens,
                 "total_tokens": total_tokens,
+                "cost": self._actual_cost_from_usage(raw_usage),
             })
             return message.strip() or "No explanation returned.", usage_info
         except requests.exceptions.Timeout:
@@ -1405,6 +1434,7 @@ class FactDariApp:
                 "input_tokens": input_tokens,
                 "output_tokens": output_tokens,
                 "total_tokens": total_tokens,
+                "cost": self._actual_cost_from_usage(raw_usage),
             })
             # Parse JSON array from response
             import json as json_module
@@ -1450,14 +1480,18 @@ class FactDariApp:
             return []
 
         questions, usage_info = self._call_openrouter_ai_for_questions(fact_content, api_key)
-        if not questions:
-            return []
 
-        # Extract usage info
+        # Extract and log usage BEFORE any early return. OpenRouter bills a 200
+        # response even when its content fails to parse into questions, so bailing
+        # out on `not questions` first would silently drop real spend from
+        # AIUsageLogs, the Total AI Cost tile and GamificationProfile.TotalAICost.
         input_tokens = usage_info.get("input_tokens") or 0
         output_tokens = usage_info.get("output_tokens") or 0
         total_tokens = usage_info.get("total_tokens") or 0
-        cost = self._estimate_ai_cost(input_tokens, output_tokens)
+        # Prefer the cost OpenRouter actually billed; the per-1K estimate is a fallback.
+        cost = usage_info.get("cost")
+        if cost is None:
+            cost = self._estimate_ai_cost(input_tokens, output_tokens)
         latency_ms = usage_info.get("latency_ms")
         model = usage_info.get("model", "")
         provider = usage_info.get("provider", "")
@@ -1481,6 +1515,9 @@ class FactDariApp:
             )
         except Exception:
             pass
+
+        if not questions:
+            return []
 
         # Store ALL questions in cache (simplified - no cost columns)
         inserted_ids = []
@@ -1687,7 +1724,7 @@ class FactDariApp:
         """Block popups while a question is shown; keep speaker enabled."""
         if not self.is_home_page and not self.answer_revealed:
             try:
-                self.status_label.config(text=message, fg=self.STATUS_COLOR)
+                self.status_label.config(text=message, fg=self.WARNING)
                 self.clear_status_after_delay()
             except Exception:
                 pass
@@ -1772,7 +1809,7 @@ class FactDariApp:
             self.track_fact_view(fact_id)
 
             # Show contextual hint for answer state
-            self.status_label.config(text="<- Previous, -> Next", fg=self.STATUS_COLOR)
+            self.status_label.config(text="<- Previous, -> Next", fg=self.WARNING)
             self.clear_status_after_delay()
 
     def _display_question_for_current_fact(self):
@@ -1841,7 +1878,7 @@ class FactDariApp:
         self.reveal_button.pack(side="left", padx=5)
 
         # Show contextual hint for question state
-        self.status_label.config(text="Press Space or Enter to reveal answer", fg=self.STATUS_COLOR)
+        self.status_label.config(text="Press Space or Enter to reveal answer", fg=self.WARNING)
         self.clear_status_after_delay()
 
     def _render_markdown_to_text(self, text_widget, markdown_text):
@@ -2236,21 +2273,21 @@ class FactDariApp:
             if hasattr(self, 'easy_button'):
                 self.easy_button.config(image=self.easy_icon)
             # Disable navigation buttons when no facts
-            self.prev_button.config(state="disabled", bg=self.GRAY_COLOR)
-            self.next_button.config(state="disabled", bg=self.GRAY_COLOR)
+            self.prev_button.config(state="disabled", bg=self.INK_MUTED)
+            self.next_button.config(state="disabled", bg=self.INK_MUTED)
             return
         
         # Enable/disable navigation buttons based on fact count
         if len(self.all_facts) <= 1:
             # Only one fact, disable navigation and show warning
-            self.prev_button.config(state="disabled", bg=self.GRAY_COLOR)
-            self.next_button.config(state="disabled", bg=self.GRAY_COLOR)
+            self.prev_button.config(state="disabled", bg=self.INK_MUTED)
+            self.next_button.config(state="disabled", bg=self.INK_MUTED)
             # Pack the warning label after the spacer (more to the left)
             self.single_card_label.pack(side="left", padx=0)
         else:
             # Multiple facts, enable navigation and hide warning
-            self.prev_button.config(state="normal", bg=self.BLUE_COLOR)
-            self.next_button.config(state="normal", bg=self.BLUE_COLOR)
+            self.prev_button.config(state="normal", bg=self.ACCENT)
+            self.next_button.config(state="normal", bg=self.ACCENT)
             self.single_card_label.pack_forget()
         
         fact = self.all_facts[self.current_fact_index]
@@ -2292,7 +2329,7 @@ class FactDariApp:
         
         # Update status with fact position
         self.status_label.config(text=f"Fact {self.current_fact_index + 1} of {len(self.all_facts)}",
-                               fg=self.STATUS_COLOR)
+                               fg=self.WARNING)
         self.clear_status_after_delay()
     
     def track_fact_view(self, fact_id):
@@ -2403,7 +2440,7 @@ class FactDariApp:
                     if not hasattr(self, '_streak_shown_today'):
                         self.status_label.config(
                             text=f"Streak active: {streak} day(s)!",
-                            fg=self.GREEN_COLOR
+                            fg=self.SUCCESS
                         )
                         self.clear_status_after_delay()
                         self._streak_shown_today = True
@@ -2528,7 +2565,7 @@ class FactDariApp:
                     streak = prof.get('CurrentStreak', None)
                     if streak:
                         try:
-                            self.status_label.config(text=f"Daily streak: {int(streak)} day(s)", fg=self.STATUS_COLOR)
+                            self.status_label.config(text=f"Daily streak: {int(streak)} day(s)", fg=self.WARNING)
                             self.clear_status_after_delay()
                         except Exception:
                             pass
@@ -2539,7 +2576,7 @@ class FactDariApp:
                     except Exception:
                         pass
                     try:
-                        self.status_label.config(text=f"Achievement: {unlocked[-1]['Name']} (+{unlocked[-1]['RewardXP']} XP)", fg=self.GREEN_COLOR)
+                        self.status_label.config(text=f"Achievement: {unlocked[-1]['Name']} (+{unlocked[-1]['RewardXP']} XP)", fg=self.SUCCESS)
                         self.clear_status_after_delay()
                     except Exception:
                         pass
@@ -2651,10 +2688,10 @@ class FactDariApp:
             # Update star icon
             if new_status:
                 self.star_button.config(image=self.gold_star_icon)
-                self.status_label.config(text="Added to favorites!", fg=self.YELLOW_COLOR)
+                self.status_label.config(text="Added to favorites!", fg=self.WARNING)
             else:
                 self.star_button.config(image=self.white_star_icon)
-                self.status_label.config(text="Removed from favorites", fg=self.STATUS_COLOR)
+                self.status_label.config(text="Removed from favorites", fg=self.WARNING)
             
             # Update the fact in our list
             if self.all_facts and self.current_fact_index < len(self.all_facts):
@@ -2683,7 +2720,7 @@ class FactDariApp:
                     if fav_xp:
                         self.gamify.award_xp(fav_xp)
                     if unlocked:
-                        self.status_label.config(text=f"Achievement: {unlocked[-1]['Name']} (+{unlocked[-1]['RewardXP']} XP)", fg=self.GREEN_COLOR)
+                        self.status_label.config(text=f"Achievement: {unlocked[-1]['Name']} (+{unlocked[-1]['RewardXP']} XP)", fg=self.SUCCESS)
                         self.clear_status_after_delay()
                         try:
                             self.gamify.mark_unlocked_notified_by_codes([u.get('Code') for u in unlocked if u.get('Code')])
@@ -2734,10 +2771,10 @@ class FactDariApp:
             self.current_fact_is_easy = new_status
             if new_status:
                 self.easy_button.config(image=self.easy_gold_icon)
-                self.status_label.config(text="Marked as known!", fg=self.GREEN_COLOR)
+                self.status_label.config(text="Marked as known!", fg=self.SUCCESS)
             else:
                 self.easy_button.config(image=self.easy_icon)
-                self.status_label.config(text="Marked as not known", fg=self.STATUS_COLOR)
+                self.status_label.config(text="Marked as not known", fg=self.WARNING)
             # Update in-memory list
             if self.all_facts and self.current_fact_index < len(self.all_facts):
                 fact = list(self.all_facts[self.current_fact_index])
@@ -2763,7 +2800,7 @@ class FactDariApp:
                     if known_xp:
                         self.gamify.award_xp(known_xp)
                     if unlocked:
-                        self.status_label.config(text=f"Achievement: {unlocked[-1]['Name']} (+{unlocked[-1]['RewardXP']} XP)", fg=self.GREEN_COLOR)
+                        self.status_label.config(text=f"Achievement: {unlocked[-1]['Name']} (+{unlocked[-1]['RewardXP']} XP)", fg=self.SUCCESS)
                         self.clear_status_after_delay()
                         try:
                             self.gamify.mark_unlocked_notified_by_codes([u.get('Code') for u in unlocked if u.get('Code')])
@@ -2785,7 +2822,7 @@ class FactDariApp:
         add_window = tk.Toplevel(self.root)
         add_window.title("Add New Fact")
         add_window.geometry(f"{self.POPUP_ADD_CARD_SIZE}{self.POPUP_POSITION}")
-        add_window.configure(bg=self.BG_COLOR)
+        add_window.configure(bg=self.GROUND)
         try:
             add_window.transient(self.root)
             add_window.grab_set()
@@ -2810,14 +2847,14 @@ class FactDariApp:
         category_names = [cat[0] for cat in categories] if categories else []
         
         # Create and place widgets
-        tk.Label(add_window, text="Add New Fact", fg=self.TEXT_COLOR, bg=self.BG_COLOR, 
+        tk.Label(add_window, text="Add New Fact", fg=self.INK, bg=self.GROUND, 
                 font=self.TITLE_FONT).pack(pady=10)
         
         # Category selection
-        cat_frame = tk.Frame(add_window, bg=self.BG_COLOR)
+        cat_frame = tk.Frame(add_window, bg=self.GROUND)
         cat_frame.pack(fill="x", padx=20, pady=5)
         
-        tk.Label(cat_frame, text="Category:", fg=self.TEXT_COLOR, bg=self.BG_COLOR, 
+        tk.Label(cat_frame, text="Category:", fg=self.INK, bg=self.GROUND, 
                 font=self.NORMAL_FONT).pack(side="left", padx=5)
         
         cat_var = tk.StringVar(add_window)
@@ -2837,10 +2874,10 @@ class FactDariApp:
         cat_dropdown.pack(side="left", padx=5, fill="x", expand=True)
         
         # Fact content
-        content_frame = tk.Frame(add_window, bg=self.BG_COLOR)
+        content_frame = tk.Frame(add_window, bg=self.GROUND)
         content_frame.pack(fill="x", padx=20, pady=5)
         
-        tk.Label(content_frame, text="Fact:", fg=self.TEXT_COLOR, bg=self.BG_COLOR, 
+        tk.Label(content_frame, text="Fact:", fg=self.INK, bg=self.GROUND, 
                 font=self.NORMAL_FONT).pack(side="top", anchor="w", padx=5)
         
         content_text = tk.Text(content_frame, height=8, width=40, font=self.NORMAL_FONT)
@@ -2852,7 +2889,7 @@ class FactDariApp:
             profile_id = self.get_active_profile_id()
 
             if not content:
-                self.status_label.config(text="Fact content is required!", fg=self.RED_COLOR)
+                self.status_label.config(text="Fact content is required!", fg=self.DANGER)
                 self.clear_status_after_delay()
                 return
             
@@ -2862,7 +2899,7 @@ class FactDariApp:
                 (category, profile_id)
             )
             if not cat_result or len(cat_result) == 0:
-                self.status_label.config(text="Category not found!", fg=self.RED_COLOR)
+                self.status_label.config(text="Category not found!", fg=self.DANGER)
                 self.clear_status_after_delay()
                 return
                 
@@ -2882,7 +2919,7 @@ class FactDariApp:
             except Exception:
                 dup = []
             if dup:
-                self.status_label.config(text="Fact Already Exists!", fg=self.RED_COLOR)
+                self.status_label.config(text="Fact Already Exists!", fg=self.DANGER)
                 self.clear_status_after_delay()
                 return
 
@@ -2913,7 +2950,7 @@ class FactDariApp:
                     )
                 except Exception:
                     pass
-                self.status_label.config(text="New fact added successfully!", fg=self.GREEN_COLOR)
+                self.status_label.config(text="New fact added successfully!", fg=self.SUCCESS)
                 self.clear_status_after_delay()
                 self.update_fact_count()
                 # Log the add action in current session (if any)
@@ -2943,7 +2980,7 @@ class FactDariApp:
                         if add_xp:
                             self.gamify.award_xp(add_xp)
                         if unlocked:
-                            self.status_label.config(text=f"Achievement: {unlocked[-1]['Name']} (+{unlocked[-1]['RewardXP']} XP)", fg=self.GREEN_COLOR)
+                            self.status_label.config(text=f"Achievement: {unlocked[-1]['Name']} (+{unlocked[-1]['RewardXP']} XP)", fg=self.SUCCESS)
                             self.clear_status_after_delay()
                             try:
                                 self.gamify.mark_unlocked_notified_by_codes([u.get('Code') for u in unlocked if u.get('Code')])
@@ -2971,18 +3008,18 @@ class FactDariApp:
                     except Exception:
                         pass
             else:
-                self.status_label.config(text="Error adding new fact!", fg=self.RED_COLOR)
+                self.status_label.config(text="Error adding new fact!", fg=self.DANGER)
                 self.clear_status_after_delay()
         
         # Buttons row
-        btn_row = tk.Frame(add_window, bg=self.BG_COLOR)
+        btn_row = tk.Frame(add_window, bg=self.GROUND)
         btn_row.pack(pady=20)
-        save_close_btn = tk.Button(btn_row, text="Save & Close", bg=self.GREEN_COLOR, fg=self.TEXT_COLOR,
+        save_close_btn = tk.Button(btn_row, text="Save & Close", bg=self.SUCCESS, fg=self.ON_FILL,
                                     command=lambda: save_fact(True), cursor="hand2", borderwidth=0,
                                     highlightthickness=0, padx=10, pady=5,
                                     font=(self.NORMAL_FONT[0], self.NORMAL_FONT[1], 'bold'))
         save_close_btn.pack(side='left', padx=6)
-        add_another_btn = tk.Button(btn_row, text="Save & Add Another", bg=self.BLUE_COLOR, fg=self.TEXT_COLOR,
+        add_another_btn = tk.Button(btn_row, text="Save & Add Another", bg=self.ACCENT, fg=self.ON_FILL,
                                     command=lambda: save_fact(False), cursor="hand2", borderwidth=0,
                                     highlightthickness=0, padx=10, pady=5,
                                     font=(self.NORMAL_FONT[0], self.NORMAL_FONT[1], 'bold'))
@@ -3007,7 +3044,7 @@ class FactDariApp:
         result = self.fetch_query(query, (self.current_fact_id, profile_id, profile_id))
         
         if not result or len(result) == 0:
-            self.status_label.config(text="Error: Could not retrieve fact data", fg=self.RED_COLOR)
+            self.status_label.config(text="Error: Could not retrieve fact data", fg=self.DANGER)
             self.clear_status_after_delay()
             return
             
@@ -3017,7 +3054,7 @@ class FactDariApp:
         edit_window = tk.Toplevel(self.root)
         edit_window.title("Edit Fact")
         edit_window.geometry(f"{self.POPUP_EDIT_CARD_SIZE}{self.POPUP_POSITION}")
-        edit_window.configure(bg=self.BG_COLOR)
+        edit_window.configure(bg=self.GROUND)
         try:
             edit_window.transient(self.root)
             edit_window.grab_set()
@@ -3041,14 +3078,14 @@ class FactDariApp:
         category_names = [cat[0] for cat in categories] if categories else []
         
         # Create and place widgets
-        tk.Label(edit_window, text="Edit Fact", fg=self.TEXT_COLOR, bg=self.BG_COLOR, 
+        tk.Label(edit_window, text="Edit Fact", fg=self.INK, bg=self.GROUND, 
                 font=self.TITLE_FONT).pack(pady=10)
         
         # Category selection
-        cat_frame = tk.Frame(edit_window, bg=self.BG_COLOR)
+        cat_frame = tk.Frame(edit_window, bg=self.GROUND)
         cat_frame.pack(fill="x", padx=20, pady=5)
         
-        tk.Label(cat_frame, text="Category:", fg=self.TEXT_COLOR, bg=self.BG_COLOR, 
+        tk.Label(cat_frame, text="Category:", fg=self.INK, bg=self.GROUND, 
                 font=self.NORMAL_FONT).pack(side="left", padx=5)
         
         cat_var = tk.StringVar(edit_window)
@@ -3065,10 +3102,10 @@ class FactDariApp:
         cat_dropdown.pack(side="left", padx=5, fill="x", expand=True)
         
         # Fact content
-        content_frame = tk.Frame(edit_window, bg=self.BG_COLOR)
+        content_frame = tk.Frame(edit_window, bg=self.GROUND)
         content_frame.pack(fill="x", padx=20, pady=5)
         
-        tk.Label(content_frame, text="Fact:", fg=self.TEXT_COLOR, bg=self.BG_COLOR, 
+        tk.Label(content_frame, text="Fact:", fg=self.INK, bg=self.GROUND, 
                 font=self.NORMAL_FONT).pack(side="top", anchor="w", padx=5)
         
         content_text = tk.Text(content_frame, height=8, width=40, font=self.NORMAL_FONT)
@@ -3080,7 +3117,7 @@ class FactDariApp:
             content = content_text.get("1.0", "end-1c").strip()
             
             if not content:
-                self.status_label.config(text="Fact content is required!", fg=self.RED_COLOR)
+                self.status_label.config(text="Fact content is required!", fg=self.DANGER)
                 self.clear_status_after_delay()
                 return
             
@@ -3090,7 +3127,7 @@ class FactDariApp:
                 (category, profile_id)
             )
             if not cat_result or len(cat_result) == 0:
-                self.status_label.config(text="Category not found!", fg=self.RED_COLOR)
+                self.status_label.config(text="Category not found!", fg=self.DANGER)
                 self.clear_status_after_delay()
                 return
                 
@@ -3112,7 +3149,7 @@ class FactDariApp:
             except Exception:
                 dup = []
             if dup:
-                self.status_label.config(text="Another fact with identical content already exists!", fg=self.RED_COLOR)
+                self.status_label.config(text="Another fact with identical content already exists!", fg=self.DANGER)
                 self.clear_status_after_delay()
                 return
 
@@ -3133,7 +3170,7 @@ class FactDariApp:
                 except Exception:
                     pass
                 edit_window.destroy()
-                self.status_label.config(text="Fact updated successfully!", fg=self.GREEN_COLOR)
+                self.status_label.config(text="Fact updated successfully!", fg=self.SUCCESS)
                 self.clear_status_after_delay()
                 # Log the edit action in current session (if any)
                 try:
@@ -3160,7 +3197,7 @@ class FactDariApp:
                         if edit_xp:
                             self.gamify.award_xp(edit_xp)
                         if unlocked:
-                            self.status_label.config(text=f"Achievement: {unlocked[-1]['Name']} (+{unlocked[-1]['RewardXP']} XP)", fg=self.GREEN_COLOR)
+                            self.status_label.config(text=f"Achievement: {unlocked[-1]['Name']} (+{unlocked[-1]['RewardXP']} XP)", fg=self.SUCCESS)
                             self.clear_status_after_delay()
                             try:
                                 self.gamify.mark_unlocked_notified_by_codes([u.get('Code') for u in unlocked if u.get('Code')])
@@ -3191,11 +3228,11 @@ class FactDariApp:
                     fact[1] = content
                     self.all_facts[self.current_fact_index] = tuple(fact)
             else:
-                self.status_label.config(text="Error updating fact!", fg=self.RED_COLOR)
+                self.status_label.config(text="Error updating fact!", fg=self.DANGER)
                 self.clear_status_after_delay()
         
         # Update button
-        update_button = tk.Button(edit_window, text="Update Fact", bg=self.BLUE_COLOR, fg=self.TEXT_COLOR, 
+        update_button = tk.Button(edit_window, text="Update Fact", bg=self.ACCENT, fg=self.ON_FILL,
                                 command=update_fact, cursor="hand2", borderwidth=0, 
                                 highlightthickness=0, padx=10, pady=5,
                                 font=(self.NORMAL_FONT[0], self.NORMAL_FONT[1], 'bold'))
@@ -3251,7 +3288,7 @@ class FactDariApp:
                     (self.current_fact_id, profile_id)
                 )
                 if success:
-                    self.status_label.config(text="Fact deleted!", fg=self.RED_COLOR)
+                    self.status_label.config(text="Fact deleted!", fg=self.DANGER)
                     self.clear_status_after_delay()
                     self.update_fact_count()
                     # Gamification: count delete
@@ -3263,7 +3300,7 @@ class FactDariApp:
                             if del_xp:
                                 self.gamify.award_xp(del_xp)
                             if unlocked:
-                                self.status_label.config(text=f"Achievement: {unlocked[-1]['Name']} (+{unlocked[-1]['RewardXP']} XP)", fg=self.GREEN_COLOR)
+                                self.status_label.config(text=f"Achievement: {unlocked[-1]['Name']} (+{unlocked[-1]['RewardXP']} XP)", fg=self.SUCCESS)
                                 self.clear_status_after_delay()
                                 try:
                                     self.gamify.mark_unlocked_notified_by_codes([u.get('Code') for u in unlocked if u.get('Code')])
@@ -3291,10 +3328,10 @@ class FactDariApp:
                             self.current_question_id = None
                             self.question_shown_at = None
                             self.answer_revealed = False
-                            self.status_label.config(text="Press 'a' to add a new fact", fg=self.STATUS_COLOR)
+                            self.status_label.config(text="Press 'a' to add a new fact", fg=self.WARNING)
                             self.clear_status_after_delay()
                 else:
-                    self.status_label.config(text="Error deleting fact!", fg=self.RED_COLOR)
+                    self.status_label.config(text="Error deleting fact!", fg=self.DANGER)
                     self.clear_status_after_delay()
         finally:
             # Always resume after delete flow
@@ -3325,7 +3362,7 @@ class FactDariApp:
         self.gamify.award_xp(int(xp))
         if unlocked:
             try:
-                self.status_label.config(text=f"Achievement: {unlocked[-1]['Name']} (+{unlocked[-1]['RewardXP']} XP)", fg=self.GREEN_COLOR)
+                self.status_label.config(text=f"Achievement: {unlocked[-1]['Name']} (+{unlocked[-1]['RewardXP']} XP)", fg=self.SUCCESS)
                 self.clear_status_after_delay()
             except Exception:
                 pass
@@ -3371,7 +3408,7 @@ class FactDariApp:
             cat_window.geometry(f"{self.POPUP_CATEGORIES_SIZE}{self.POPUP_POSITION}")
         except Exception:
             cat_window.geometry(self.POPUP_CATEGORIES_SIZE)
-        cat_window.configure(bg=self.BG_COLOR)
+        cat_window.configure(bg=self.GROUND)
         try:
             cat_window.transient(self.root)
             cat_window.grab_set()
@@ -3379,7 +3416,7 @@ class FactDariApp:
             pass
         
         # Create header
-        tk.Label(cat_window, text="Manage Categories", fg=self.TEXT_COLOR, bg=self.BG_COLOR, 
+        tk.Label(cat_window, text="Manage Categories", fg=self.INK, bg=self.GROUND, 
                 font=self.TITLE_FONT).pack(pady=10)
         
         return cat_window
@@ -3387,16 +3424,16 @@ class FactDariApp:
     def _create_add_category_ui(self, parent):
         """Create the UI for adding a new category"""
         # Add new category frame
-        add_frame = tk.Frame(parent, bg=self.BG_COLOR)
+        add_frame = tk.Frame(parent, bg=self.GROUND)
         add_frame.pack(fill="x", padx=20, pady=10)
         
-        tk.Label(add_frame, text="New Category:", fg=self.TEXT_COLOR, bg=self.BG_COLOR, 
+        tk.Label(add_frame, text="New Category:", fg=self.INK, bg=self.GROUND, 
                 font=self.NORMAL_FONT).pack(side="left", padx=5)
         
         new_cat_entry = tk.Entry(add_frame, width=20, font=self.NORMAL_FONT)
         new_cat_entry.pack(side="left", padx=5, fill="x", expand=True)
         
-        add_button = tk.Button(add_frame, text="Add", bg=self.GREEN_COLOR, fg=self.TEXT_COLOR, 
+        add_button = tk.Button(add_frame, text="Add", bg=self.SUCCESS, fg=self.ON_FILL,
                             command=lambda: self._add_category(new_cat_entry), 
                             cursor="hand2", borderwidth=0, highlightthickness=0, padx=10)
         add_button.pack(side="left", padx=5)
@@ -3437,22 +3474,22 @@ class FactDariApp:
     def _create_category_list_ui(self, parent):
         """Create the UI for displaying and managing the category list"""
         # Category list frame
-        list_frame = tk.Frame(parent, bg=self.BG_COLOR)
+        list_frame = tk.Frame(parent, bg=self.GROUND)
         list_frame.pack(fill="both", expand=True, padx=20, pady=10)
         
-        tk.Label(list_frame, text="Existing Categories:", fg=self.TEXT_COLOR, bg=self.BG_COLOR, 
+        tk.Label(list_frame, text="Existing Categories:", fg=self.INK, bg=self.GROUND, 
                 font=(self.NORMAL_FONT[0], self.NORMAL_FONT[1], 'bold')).pack(anchor="w", pady=5)
         
         # Scrollable list frame
-        scroll_frame = tk.Frame(list_frame, bg=self.BG_COLOR)
+        scroll_frame = tk.Frame(list_frame, bg=self.GROUND)
         scroll_frame.pack(fill="both", expand=True)
         
         scrollbar = tk.Scrollbar(scroll_frame)
         scrollbar.pack(side="right", fill="y")
         
         cat_listbox = tk.Listbox(scroll_frame, height=15, width=30, font=self.NORMAL_FONT,
-                              yscrollcommand=scrollbar.set, bg=self.LISTBOX_BG_COLOR, fg=self.TEXT_COLOR,
-                              selectbackground=self.GREEN_COLOR, selectforeground=self.TEXT_COLOR)
+                              yscrollcommand=scrollbar.set, bg=self.SURFACE, fg=self.INK,
+                              selectbackground=self.SUCCESS, selectforeground=self.ON_FILL)
         cat_listbox.pack(side="left", fill="both", expand=True)
         
         scrollbar.config(command=cat_listbox.yview)
@@ -3472,17 +3509,17 @@ class FactDariApp:
     def _create_category_action_buttons(self, parent, cat_listbox, refresh_callback):
         """Create action buttons for category management"""
         # Action buttons frame
-        action_frame = tk.Frame(parent, bg=self.BG_COLOR)
+        action_frame = tk.Frame(parent, bg=self.GROUND)
         action_frame.pack(fill="x", padx=20, pady=10)
         
         # Rename button
-        rename_button = tk.Button(action_frame, text="Rename", bg=self.BLUE_COLOR, fg=self.TEXT_COLOR, 
+        rename_button = tk.Button(action_frame, text="Rename", bg=self.ACCENT, fg=self.ON_FILL,
                                 command=lambda: self._rename_category(cat_listbox, refresh_callback), 
                                 cursor="hand2", borderwidth=0, highlightthickness=0, padx=10, pady=5)
         rename_button.pack(side="left", padx=5)
         
         # Delete button
-        delete_button_cat = tk.Button(action_frame, text="Delete", bg=self.RED_COLOR, fg=self.TEXT_COLOR, 
+        delete_button_cat = tk.Button(action_frame, text="Delete", bg=self.DANGER, fg=self.ON_FILL, 
                                     command=lambda: self._delete_category(cat_listbox, refresh_callback), 
                                     cursor="hand2", borderwidth=0, highlightthickness=0, padx=10, pady=5)
         delete_button_cat.pack(side="left", padx=5)
@@ -3617,7 +3654,7 @@ class FactDariApp:
                         if del_xp:
                             self.gamify.award_xp(del_xp * int(fact_count))
                         if unlocked:
-                            self.status_label.config(text=f"Achievement: {unlocked[-1]['Name']} (+{unlocked[-1]['RewardXP']} XP)", fg=self.GREEN_COLOR)
+                            self.status_label.config(text=f"Achievement: {unlocked[-1]['Name']} (+{unlocked[-1]['RewardXP']} XP)", fg=self.SUCCESS)
                             self.clear_status_after_delay()
                             try:
                                 self.gamify.mark_unlocked_notified_by_codes([u.get('Code') for u in unlocked if u.get('Code')])
@@ -3651,9 +3688,14 @@ class FactDariApp:
         """Dynamically adjust font size based on text length"""
         return max(8, min(12, int(12 - (len(text) / 150))))
     
-    def create_label(self, parent, text, fg="white", cursor=None, font=("Trebuchet MS", 7), side='left'):
-        """Create a styled label"""
-        label = tk.Label(parent, text=text, fg=fg, bg=self.BG_COLOR, font=font)
+    def create_label(self, parent, text, fg=None, cursor=None, font=None, side='left'):
+        """Create a styled label.
+
+        fg and font default to the theme rather than to literals, so a token
+        change reaches every label that did not ask for something specific.
+        """
+        label = tk.Label(parent, text=text, fg=fg or self.INK, bg=self.GROUND,
+                         font=font or config.get_font('small'))
         if cursor:
             label.configure(cursor=cursor)
         label.pack(side=side)
@@ -3818,7 +3860,7 @@ class FactDariApp:
             self.start_button.pack(pady=20)
         
         # Update status to shortcut hint
-        self.status_label.config(text="Press 'r' to start reviewing", fg=self.STATUS_COLOR)
+        self.status_label.config(text="Press 'r' to start reviewing", fg=self.WARNING)
         self.clear_status_after_delay()
 
         # Apply rounded corners again after UI changes
@@ -3905,7 +3947,7 @@ class FactDariApp:
             # Status message is set contextually by display_current_fact()
         else:
             self.fact_label.config(text="No facts found. Add some facts first!")
-            self.status_label.config(text="Press 'a' to add a new fact", fg=self.STATUS_COLOR)
+            self.status_label.config(text="Press 'a' to add a new fact", fg=self.WARNING)
             self.clear_status_after_delay()
 
         # Apply rounded corners again after UI changes
@@ -3942,7 +3984,7 @@ class FactDariApp:
                 msg = "Ended due to inactivity"
                 if self.idle_navigate_home and self.idle_end_session:
                     msg += "; returned to Home"
-                self.status_label.config(text=msg, fg=self.STATUS_COLOR)
+                self.status_label.config(text=msg, fg=self.WARNING)
                 self.clear_status_after_delay()
             except Exception:
                 pass

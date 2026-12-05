@@ -1,5 +1,7 @@
 # config.py
 import os
+
+import tokens_generated
 import logging
 from logging.handlers import RotatingFileHandler
 
@@ -106,7 +108,7 @@ UI_CONFIG = {
     'popup_achievements_size': os.environ.get('FACTDARI_POPUP_ACHIEVEMENTS_SIZE', "518x480"),
     'popup_confirm_size': "360x180",
     'popup_rename_size': "420x200",
-    'corner_radius': 15,
+    'corner_radius': 0,   # Swiss: flat, separation by rules not radii
     'window_opacity_default': _get_float_env('FACTDARI_WINDOW_OPACITY_DEFAULT', '0.9'),
     'window_opacity_focus': _get_float_env('FACTDARI_WINDOW_OPACITY_FOCUS', '1.0'),
     'window_opacity_blur': _get_float_env('FACTDARI_WINDOW_OPACITY_BLUR', '0.7'),
@@ -115,28 +117,33 @@ UI_CONFIG = {
     'ui_update_initial_delay_ms': int(os.environ.get('FACTDARI_UI_UPDATE_INITIAL_DELAY_MS', '250')),
     'ui_update_interval_ms': int(os.environ.get('FACTDARI_UI_UPDATE_INTERVAL_MS', '100')),
     
-    # Colors
-    'bg_color': "#1e1e1e",
-    'title_bg_color': "#000000",
-    'listbox_bg_color': "#2a2a2a",
-    'text_color': "white",
-    'green_color': "#4CAF50",
-    'blue_color': "#2196F3",
-    'red_color': "#F44336",
-    'yellow_color': "#FFC107",
-    'gray_color': "#607D8B",
-    'status_color': "#b66d20",
-    # Brand colors (for desktop widget branding)
-    'brand_fact_color': os.environ.get('FACTDARI_BRAND_FACT_COLOR', "#34d399"),
-    'brand_dari_color': os.environ.get('FACTDARI_BRAND_DARI_COLOR', "#38bdf8"),
-    
-    # Fonts
-    'font_family': "Trebuchet MS",
-    'title_font_size': 14,
-    'normal_font_size': 10,
-    'small_font_size': 8,
-    'large_font_size': 16,
-    'stats_font_size': 9
+    # Colors - semantic roles from tokens_generated.DARK (the widget is dark-only).
+    # The UI_CONFIG key names are deliberately stable: factdari.py reads
+    # UI_CONFIG['ground'], ['ink'], ['rule'] and friends directly.
+    # Env overrides are kept so a colour can be tuned without a code change.
+    'ground': os.environ.get('FACTDARI_COLOR_GROUND', tokens_generated.DARK['bg']),
+    'surface': os.environ.get('FACTDARI_COLOR_SURFACE', tokens_generated.DARK['surface']),
+    'surface_sunken': os.environ.get('FACTDARI_COLOR_SURFACE_SUNKEN', tokens_generated.DARK['surface_sunken']),
+    'ink': os.environ.get('FACTDARI_COLOR_INK', tokens_generated.DARK['text']),
+    'ink_muted': os.environ.get('FACTDARI_COLOR_INK_MUTED', tokens_generated.DARK['text_muted']),
+    'rule': os.environ.get('FACTDARI_COLOR_RULE', tokens_generated.DARK['border']),
+    'accent': os.environ.get('FACTDARI_COLOR_ACCENT', tokens_generated.DARK['accent']),
+    'success': os.environ.get('FACTDARI_COLOR_SUCCESS', tokens_generated.DARK['success']),
+    'warning': os.environ.get('FACTDARI_COLOR_WARNING', tokens_generated.DARK['warning']),
+    'danger': os.environ.get('FACTDARI_COLOR_DANGER', tokens_generated.DARK['danger']),
+    # Text that sits ON a filled control. UI_CONFIG['ink'] is for text on the
+    # ground/surface; on a filled accent/success/danger/warning button it
+    # measures 2.05-2.73:1, below AA. See spec 7.1.
+    'on_fill': os.environ.get('FACTDARI_COLOR_ON_FILL', tokens_generated.DARK['accent_ink']),
+
+    # Fonts - tkinter can only use locally installed faces.
+    'font_family': tokens_generated.FONTS['widget']['ui'],
+    'font_family_mono': tokens_generated.FONTS['widget']['mono'],
+    'title_font_size': tokens_generated.WIDGET_TYPE['title'],
+    'normal_font_size': tokens_generated.WIDGET_TYPE['normal'],
+    'small_font_size': tokens_generated.WIDGET_TYPE['small'],
+    'large_font_size': tokens_generated.WIDGET_TYPE['large'],
+    'stats_font_size': tokens_generated.WIDGET_TYPE['stats'],
 }
 
 
@@ -144,9 +151,13 @@ UI_CONFIG = {
 AI_PRICING = {
     'provider': os.environ.get('FACTDARI_AI_PROVIDER', 'openrouter'),
     'model': os.environ.get('FACTDARI_AI_MODEL', 'deepseek/deepseek-v4-pro'),
-    # Defaults per 1M tokens (DeepSeek V4 Pro on OpenRouter): $0.435 input, $0.87 output
-    'prompt_cost_per_1k': _get_float_env('FACTDARI_AI_PROMPT_COST_PER_1K', '0.000435'),
-    'completion_cost_per_1k': _get_float_env('FACTDARI_AI_COMPLETION_COST_PER_1K', '0.00087'),
+    # Fallback prices ONLY. The real billed amount comes back as usage.cost on every
+    # OpenRouter response and is what gets logged; these are used solely when a response
+    # omits it. OpenRouter routes one model id to different upstream providers, so the
+    # effective rate varies per call and no static price can be exact.
+    # Defaults per 1M tokens (DeepSeek V4 Pro list price): $1.60 input, $3.20 output.
+    'prompt_cost_per_1k': _get_float_env('FACTDARI_AI_PROMPT_COST_PER_1K', '0.0016'),
+    'completion_cost_per_1k': _get_float_env('FACTDARI_AI_COMPLETION_COST_PER_1K', '0.0032'),
     'currency': os.environ.get('FACTDARI_AI_CURRENCY', 'USD'),
 }
 
@@ -190,19 +201,25 @@ def get_connection_string():
     return "".join(parts)
 
 def get_font(font_type):
-    """Get font tuple based on predefined settings"""
+    """Get font tuple based on predefined settings.
+
+    The 'stats' role carries counts, levels and timings, so it uses the
+    monospace family for tabular figures. Everything else uses the UI family.
+    """
+    ui = UI_CONFIG['font_family']
+    mono = UI_CONFIG['font_family_mono']
     if font_type == 'title':
-        return (UI_CONFIG['font_family'], UI_CONFIG['title_font_size'], 'bold')
+        return (ui, UI_CONFIG['title_font_size'], 'bold')
     elif font_type == 'normal':
-        return (UI_CONFIG['font_family'], UI_CONFIG['normal_font_size'])
+        return (ui, UI_CONFIG['normal_font_size'])
     elif font_type == 'small':
-        return (UI_CONFIG['font_family'], UI_CONFIG['small_font_size'])
+        return (ui, UI_CONFIG['small_font_size'])
     elif font_type == 'large':
-        return (UI_CONFIG['font_family'], UI_CONFIG['large_font_size'], 'bold')
+        return (ui, UI_CONFIG['large_font_size'], 'bold')
     elif font_type == 'stats':
-        return (UI_CONFIG['font_family'], UI_CONFIG['stats_font_size'])
+        return (mono, UI_CONFIG['stats_font_size'])
     else:
-        return (UI_CONFIG['font_family'], UI_CONFIG['normal_font_size'])
+        return (ui, UI_CONFIG['normal_font_size'])
 
 def get_openrouter_api_key():
     """Fetch OpenRouter API key from environment."""
@@ -210,8 +227,6 @@ def get_openrouter_api_key():
         os.environ.get('FACTDARI_OPENROUTER_API_KEY')
         or os.environ.get('OPENROUTER_API_KEY')
     )
-
-# (no chart config helpers are needed; Chart.js is configured in the template)
 
 # Analytics configuration constants (extracted magic numbers)
 ANALYTICS_CONFIG = {
@@ -234,12 +249,6 @@ ANALYTICS_CONFIG = {
     # Rate limiting
     'rate_limit_per_minute': int(os.environ.get('FACTDARI_RATE_LIMIT_PER_MINUTE', '60')),
     'rate_limit_per_second': int(os.environ.get('FACTDARI_RATE_LIMIT_PER_SECOND', '5')),
-}
-
-ANALYTICS_WEB_CONFIG = {
-    'auto_refresh_seconds': int(os.environ.get('FACTDARI_ANALYTICS_AUTO_REFRESH_SECONDS', '300')),
-    'default_currency': os.environ.get('FACTDARI_ANALYTICS_DEFAULT_CURRENCY', 'USD'),
-    'usd_to_gbp_rate': _get_float_env('FACTDARI_ANALYTICS_USD_TO_GBP_RATE', '0.79'),
 }
 
 ANALYTICS_APP_CONFIG = {

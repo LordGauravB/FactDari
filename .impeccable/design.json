@@ -1,0 +1,1275 @@
+{
+  "schemaVersion": 2,
+  "generatedAt": "2026-12-05T10:01:54+00:00",
+  "title": "Design System: FactDari analytics",
+  "extensions": {
+    "colorMeta": {
+      "bg": {
+        "role": "neutral",
+        "displayName": "Cool Paper",
+        "canonical": "#F3F5F8",
+        "tonalRamp": [
+          "#0B0B0B",
+          "#252525",
+          "#414243",
+          "#606162",
+          "#818284",
+          "#A4A5A7",
+          "#C7C9CC",
+          "#EDEEF0"
+        ]
+      },
+      "surface": {
+        "role": "neutral",
+        "displayName": "Sheet White",
+        "canonical": "#FFFFFF",
+        "tonalRamp": [
+          "#0B0B0B",
+          "#252525",
+          "#424242",
+          "#616161",
+          "#828282",
+          "#A5A5A5",
+          "#C9C9C9",
+          "#EEEEEE"
+        ]
+      },
+      "surface-sunken": {
+        "role": "neutral",
+        "displayName": "Sunken Paper",
+        "canonical": "#E8ECF2",
+        "tonalRamp": [
+          "#0B0B0C",
+          "#242526",
+          "#414244",
+          "#606164",
+          "#808286",
+          "#A2A5A9",
+          "#C6C9CE",
+          "#ECEFF2"
+        ]
+      },
+      "text": {
+        "role": "primary",
+        "displayName": "Ink Navy",
+        "canonical": "#1D2B4F",
+        "tonalRamp": [
+          "#1D2B4F",
+          "#364C85",
+          "#5D73A8",
+          "#91A2C9",
+          "#C3CDE3",
+          "#E6EBF4"
+        ]
+      },
+      "text-muted": {
+        "role": "neutral",
+        "displayName": "Slate",
+        "canonical": "#4C5878",
+        "tonalRamp": [
+          "#060A1A",
+          "#1C243A",
+          "#37415D",
+          "#546080",
+          "#77829F",
+          "#9BA5BE",
+          "#C0C9DF",
+          "#EAEEF9"
+        ]
+      },
+      "text-on-fill": {
+        "role": "neutral",
+        "displayName": "On-Fill White",
+        "canonical": "#FFFFFF",
+        "tonalRamp": [
+          "#0B0B0B",
+          "#252525",
+          "#424242",
+          "#616161",
+          "#828282",
+          "#A5A5A5",
+          "#C9C9C9",
+          "#EEEEEE"
+        ]
+      },
+      "bar": {
+        "role": "primary",
+        "displayName": "Ink Navy (bar)",
+        "canonical": "#1D2B4F",
+        "tonalRamp": [
+          "#1D2B4F",
+          "#364C85",
+          "#5D73A8",
+          "#91A2C9",
+          "#C3CDE3",
+          "#E6EBF4"
+        ]
+      },
+      "bar-text": {
+        "role": "neutral",
+        "displayName": "Bar Text",
+        "canonical": "#FFFFFF",
+        "tonalRamp": [
+          "#0B0B0B",
+          "#252525",
+          "#424242",
+          "#616161",
+          "#828282",
+          "#A5A5A5",
+          "#C9C9C9",
+          "#EEEEEE"
+        ]
+      },
+      "bar-text-muted": {
+        "role": "neutral",
+        "displayName": "Bar Text Muted",
+        "canonical": "#AEB9D6",
+        "tonalRamp": [
+          "#090B11",
+          "#21252E",
+          "#3D424F",
+          "#5A6172",
+          "#7A8298",
+          "#9BA5BF",
+          "#BEC9E5",
+          "#E8EEFD"
+        ]
+      },
+      "border": {
+        "role": "neutral",
+        "displayName": "Hairline",
+        "canonical": "#D3D9E3",
+        "tonalRamp": [
+          "#0A0B0C",
+          "#242527",
+          "#404246",
+          "#5E6166",
+          "#7F8289",
+          "#A1A5AD",
+          "#C4C9D3",
+          "#EBEFF4"
+        ]
+      },
+      "rule": {
+        "role": "primary",
+        "displayName": "Ink Navy (rule)",
+        "canonical": "#1D2B4F",
+        "tonalRamp": [
+          "#1D2B4F",
+          "#364C85",
+          "#5D73A8",
+          "#91A2C9",
+          "#C3CDE3",
+          "#E6EBF4"
+        ]
+      },
+      "axis": {
+        "role": "neutral",
+        "displayName": "Axis Grey",
+        "canonical": "#A3ADC0",
+        "tonalRamp": [
+          "#090B10",
+          "#22252C",
+          "#3D424C",
+          "#5B616E",
+          "#7B8392",
+          "#9CA5B8",
+          "#C0C9DB",
+          "#EAEFF8"
+        ]
+      },
+      "mark": {
+        "role": "primary",
+        "displayName": "Chart Navy",
+        "canonical": "#2C3E6E",
+        "tonalRamp": [
+          "#020726",
+          "#142249",
+          "#2D3F6F",
+          "#4E608C",
+          "#7182A9",
+          "#96A5C7",
+          "#BDC9E6",
+          "#E9EEFC"
+        ]
+      },
+      "known": {
+        "role": "secondary",
+        "displayName": "Known Green",
+        "canonical": "#2E9C80",
+        "tonalRamp": [
+          "#1B6E59",
+          "#2E9C80",
+          "#DDF1E8"
+        ]
+      },
+      "gap": {
+        "role": "neutral",
+        "displayName": "Gap Slate",
+        "canonical": "#6B7794",
+        "tonalRamp": [
+          "#070B16",
+          "#1E2535",
+          "#394256",
+          "#56617A",
+          "#76829E",
+          "#9AA5BF",
+          "#BFC9E0",
+          "#E9EEFA"
+        ]
+      },
+      "next": {
+        "role": "tertiary",
+        "displayName": "Next Yellow",
+        "canonical": "#F2C94C",
+        "tonalRamp": [
+          "#100A00",
+          "#2F2402",
+          "#50400C",
+          "#745F1A",
+          "#9B7F29",
+          "#C3A139",
+          "#EDC54A",
+          "#FFEEBE"
+        ]
+      },
+      "next-soft": {
+        "role": "tertiary",
+        "displayName": "Next Yellow Soft",
+        "canonical": "#FBEFC4",
+        "tonalRamp": [
+          "#0C0B08",
+          "#27251D",
+          "#464235",
+          "#66614F",
+          "#89826B",
+          "#ADA587",
+          "#D3C9A5",
+          "#F6EFD5"
+        ]
+      },
+      "sticker": {
+        "role": "tertiary",
+        "displayName": "Sticker Gold",
+        "canonical": "#F7C243",
+        "tonalRamp": [
+          "#0F0A02",
+          "#302304",
+          "#563D00",
+          "#7F5A00",
+          "#AA7900",
+          "#C59F49",
+          "#E1C68D",
+          "#FCEDCD"
+        ]
+      },
+      "sticker-edge": {
+        "role": "tertiary",
+        "displayName": "Sticker Amber Rim",
+        "canonical": "#A06604",
+        "tonalRamp": [
+          "#100A04",
+          "#31220E",
+          "#583B15",
+          "#83571A",
+          "#AE7422",
+          "#C99B64",
+          "#E4C39D",
+          "#FFEBD5"
+        ]
+      },
+      "ai": {
+        "role": "tertiary",
+        "displayName": "AI Violet",
+        "canonical": "#6A57D2",
+        "tonalRamp": [
+          "#0C002E",
+          "#24105E",
+          "#3F2D8C",
+          "#5D4ABC",
+          "#7C6EE1",
+          "#9E96FC",
+          "#C4C2FD",
+          "#ECEDFE"
+        ]
+      },
+      "ai-soft": {
+        "role": "tertiary",
+        "displayName": "AI Violet Soft",
+        "canonical": "#ECE9FB",
+        "tonalRamp": [
+          "#0B0B0C",
+          "#252428",
+          "#424147",
+          "#616068",
+          "#82818B",
+          "#A5A3B0",
+          "#C9C7D6",
+          "#EFEDF8"
+        ]
+      },
+      "danger": {
+        "role": "tertiary",
+        "displayName": "Alert Red",
+        "canonical": "#B3261E",
+        "tonalRamp": [
+          "#1F0000",
+          "#4D0101",
+          "#810103",
+          "#AF241C",
+          "#D05648",
+          "#EE8273",
+          "#FDB4A9",
+          "#FEE9E5"
+        ]
+      },
+      "danger-soft": {
+        "role": "tertiary",
+        "displayName": "Alert Red Soft",
+        "canonical": "#FDECEA",
+        "tonalRamp": [
+          "#0C0B0B",
+          "#272424",
+          "#464140",
+          "#665F5E",
+          "#89807F",
+          "#AEA2A0",
+          "#D4C5C4",
+          "#F6ECEB"
+        ]
+      },
+      "focus": {
+        "role": "primary",
+        "displayName": "Focus Navy",
+        "canonical": "#1D2B4F",
+        "tonalRamp": [
+          "#1D2B4F",
+          "#364C85",
+          "#5D73A8",
+          "#91A2C9",
+          "#C3CDE3",
+          "#E6EBF4"
+        ]
+      },
+      "focus-on-bar": {
+        "role": "tertiary",
+        "displayName": "Focus Yellow (on bar)",
+        "canonical": "#F2C94C",
+        "tonalRamp": [
+          "#100A00",
+          "#2F2402",
+          "#50400C",
+          "#745F1A",
+          "#9B7F29",
+          "#C3A139",
+          "#EDC54A",
+          "#FFEEBE"
+        ]
+      },
+      "known-1": {
+        "role": "secondary",
+        "displayName": "Known Wash",
+        "canonical": "#DDF1E8",
+        "tonalRamp": [
+          "#1B6E59",
+          "#2E9C80",
+          "#DDF1E8"
+        ]
+      },
+      "heat-1": {
+        "role": "neutral",
+        "displayName": "Heat Step 1",
+        "canonical": "#E6EBF4",
+        "tonalRamp": [
+          "#1D2B4F",
+          "#364C85",
+          "#5D73A8",
+          "#91A2C9",
+          "#C3CDE3",
+          "#E6EBF4"
+        ]
+      },
+      "heat-2": {
+        "role": "neutral",
+        "displayName": "Heat Step 2",
+        "canonical": "#C3CDE3",
+        "tonalRamp": [
+          "#1D2B4F",
+          "#364C85",
+          "#5D73A8",
+          "#91A2C9",
+          "#C3CDE3",
+          "#E6EBF4"
+        ]
+      },
+      "heat-3": {
+        "role": "neutral",
+        "displayName": "Heat Step 3",
+        "canonical": "#91A2C9",
+        "tonalRamp": [
+          "#1D2B4F",
+          "#364C85",
+          "#5D73A8",
+          "#91A2C9",
+          "#C3CDE3",
+          "#E6EBF4"
+        ]
+      },
+      "heat-4": {
+        "role": "neutral",
+        "displayName": "Heat Step 4",
+        "canonical": "#5D73A8",
+        "tonalRamp": [
+          "#1D2B4F",
+          "#364C85",
+          "#5D73A8",
+          "#91A2C9",
+          "#C3CDE3",
+          "#E6EBF4"
+        ]
+      },
+      "heat-5": {
+        "role": "neutral",
+        "displayName": "Heat Step 5",
+        "canonical": "#364C85",
+        "tonalRamp": [
+          "#1D2B4F",
+          "#364C85",
+          "#5D73A8",
+          "#91A2C9",
+          "#C3CDE3",
+          "#E6EBF4"
+        ]
+      },
+      "heat-6": {
+        "role": "neutral",
+        "displayName": "Heat Step 6",
+        "canonical": "#1D2B4F",
+        "tonalRamp": [
+          "#1D2B4F",
+          "#364C85",
+          "#5D73A8",
+          "#91A2C9",
+          "#C3CDE3",
+          "#E6EBF4"
+        ]
+      },
+      "cat-1-soft": {
+        "role": "secondary",
+        "displayName": "Poster Emerald (soft ground)",
+        "canonical": "#B5F0CF",
+        "tonalRamp": [
+          "#03A26B",
+          "#6DD6A2",
+          "#B5F0CF"
+        ]
+      },
+      "cat-1-mid": {
+        "role": "secondary",
+        "displayName": "Poster Emerald (mid fill)",
+        "canonical": "#6DD6A2",
+        "tonalRamp": [
+          "#03A26B",
+          "#6DD6A2",
+          "#B5F0CF"
+        ]
+      },
+      "cat-1": {
+        "role": "secondary",
+        "displayName": "Poster Emerald (strong)",
+        "canonical": "#03A26B",
+        "tonalRamp": [
+          "#03A26B",
+          "#6DD6A2",
+          "#B5F0CF"
+        ]
+      },
+      "cat-2-soft": {
+        "role": "secondary",
+        "displayName": "Poster Sky Blue (soft ground)",
+        "canonical": "#C9E3FE",
+        "tonalRamp": [
+          "#338DDF",
+          "#8AC3FE",
+          "#C9E3FE"
+        ]
+      },
+      "cat-2-mid": {
+        "role": "secondary",
+        "displayName": "Poster Sky Blue (mid fill)",
+        "canonical": "#8AC3FE",
+        "tonalRamp": [
+          "#338DDF",
+          "#8AC3FE",
+          "#C9E3FE"
+        ]
+      },
+      "cat-2": {
+        "role": "secondary",
+        "displayName": "Poster Sky Blue (strong)",
+        "canonical": "#338DDF",
+        "tonalRamp": [
+          "#338DDF",
+          "#8AC3FE",
+          "#C9E3FE"
+        ]
+      },
+      "cat-3-soft": {
+        "role": "secondary",
+        "displayName": "Poster Amber (soft ground)",
+        "canonical": "#FFD8AD",
+        "tonalRamp": [
+          "#BC7802",
+          "#F1AF5D",
+          "#FFD8AD"
+        ]
+      },
+      "cat-3-mid": {
+        "role": "secondary",
+        "displayName": "Poster Amber (mid fill)",
+        "canonical": "#F1AF5D",
+        "tonalRamp": [
+          "#BC7802",
+          "#F1AF5D",
+          "#FFD8AD"
+        ]
+      },
+      "cat-3": {
+        "role": "secondary",
+        "displayName": "Poster Amber (strong)",
+        "canonical": "#BC7802",
+        "tonalRamp": [
+          "#BC7802",
+          "#F1AF5D",
+          "#FFD8AD"
+        ]
+      },
+      "cat-4-soft": {
+        "role": "secondary",
+        "displayName": "Poster Cerulean (soft ground)",
+        "canonical": "#B7E8FF",
+        "tonalRamp": [
+          "#037DA2",
+          "#55CDFC",
+          "#B7E8FF"
+        ]
+      },
+      "cat-4-mid": {
+        "role": "secondary",
+        "displayName": "Poster Cerulean (mid fill)",
+        "canonical": "#55CDFC",
+        "tonalRamp": [
+          "#037DA2",
+          "#55CDFC",
+          "#B7E8FF"
+        ]
+      },
+      "cat-4": {
+        "role": "secondary",
+        "displayName": "Poster Cerulean (strong)",
+        "canonical": "#037DA2",
+        "tonalRamp": [
+          "#037DA2",
+          "#55CDFC",
+          "#B7E8FF"
+        ]
+      },
+      "cat-5-soft": {
+        "role": "secondary",
+        "displayName": "Poster Burnt Orange (soft ground)",
+        "canonical": "#FED6C2",
+        "tonalRamp": [
+          "#9F4503",
+          "#FEA476",
+          "#FED6C2"
+        ]
+      },
+      "cat-5-mid": {
+        "role": "secondary",
+        "displayName": "Poster Burnt Orange (mid fill)",
+        "canonical": "#FEA476",
+        "tonalRamp": [
+          "#9F4503",
+          "#FEA476",
+          "#FED6C2"
+        ]
+      },
+      "cat-5": {
+        "role": "secondary",
+        "displayName": "Poster Burnt Orange (strong)",
+        "canonical": "#9F4503",
+        "tonalRamp": [
+          "#9F4503",
+          "#FEA476",
+          "#FED6C2"
+        ]
+      },
+      "cat-6-soft": {
+        "role": "secondary",
+        "displayName": "Poster Leaf Green (soft ground)",
+        "canonical": "#C8ECBB",
+        "tonalRamp": [
+          "#327506",
+          "#96D180",
+          "#C8ECBB"
+        ]
+      },
+      "cat-6-mid": {
+        "role": "secondary",
+        "displayName": "Poster Leaf Green (mid fill)",
+        "canonical": "#96D180",
+        "tonalRamp": [
+          "#327506",
+          "#96D180",
+          "#C8ECBB"
+        ]
+      },
+      "cat-6": {
+        "role": "secondary",
+        "displayName": "Poster Leaf Green (strong)",
+        "canonical": "#327506",
+        "tonalRamp": [
+          "#327506",
+          "#96D180",
+          "#C8ECBB"
+        ]
+      },
+      "cat-7-soft": {
+        "role": "secondary",
+        "displayName": "Poster Orchid (soft ground)",
+        "canonical": "#FECFED",
+        "tonalRamp": [
+          "#C361A5",
+          "#F39DD7",
+          "#FECFED"
+        ]
+      },
+      "cat-7-mid": {
+        "role": "secondary",
+        "displayName": "Poster Orchid (mid fill)",
+        "canonical": "#F39DD7",
+        "tonalRamp": [
+          "#C361A5",
+          "#F39DD7",
+          "#FECFED"
+        ]
+      },
+      "cat-7": {
+        "role": "secondary",
+        "displayName": "Poster Orchid (strong)",
+        "canonical": "#C361A5",
+        "tonalRamp": [
+          "#C361A5",
+          "#F39DD7",
+          "#FECFED"
+        ]
+      },
+      "cat-8-soft": {
+        "role": "secondary",
+        "displayName": "Poster Plum (soft ground)",
+        "canonical": "#F3D2FE",
+        "tonalRamp": [
+          "#85429A",
+          "#DFA4F2",
+          "#F3D2FE"
+        ]
+      },
+      "cat-8-mid": {
+        "role": "secondary",
+        "displayName": "Poster Plum (mid fill)",
+        "canonical": "#DFA4F2",
+        "tonalRamp": [
+          "#85429A",
+          "#DFA4F2",
+          "#F3D2FE"
+        ]
+      },
+      "cat-8": {
+        "role": "secondary",
+        "displayName": "Poster Plum (strong)",
+        "canonical": "#85429A",
+        "tonalRamp": [
+          "#85429A",
+          "#DFA4F2",
+          "#F3D2FE"
+        ]
+      },
+      "cat-9-soft": {
+        "role": "secondary",
+        "displayName": "Poster Coral (soft ground)",
+        "canonical": "#FFD4CF",
+        "tonalRamp": [
+          "#D55F59",
+          "#FEA199",
+          "#FFD4CF"
+        ]
+      },
+      "cat-9-mid": {
+        "role": "secondary",
+        "displayName": "Poster Coral (mid fill)",
+        "canonical": "#FEA199",
+        "tonalRamp": [
+          "#D55F59",
+          "#FEA199",
+          "#FFD4CF"
+        ]
+      },
+      "cat-9": {
+        "role": "secondary",
+        "displayName": "Poster Coral (strong)",
+        "canonical": "#D55F59",
+        "tonalRamp": [
+          "#D55F59",
+          "#FEA199",
+          "#FFD4CF"
+        ]
+      },
+      "cat-10-soft": {
+        "role": "secondary",
+        "displayName": "Poster Teal (soft ground)",
+        "canonical": "#A3EFF7",
+        "tonalRamp": [
+          "#0195A1",
+          "#39D4E4",
+          "#A3EFF7"
+        ]
+      },
+      "cat-10-mid": {
+        "role": "secondary",
+        "displayName": "Poster Teal (mid fill)",
+        "canonical": "#39D4E4",
+        "tonalRamp": [
+          "#0195A1",
+          "#39D4E4",
+          "#A3EFF7"
+        ]
+      },
+      "cat-10": {
+        "role": "secondary",
+        "displayName": "Poster Teal (strong)",
+        "canonical": "#0195A1",
+        "tonalRamp": [
+          "#0195A1",
+          "#39D4E4",
+          "#A3EFF7"
+        ]
+      },
+      "cat-11-soft": {
+        "role": "secondary",
+        "displayName": "Poster Indigo (soft ground)",
+        "canonical": "#D5DEFE",
+        "tonalRamp": [
+          "#4858B7",
+          "#A8BAFE",
+          "#D5DEFE"
+        ]
+      },
+      "cat-11-mid": {
+        "role": "secondary",
+        "displayName": "Poster Indigo (mid fill)",
+        "canonical": "#A8BAFE",
+        "tonalRamp": [
+          "#4858B7",
+          "#A8BAFE",
+          "#D5DEFE"
+        ]
+      },
+      "cat-11": {
+        "role": "secondary",
+        "displayName": "Poster Indigo (strong)",
+        "canonical": "#4858B7",
+        "tonalRamp": [
+          "#4858B7",
+          "#A8BAFE",
+          "#D5DEFE"
+        ]
+      },
+      "cat-12-soft": {
+        "role": "secondary",
+        "displayName": "Poster Raspberry (soft ground)",
+        "canonical": "#FED2DD",
+        "tonalRamp": [
+          "#A4345C",
+          "#FE9CB7",
+          "#FED2DD"
+        ]
+      },
+      "cat-12-mid": {
+        "role": "secondary",
+        "displayName": "Poster Raspberry (mid fill)",
+        "canonical": "#FE9CB7",
+        "tonalRamp": [
+          "#A4345C",
+          "#FE9CB7",
+          "#FED2DD"
+        ]
+      },
+      "cat-12": {
+        "role": "secondary",
+        "displayName": "Poster Raspberry (strong)",
+        "canonical": "#A4345C",
+        "tonalRamp": [
+          "#A4345C",
+          "#FE9CB7",
+          "#FED2DD"
+        ]
+      },
+      "cat-13-soft": {
+        "role": "secondary",
+        "displayName": "Poster Jade (soft ground)",
+        "canonical": "#A7F1E4",
+        "tonalRamp": [
+          "#098E7F",
+          "#46D8C4",
+          "#A7F1E4"
+        ]
+      },
+      "cat-13-mid": {
+        "role": "secondary",
+        "displayName": "Poster Jade (mid fill)",
+        "canonical": "#46D8C4",
+        "tonalRamp": [
+          "#098E7F",
+          "#46D8C4",
+          "#A7F1E4"
+        ]
+      },
+      "cat-13": {
+        "role": "secondary",
+        "displayName": "Poster Jade (strong)",
+        "canonical": "#098E7F",
+        "tonalRamp": [
+          "#098E7F",
+          "#46D8C4",
+          "#A7F1E4"
+        ]
+      },
+      "cat-14-soft": {
+        "role": "secondary",
+        "displayName": "Poster Ochre (soft ground)",
+        "canonical": "#F1DFA7",
+        "tonalRamp": [
+          "#786101",
+          "#DABB56",
+          "#F1DFA7"
+        ]
+      },
+      "cat-14-mid": {
+        "role": "secondary",
+        "displayName": "Poster Ochre (mid fill)",
+        "canonical": "#DABB56",
+        "tonalRamp": [
+          "#786101",
+          "#DABB56",
+          "#F1DFA7"
+        ]
+      },
+      "cat-14": {
+        "role": "secondary",
+        "displayName": "Poster Ochre (strong)",
+        "canonical": "#786101",
+        "tonalRamp": [
+          "#786101",
+          "#DABB56",
+          "#F1DFA7"
+        ]
+      },
+      "cat-15-soft": {
+        "role": "secondary",
+        "displayName": "Poster Lavender (soft ground)",
+        "canonical": "#E1DAFF",
+        "tonalRamp": [
+          "#9174D9",
+          "#C3AFFE",
+          "#E1DAFF"
+        ]
+      },
+      "cat-15-mid": {
+        "role": "secondary",
+        "displayName": "Poster Lavender (mid fill)",
+        "canonical": "#C3AFFE",
+        "tonalRamp": [
+          "#9174D9",
+          "#C3AFFE",
+          "#E1DAFF"
+        ]
+      },
+      "cat-15": {
+        "role": "secondary",
+        "displayName": "Poster Lavender (strong)",
+        "canonical": "#9174D9",
+        "tonalRamp": [
+          "#9174D9",
+          "#C3AFFE",
+          "#E1DAFF"
+        ]
+      },
+      "cat-16-soft": {
+        "role": "secondary",
+        "displayName": "Poster Olive (soft ground)",
+        "canonical": "#DDE6AD",
+        "tonalRamp": [
+          "#879203",
+          "#BBC764",
+          "#DDE6AD"
+        ]
+      },
+      "cat-16-mid": {
+        "role": "secondary",
+        "displayName": "Poster Olive (mid fill)",
+        "canonical": "#BBC764",
+        "tonalRamp": [
+          "#879203",
+          "#BBC764",
+          "#DDE6AD"
+        ]
+      },
+      "cat-16": {
+        "role": "secondary",
+        "displayName": "Poster Olive (strong)",
+        "canonical": "#879203",
+        "tonalRamp": [
+          "#879203",
+          "#BBC764",
+          "#DDE6AD"
+        ]
+      }
+    },
+    "typographyMeta": {
+      "display": {
+        "displayName": "Display",
+        "purpose": "The one large figure per view, such as the level number."
+      },
+      "symbol": {
+        "displayName": "Element Symbol",
+        "purpose": "The heavy symbol on an element tile, sized to the tile grid container."
+      },
+      "symbol-key": {
+        "displayName": "Key Symbol",
+        "purpose": "Enlarged symbol on the key's sample tile only (enlarged-element convention); deliberate one-off."
+      },
+      "wordmark": {
+        "displayName": "Wordmark",
+        "purpose": "\"FactDari\" in the navy bar only; deliberate one-off."
+      },
+      "headline": {
+        "displayName": "Status Sentence",
+        "purpose": "The Overview status sentence; inline figures at 750."
+      },
+      "title": {
+        "displayName": "Page Title",
+        "purpose": "Inner page titles, beside their element badge."
+      },
+      "section": {
+        "displayName": "Section Heading",
+        "purpose": "Section headings at 800; at 400 in Slate for ledes and page status sentences."
+      },
+      "body": {
+        "displayName": "Body",
+        "purpose": "Running text and inputs."
+      },
+      "label": {
+        "displayName": "Label",
+        "purpose": "Tables, captions, feed rows, buttons, axis and legend labels."
+      },
+      "small": {
+        "displayName": "Small Print",
+        "purpose": "Tile small print, chips, tick labels, tags, key callouts."
+      }
+    },
+    "shadows": [
+      {
+        "name": "tile-lift",
+        "value": "0 0.6rem 1rem -0.4rem color-mix(in srgb, var(--text) 45%, transparent)",
+        "purpose": "A hovered element tile lifted off the table; only under prefers-reduced-motion: no-preference. At rest the same shape sits at 0% so it grows rather than appearing."
+      },
+      {
+        "name": "sticker-contact",
+        "value": "drop-shadow(0 1px 1px color-mix(in srgb, var(--text) 35%, transparent))",
+        "purpose": "filter on each gold star on the sticker chart, seating it on its slot."
+      }
+    ],
+    "motion": [
+      {
+        "name": "ease-out",
+        "value": "cubic-bezier(0.16, 1, 0.3, 1)",
+        "purpose": "The shared easing curve (base.css --ease-out)."
+      },
+      {
+        "name": "fill-rise",
+        "value": "scale 1 0 -> 1 1 from the bottom, 0.8s ease-out, delay 0.1s + min(i, 12) x 30ms",
+        "purpose": "Overview tiles fill to their share known, in fact-count order, the first time the page opens in a tab. The tiles never move or fade."
+      },
+      {
+        "name": "meter-grow",
+        "value": "scale 0 1 -> 1 1 from the left, 0.8s ease-out, 0.2s delay",
+        "purpose": "Overview meters grow with the tiles, first open only."
+      },
+      {
+        "name": "count-up",
+        "value": "0 -> final over 650ms, quartic ease-out (requestAnimationFrame)",
+        "purpose": "Collection's known figure ([data-count]) on first open; whole numbers of 10 or more only; width held, final figure kept for screen readers."
+      },
+      {
+        "name": "sticker-stick",
+        "value": "0.75s after 0.3s: opacity 0, scale 1.9, tilt-20deg (ease-in) -> 45% scale 0.92 at tilt (ease-out) -> 72% scale 1.03 -> rest",
+        "purpose": "The newest sticker sticks on once per unlock per browser (localStorage factdari.lastSticker), when 60% on screen."
+      },
+      {
+        "name": "tile-hover-lift",
+        "value": "translate 0 -0.25rem, rotate -1.5deg, scale 1.05; 0.25s in, 0.15s out; border-color 0.15s",
+        "purpose": "A hovered tile is picked up off the table; only its face moves."
+      },
+      {
+        "name": "hovercard-intent",
+        "value": "200ms pointer rest to open; immediate on keyboard focus or when already open; 120ms grace to close",
+        "purpose": "The shared hover card never flashes on a sweep."
+      },
+      {
+        "name": "refresh-dim",
+        "value": "opacity 1 -> 0.55, 0.2s ease-out",
+        "purpose": "The sheet dims while a refresh keeps the old numbers on screen."
+      },
+      {
+        "name": "reduced-motion",
+        "value": "opt-in only: every moment sits inside @media (prefers-reduced-motion: no-preference) or behind motionOK()",
+        "purpose": "No blanket override; with reduced motion the page renders in its final state."
+      }
+    ],
+    "breakpoints": [
+      {
+        "name": "overview-single-column",
+        "value": "68rem"
+      },
+      {
+        "name": "nav-wraps",
+        "value": "52rem"
+      },
+      {
+        "name": "feed-stacks",
+        "value": "48rem"
+      },
+      {
+        "name": "key-and-bars-stack",
+        "value": "40rem"
+      },
+      {
+        "name": "tiles-4-across (container)",
+        "value": "44rem"
+      },
+      {
+        "name": "tiles-3-across (container)",
+        "value": "30rem"
+      },
+      {
+        "name": "tiles-2-across (container)",
+        "value": "15rem"
+      }
+    ],
+    "layout": {
+      "sheetMax": "86rem",
+      "gutter": "clamp(1rem, 3vw, 2.5rem)",
+      "source": "static/css/base.css :root"
+    },
+    "tokenAuthority": "Colours and font family: tokens.json -> web (palette, ramps, categories), generated into static/css/tokens.css by scripts/build_tokens.py, including the [data-hue] rules. Type and spacing steps: static/css/base.css :root. Never edit these values here."
+  },
+  "components": [
+    {
+      "name": "Element Tile",
+      "kind": "custom",
+      "refersTo": "element-tile",
+      "description": "A category as an element in its poster colour: soft ground, 2px strong border, mid fill rising to the share known; hover lifts and tilts the face.",
+      "html": "<ul class=\"ds-tiles\"><li><a class=\"ds-tile ds-h1\" href=\"#\"><span class=\"ds-face\" style=\"--share:.31\"><span class=\"ds-symbol\">Hi</span><span class=\"ds-name\">History</span><span class=\"ds-facts\">74</span><span class=\"ds-gaps\"><svg width=\"10\" height=\"10\" viewBox=\"0 0 10 10\" aria-hidden=\"true\"><rect x=\"0.75\" y=\"0.75\" width=\"8.5\" height=\"8.5\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"1.5\" stroke-dasharray=\"2 1.5\"/></svg>12</span><span class=\"ds-known\">23 known</span></span></a></li><li><a class=\"ds-tile ds-h2\" href=\"#\"><span class=\"ds-face\" style=\"--share:.78\"><span class=\"ds-symbol\">Sc</span><span class=\"ds-name\">Science</span><span class=\"ds-facts\">40</span><span class=\"ds-gaps\"><svg width=\"10\" height=\"10\" viewBox=\"0 0 10 10\" aria-hidden=\"true\"><rect x=\"0.75\" y=\"0.75\" width=\"8.5\" height=\"8.5\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"1.5\" stroke-dasharray=\"2 1.5\"/></svg>2</span><span class=\"ds-known\">31 known</span></span></a></li></ul>",
+      "css": ".ds-tiles{display:grid;grid-template-columns:repeat(2,8rem);gap:.375rem;list-style:none;margin:0;padding:1rem;font-family:var(--font-ui)}.ds-tiles>li{display:flex}.ds-tile{flex:1;display:flex;color:var(--text);text-decoration:none}.ds-face{flex:1;position:relative;isolation:isolate;display:grid;grid-template-columns:1fr auto;grid-template-areas:\"facts gaps\" \"symbol symbol\" \"name name\" \"known known\";grid-template-rows:auto 1fr auto auto;min-height:7.25rem;padding:.35rem .45rem .4rem;background:var(--hue-soft);border:2px solid var(--hue);box-shadow:0 0 1rem -.4rem transparent;transition:border-color .15s cubic-bezier(.16,1,.3,1),translate .15s cubic-bezier(.16,1,.3,1),rotate .15s cubic-bezier(.16,1,.3,1),scale .15s cubic-bezier(.16,1,.3,1),box-shadow .15s cubic-bezier(.16,1,.3,1)}.ds-face::before{content:\"\";position:absolute;inset-inline:0;inset-block-end:0;z-index:-1;block-size:calc(var(--share)*100%);background:var(--hue-mid)}.ds-h1{--hue-soft:var(--cat-1-soft);--hue-mid:var(--cat-1-mid);--hue:var(--cat-1)}.ds-h2{--hue-soft:var(--cat-2-soft);--hue-mid:var(--cat-2-mid);--hue:var(--cat-2)}.ds-tile:hover .ds-face{border-color:var(--text);transition-duration:.15s,.25s,.25s,.25s,.25s;z-index:1;translate:0 -.25rem;rotate:-1.5deg;scale:1.05;box-shadow:0 .6rem 1rem -.4rem color-mix(in srgb,var(--text) 45%,transparent)}.ds-tile:focus-visible{outline:3px solid var(--focus);outline-offset:2px}.ds-facts{grid-area:facts;font-size:.8125rem;font-weight:700;font-variant-numeric:tabular-nums}.ds-gaps{grid-area:gaps;display:inline-flex;align-items:center;gap:.2rem;font-size:.75rem;font-weight:600}.ds-symbol{grid-area:symbol;align-self:center;font-size:2.1rem;font-weight:800;letter-spacing:-.035em;line-height:1}.ds-name{grid-area:name;font-size:.75rem;font-weight:600;line-height:1.15}.ds-known{grid-area:known;font-size:.75rem;font-variant-numeric:tabular-nums}@media (prefers-reduced-motion: reduce){.ds-tile:hover .ds-face{translate:none;rotate:none;scale:none;box-shadow:none}}"
+    },
+    {
+      "name": "Element Badge",
+      "kind": "custom",
+      "refersTo": "title-badge-achievements",
+      "description": "A page title with its element square: Ra 88 Activity, Co 27 Collection, Au 79 Achievements, Si 14 AI & app.",
+      "html": "<h1 class=\"ds-title\"><span class=\"ds-badge ds-au\" aria-hidden=\"true\"><span class=\"ds-num\">79</span><span class=\"ds-sym\">Au</span></span>Achievements</h1><h1 class=\"ds-title\"><span class=\"ds-badge ds-si\" aria-hidden=\"true\"><span class=\"ds-num\">14</span><span class=\"ds-sym\">Si</span></span>AI &amp; app</h1>",
+      "css": ".ds-title{display:flex;align-items:center;gap:.75rem;margin:0 0 .75rem;font-family:var(--font-ui);font-size:1.5rem;font-weight:800;letter-spacing:-.01em;color:var(--text)}.ds-badge{flex:none;display:grid;grid-template-rows:auto 1fr;inline-size:3rem;block-size:3rem;padding:.2rem .3rem .25rem;background:var(--badge-ground);border:2px solid var(--badge-edge);line-height:1;box-sizing:border-box}.ds-num{font-size:.75rem;font-weight:700;letter-spacing:0;font-variant-numeric:tabular-nums}.ds-sym{align-self:end;justify-self:center;font-size:1.5rem;letter-spacing:-.03em}.ds-au{--badge-ground:var(--sticker);--badge-edge:var(--sticker-edge)}.ds-si{--badge-ground:var(--ai-soft);--badge-edge:var(--ai)}"
+    },
+    {
+      "name": "To-go Chip",
+      "kind": "chip",
+      "refersTo": "chip-next",
+      "description": "Yellow chip meaning only \"what is next\", beside a goal.",
+      "html": "<span class=\"ds-chip-next\">12 to go</span>",
+      "css": ".ds-chip-next{display:inline-block;padding:.05rem .45rem;background:var(--next);color:var(--text);font-family:var(--font-ui);font-size:.75rem;font-weight:700}"
+    },
+    {
+      "name": "Symbol Chip",
+      "kind": "chip",
+      "refersTo": "symbol-chip",
+      "description": "A category symbol on its soft poster ground with a strong edge; heads hover cards, wall blocks and table rows.",
+      "html": "<span class=\"ds-sym-chip ds-h3\">Hi</span> <span class=\"ds-sym-chip ds-h10\">Sc</span>",
+      "css": ".ds-sym-chip{display:inline-grid;place-items:center;min-inline-size:1.75rem;padding:.1rem .3rem;background:var(--hue-soft);color:var(--text);border:1.5px solid var(--hue);font-family:var(--font-ui);font-weight:800;font-size:.8125rem}.ds-h3{--hue-soft:var(--cat-3-soft);--hue:var(--cat-3)}.ds-h10{--hue-soft:var(--cat-10-soft);--hue:var(--cat-10)}"
+    },
+    {
+      "name": "Bar Button",
+      "kind": "button",
+      "refersTo": "button-bar",
+      "description": "Outlined button on the navy top bar; inverts on hover, yellow focus ring.",
+      "html": "<div class=\"ds-bar\"><button type=\"button\" class=\"ds-btn-bar\">Refresh</button></div>",
+      "css": ".ds-bar{background:var(--bar);padding:.75rem 1rem}.ds-btn-bar{padding:.25rem .75rem;min-height:2rem;border:1px solid var(--bar-text-muted);border-radius:2px;background:transparent;color:var(--bar-text);font-family:var(--font-ui);font-size:.8125rem;font-weight:600;cursor:pointer}.ds-btn-bar:hover{background:var(--bar-text);color:var(--bar)}.ds-btn-bar:focus-visible{outline:2px solid var(--focus-on-bar);outline-offset:2px}"
+    },
+    {
+      "name": "Text Button",
+      "kind": "button",
+      "refersTo": "button-text",
+      "description": "Outlined in-sheet button (\"Show as table\", retry); inverts to navy on hover.",
+      "html": "<button type=\"button\" class=\"ds-btn-text\">Show as table</button>",
+      "css": ".ds-btn-text{padding:.25rem .75rem;min-height:2rem;border:1px solid currentColor;border-radius:2px;background:var(--surface);color:var(--text);font-family:var(--font-ui);font-size:.8125rem;font-weight:600;cursor:pointer}.ds-btn-text:hover{background:var(--text);border-color:var(--text);color:var(--surface)}.ds-btn-text:focus-visible{outline:2px solid var(--focus);outline-offset:2px}"
+    },
+    {
+      "name": "Search Field",
+      "kind": "input",
+      "refersTo": "input-field",
+      "description": "Square field with a Gap Slate border and a label above.",
+      "html": "<div class=\"ds-field\"><label for=\"ds-q\">Search</label><input id=\"ds-q\" type=\"search\" placeholder=\"Words in a fact\"></div>",
+      "css": ".ds-field{display:grid;gap:.25rem;font-family:var(--font-ui);font-size:.8125rem;max-width:20rem}.ds-field label{font-weight:600;color:var(--text-muted)}.ds-field input{min-height:2.25rem;padding:.35rem .6rem;border:1px solid var(--gap);border-radius:0;background:var(--surface);color:var(--text);font:inherit;font-size:.9375rem}.ds-field input:focus-visible{outline:2px solid var(--focus);outline-offset:0}"
+    },
+    {
+      "name": "Top Navigation",
+      "kind": "nav",
+      "refersTo": "nav-link",
+      "description": "Navy bar with wordmark and five tabs; the current tab is white, bold, with a yellow rule.",
+      "html": "<nav class=\"ds-nav\"><a class=\"ds-wordmark\" href=\"#\">FactDari</a><a href=\"#\" aria-current=\"page\">Overview</a><a href=\"#\">Activity</a><a href=\"#\">Collection</a><a href=\"#\">Achievements</a><a href=\"#\">AI &amp; app</a></nav>",
+      "css": ".ds-nav{display:flex;align-items:stretch;gap:.25rem;min-height:3.5rem;padding-inline:1rem;background:var(--bar);font-family:var(--font-ui);font-size:.9375rem}.ds-nav a{display:flex;align-items:center;padding-inline:.75rem;color:var(--bar-text-muted);font-weight:500;text-decoration:none;border-block:3px solid transparent}.ds-nav a:hover{color:var(--bar-text)}.ds-nav a[aria-current=\"page\"]{color:var(--bar-text);font-weight:700;border-block-end-color:var(--next)}.ds-nav a:focus-visible{outline:2px solid var(--focus-on-bar);outline-offset:2px}.ds-nav .ds-wordmark{color:var(--bar-text);font-size:1.3125rem;font-weight:800;letter-spacing:-.02em;margin-inline-end:1.25rem;padding-inline:0}"
+    },
+    {
+      "name": "Goal Meter",
+      "kind": "custom",
+      "refersTo": "meter",
+      "description": "Goal row: name, to-go chip and figure, over a square meter.",
+      "html": "<div class=\"ds-meter-row\"><span class=\"ds-meter-name\">Reviews</span><span class=\"ds-chip\">12 to go</span><span class=\"ds-meter-figure\">488 / 500</span><div class=\"ds-meter\"><div class=\"ds-meter-fill\"></div></div></div>",
+      "css": ".ds-meter-row{display:grid;grid-template-columns:auto minmax(0,1fr) auto;grid-template-areas:\"name chip figure\" \"meter meter meter\";gap:.25rem .5rem;align-items:baseline;font-family:var(--font-ui);font-size:.8125rem;color:var(--text);max-width:20rem}.ds-meter-name{grid-area:name;font-weight:600}.ds-chip{grid-area:chip;justify-self:start;padding:.05rem .45rem;background:var(--next);font-size:.75rem;font-weight:700}.ds-meter-figure{grid-area:figure;font-variant-numeric:tabular-nums}.ds-meter{grid-area:meter;height:.5rem;background:var(--surface-sunken);margin-top:.15rem}.ds-meter-fill{width:97.6%;height:100%;background:var(--mark)}"
+    },
+    {
+      "name": "Wall Chart Block",
+      "kind": "custom",
+      "refersTo": "wall-cell-known",
+      "description": "A category block on the wall: 3px rule and symbol chip in its colour; known filled, seen outlined, never seen dashed.",
+      "html": "<div class=\"ds-block ds-h5\"><div class=\"ds-head\"><span class=\"ds-wsym\">Hi</span><span class=\"ds-wname\">History</span><span class=\"ds-wcount\">9</span></div><div class=\"ds-wall\" tabindex=\"0\"><span class=\"ds-cell ds-k\"></span><span class=\"ds-cell ds-k\"></span><span class=\"ds-cell ds-k\"></span><span class=\"ds-cell ds-s\"></span><span class=\"ds-cell ds-s ds-active\"></span><span class=\"ds-cell ds-s\"></span><span class=\"ds-cell ds-u\"></span><span class=\"ds-cell ds-u\"></span><span class=\"ds-cell ds-u\"></span></div></div>",
+      "css": ".ds-block{max-width:15rem;padding:.5rem;font-family:var(--font-ui);color:var(--text)}.ds-h5{--hue-soft:var(--cat-5-soft);--hue:var(--cat-5)}.ds-head{display:flex;align-items:baseline;gap:.5rem;margin-block-end:.5rem;padding-block-start:.5rem;border-block-start:3px solid var(--hue);font-size:.8125rem}.ds-wsym{display:inline-grid;place-items:center;min-inline-size:1.9rem;padding:0 .3rem;background:var(--hue-soft);border:1.5px solid var(--hue);font-weight:800}.ds-wname{font-weight:600;flex:1}.ds-wcount{color:var(--text-muted);font-variant-numeric:tabular-nums}.ds-wall{display:grid;grid-template-columns:repeat(auto-fill,11px);gap:3px}.ds-cell{display:inline-block;width:11px;height:11px;box-sizing:border-box}.ds-k{background:var(--hue)}.ds-s{background:var(--hue-soft);border:2px solid var(--hue)}.ds-u{border:1px dashed var(--gap)}.ds-cell:hover,.ds-active{outline:2px solid var(--text);outline-offset:1px}"
+    },
+    {
+      "name": "Sticker Chart Slots",
+      "kind": "custom",
+      "refersTo": "sticker-earned",
+      "description": "Earned: navy-bordered slot with a tilted gold star. Next: pale yellow with a yellow rim and progress. Locked: dashed.",
+      "html": "<div class=\"ds-ach\"><span class=\"ds-slot ds-earned\" tabindex=\"0\"><span class=\"ds-star\" style=\"--tilt:-6deg\"><svg width=\"30\" height=\"30\" viewBox=\"0 0 24 24\" aria-hidden=\"true\"><path d=\"M12 1.9 15.1 8.2 22 9.2 17 14.1 18.2 21 12 17.7 5.8 21 7 14.1 2 9.2 8.9 8.2Z\" fill=\"var(--sticker)\" stroke=\"var(--sticker-edge)\" stroke-width=\"1.3\" stroke-linejoin=\"round\"/></svg></span>10</span><span class=\"ds-slot ds-earned\" tabindex=\"0\"><span class=\"ds-star\" style=\"--tilt:4deg\"><svg width=\"30\" height=\"30\" viewBox=\"0 0 24 24\" aria-hidden=\"true\"><path d=\"M12 1.9 15.1 8.2 22 9.2 17 14.1 18.2 21 12 17.7 5.8 21 7 14.1 2 9.2 8.9 8.2Z\" fill=\"var(--sticker)\" stroke=\"var(--sticker-edge)\" stroke-width=\"1.3\" stroke-linejoin=\"round\"/></svg></span>50</span><span class=\"ds-slot ds-next\" tabindex=\"0\">100<i class=\"ds-prog\"><b></b></i></span><span class=\"ds-slot ds-locked\" tabindex=\"0\">250</span></div>",
+      "css": ".ds-ach{display:flex;gap:3px;font-family:var(--font-ui);font-size:.8125rem}.ds-slot{position:relative;display:flex;align-items:flex-end;justify-content:center;box-sizing:border-box;width:3.6rem;height:3.75rem;padding-bottom:.5rem;font-weight:700;font-variant-numeric:tabular-nums;color:var(--text)}.ds-earned{border:1px solid var(--rule)}.ds-star{position:absolute;top:.25rem;left:50%;translate:-50% 0;rotate:var(--tilt,0deg);line-height:0;filter:drop-shadow(0 1px 1px color-mix(in srgb,var(--text) 35%,transparent))}.ds-next{background:var(--next-soft);border:2px solid var(--next)}.ds-locked{border:1px dashed var(--gap);color:var(--text-muted);font-weight:500}.ds-prog{position:absolute;inset-inline:.35rem;bottom:.25rem;height:.25rem;background:color-mix(in srgb,var(--text) 18%,transparent)}.ds-prog b{display:block;width:60%;height:100%;background:var(--text)}.ds-slot:focus-visible{outline:3px solid var(--focus);outline-offset:2px}"
+    }
+  ],
+  "narrative": {
+    "northStar": "The Classroom Periodic Table",
+    "overview": "The page is a classroom wall chart in poster colours, pinned to a light grey wall. One white sheet sits under an ink-navy top bar. Inside it, each category is an element tile in its own poster colour: a pale ground inside a strong 2px border, filled from the bottom with a deeper shade to the share of its facts known, like a beaker. Tiles stand apart with small gaps, as if laid on a table. Every fact in the collection appears as one square on the Collection wall chart, in its category's colour. Never-seen facts are Mendeleev's gaps: dashed empty outlines that show what is missing. Each inner page wears its own element badge beside its title, and achievements are a sticker chart of gold stars pressed on at a slight hand-placed tilt.\n\nThe intensity is playful but grown-up. The fun lives in colour and in a few well-placed moments, and the charts stay readable. Density is that of a reference chart rather than a dashboard. Each page opens with a sentence that has its figures written into it, then sections divided by thin rules, each headed by a heavy title and a muted one-line summary. The copy is warm, with light chemistry wordplay (\"Each element fills up as you learn it\", a reading \"half-life\", the \"most stable element\", \"Mendeleev left gaps in his table too\"); copy about money and AI stays factual.\n\nMotion has one idea: things fill up. When a page first opens in a tab, the tiles fill to their share known, Overview's meters grow, Collection's known count counts up, and a newly earned sticker sticks on when it first comes into view. A hovered tile is picked up off the table. Every moment is opt-in under `prefers-reduced-motion: no-preference` and ends in the final state. The system rejects the default analytics dashboard and anything that looks like a game: no sidebar, no row of KPI cards, no pies, no dual axes, no rounded cards, no confetti.",
+    "keyCharacteristics": [
+      "One white sheet under a navy bar, sections divided by 1px rules.",
+      "Element tiles in poster colours, each filled from the bottom to its share known, with small gaps between them.",
+      "A category's colour follows its id everywhere it appears: tile, wall block, hover card chip, table row.",
+      "Dashed outlines for anything never seen or still locked.",
+      "Element badges on page titles; a gold-star sticker chart for achievements.",
+      "Status sentences with inline figures in place of metric cards.",
+      "Libre Franklin throughout: heavy symbols and headings, plain text, tabular numerals.",
+      "Every chart has a table twin and a keyboard readout.",
+      "Motion fills things up, once per tab, and only when the visitor allows motion."
+    ],
+    "rules": [
+      {
+        "name": "The Identity By Id Rule",
+        "body": "A category's poster colour is picked by its id through `data-hue` and `hueOf()`, never by its rank, size or position on screen, so a colour stays with its category as counts change. Poster colours appear only on marks that are labelled with the category's name or symbol; identity never rests on colour alone.",
+        "section": "colors"
+      },
+      {
+        "name": "The One Meaning Rule",
+        "body": "Outside the poster colours, each hue means one thing everywhere: navy is structure and what happened, green is the share known across categories, a dashed outline is never seen or locked, yellow is what's next, a gold star is a sticker earned, violet is AI, red is a failure. A new chart takes a meaning from this list; it never picks a hue for variety.",
+        "section": "colors"
+      },
+      {
+        "name": "The One Series, One Colour Rule",
+        "body": "A chart draws one series in one colour, chosen by meaning (`tone-mark`, `tone-known` or `tone-ai`). The active bar or cell turns Ink Navy; nothing else changes hue. Poster colours are for category-labelled marks, never for a series.",
+        "section": "colors"
+      },
+      {
+        "name": "The Mendeleev Gap Rule",
+        "body": "\"Not yet\" is drawn as a 1px dashed Gap Slate outline with no fill: never-seen wall cells, locked sticker slots, the gap glyph on tiles and the quiet stretch in the history strip. It is never drawn as a pale or grey fill.",
+        "section": "colors"
+      },
+      {
+        "name": "The Star Not Yellow Rule",
+        "body": "Sticker Gold and Next Yellow sit close in hue, so form keeps them apart: gold only ever appears as a star with its amber rim, and Next Yellow is only ever a flat chip, rim, rule or highlight. Never draw a flat gold block for an earned item or a star in Next Yellow.",
+        "section": "colors"
+      },
+      {
+        "name": "The Tabular Figures Rule",
+        "body": "Every figure that sits in a column or beside another figure (tables, tile counts, badge numbers, meter figures, axis labels, sticker targets, the \"Data as of\" stamp, a counting figure) uses `font-variant-numeric: tabular-nums`.",
+        "section": "typography"
+      },
+      {
+        "name": "The Figures In The Sentence Rule",
+        "body": "Each page opens with a sentence whose figures are set bold in Ink Navy inside Slate or navy prose. The page never opens with a row of large isolated numbers.",
+        "section": "typography"
+      },
+      {
+        "name": "The Table Top Rule",
+        "body": "Tiles are separate objects on a table: a 0.375rem gap between them, each with its own 2px border in its strong poster colour. They do not share rules.",
+        "section": "layout"
+      },
+      {
+        "name": "The Ordered By Size Rule",
+        "body": "Element tiles are ordered by fact count, largest first, ties broken by name (en-GB collation). They never follow periodic-table position, and their colour never follows their order.",
+        "section": "layout"
+      },
+      {
+        "name": "The Lifted Tile Rule",
+        "body": "The only elevation shadow is a hovered tile lifted off the table. Cards, sections, the sheet, buttons and overlays never cast one; to stand forward they take a border, a heavier top edge or an inverted fill.",
+        "section": "elevation"
+      },
+      {
+        "name": "The Square Corner Rule",
+        "body": "Bars, meters and every data mark have square ends and corners. Only the two outlined button styles round, and only by 2px.",
+        "section": "shapes"
+      },
+      {
+        "name": "The Hand-Placed Tilt Rule",
+        "body": "Tilt belongs to things that are picked up or pressed on: a hovered tile and an earned sticker. A sticker's angle comes from its name, never from chance, so it never changes between visits. Data marks never tilt.",
+        "section": "shapes"
+      }
+    ],
+    "dos": [
+      "**Do** take every colour from `tokens.json` → `web` and regenerate with `python scripts/build_tokens.py`; reference colours in CSS as custom properties.",
+      "**Do** pick a category's poster colour by its id with `hueOf()` and `data-hue`, then use `--hue-soft`, `--hue-mid` and `--hue`; keep each family's roles (soft ground, mid fill, strong edge and mark).",
+      "**Do** put poster colours only on marks labelled with the category's name or symbol.",
+      "**Do** give each chart one series in one colour, by meaning: Chart Navy for what happened, Known Green for share known across categories, AI Violet for AI.",
+      "**Do** draw never-seen and locked items as 1px dashed Gap Slate outlines with no fill.",
+      "**Do** keep Next Yellow for what comes next: \"to go\" chips, the next sticker slot, the targeted category highlight.",
+      "**Do** draw an earned achievement as a gold star with its amber rim, at the tilt `stickerTilt()` gives its name.",
+      "**Do** open each page with a status sentence whose figures are bold and inline, and give each inner page its element badge.",
+      "**Do** order element tiles by fact count, largest first, and keep the key beneath them.",
+      "**Do** put new motion under `prefers-reduced-motion: no-preference`, end it in the final state, and play opening moments only the first time a page opens in a tab.",
+      "**Do** give every chart a \"Show as table\" twin and a keyboard readout identical to its hover readout.",
+      "**Do** build accessible names from visible text plus `.visually-hidden` words on anything that has visible text.",
+      "**Do** write UK English and show dates as DD-MM-YYYY (datetimes DD-MM-YYYY HH:MM:SS, 24-hour), built from integer day numbers, with `Intl` pinned to `en-GB`.",
+      "**Do** keep wordplay light and chemical in labels and summaries, and keep money and AI copy factual.",
+      "**Do** set dynamic values with `el.style.setProperty` (for example `--v`, `--i`, `--share`, `--tilt`) and insert database text as text nodes via `h()`.",
+      "**Do** use tabular numerals for every figure in a column."
+    ],
+    "donts": [
+      "**Don't** pick a poster colour by rank, size or position, or use one for a chart series.",
+      "**Don't** add a shadow other than the hovered tile's lift and the sticker's contact shadow; no shadowed cards, no rounded cards, no rounded bar ends.",
+      "**Don't** use pies, donuts, dual axes or a second colour within one series.",
+      "**Don't** build rows of KPI or hero-metric cards; put figures in sentences.",
+      "**Don't** use violet for anything that is not AI, Next Yellow for anything already earned, or gold in any shape but a star.",
+      "**Don't** order tiles by periodic-table position.",
+      "**Don't** put an `aria-label` on a control that has visible text.",
+      "**Don't** call bare `toLocaleString()` / `toLocaleDateString()` or `new Date(...)` on the page.",
+      "**Don't** use `innerHTML`, inline styles or inline scripts, literal colours in JavaScript, or any URL outside the app; `tests/test_web_page.py` enforces this under the page's strict CSP.",
+      "**Don't** fade content in from transparent, move a tile's link under the pointer, or replay an opening moment on refresh or return.",
+      "**Don't** make it look like a game: no confetti, bursts or sounds; the fun stays in colour and a few placed moments.",
+      "**Don't** hand-edit `static/css/tokens.css`."
+    ]
+  }
+}

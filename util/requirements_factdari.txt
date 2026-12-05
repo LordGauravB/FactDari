@@ -27,3 +27,6 @@ pywin32==311
 pytest==9.0.3
 pytest-cov==7.1.0
 pytest-mock==3.15.1
+# Required by pytest.ini's addopts (--html). Without it a clean install
+# cannot run bare `pytest` at all: it fails on an unrecognised argument.
+pytest-html==4.2.0

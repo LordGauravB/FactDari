@@ -1,0 +1,51 @@
+<!DOCTYPE html>
+<html lang="en-GB">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="color-scheme" content="light">
+  <title>FactDari analytics</title>
+  <meta name="description" content="Your FactDari review history, collection, achievements and AI use, read from the database on this PC.">
+  <link rel="icon" href="/static/img/favicon.svg" type="image/svg+xml">
+  <link rel="preload" href="/static/fonts/libre-franklin-latin.woff2" as="font" type="font/woff2" crossorigin>
+  <link rel="stylesheet" href="/static/css/tokens.css">
+  <link rel="stylesheet" href="/static/css/base.css">
+  <link rel="stylesheet" href="/static/css/components.css">
+  <script type="module" src="/static/js/app.js"></script>
+</head>
+<body>
+  <a class="skip-link" href="#view">Skip to content</a>
+
+  <header class="topbar">
+    <div class="topbar-inner">
+      <a class="wordmark" href="/#/overview">FactDari</a>
+      <nav class="topnav" aria-label="Analytics pages">
+        <ul>
+          <li><a href="/#/overview" data-route="overview">Overview</a></li>
+          <li><a href="/#/activity" data-route="activity">Activity</a></li>
+          <li><a href="/#/collection" data-route="collection">Collection</a></li>
+          <li><a href="/#/achievements" data-route="achievements">Achievements</a></li>
+          <li><a href="/#/ai" data-route="ai">AI &amp; app</a></li>
+        </ul>
+      </nav>
+      <div class="topbar-meta">
+        <p class="as-of" id="as-of"></p>
+        <button type="button" class="bar-button" id="refresh">Refresh</button>
+      </div>
+    </div>
+  </header>
+
+  <main id="view" class="sheet" tabindex="-1">
+    <noscript>
+      <p class="state-message">This page draws its charts with JavaScript. Turn JavaScript on to see your FactDari analytics.</p>
+    </noscript>
+  </main>
+
+  <footer class="footer">
+    <p>Read from the FactDari database on this PC. All times are London time.</p>
+  </footer>
+
+  <div id="hovercard" class="hovercard" popover="manual" aria-hidden="true"></div>
+  <p id="status" class="visually-hidden" role="status"></p>
+</body>
+</html>
