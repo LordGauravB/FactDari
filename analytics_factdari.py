@@ -1,4 +1,4 @@
-from flask import Flask, render_template, jsonify, request
+from flask import Flask, jsonify, request
 from flask.json.provider import DefaultJSONProvider
 from flask_wtf.csrf import CSRFProtect
 from flask_limiter import Limiter
@@ -31,35 +31,6 @@ app.json = NaiveDatetimeJSONProvider(app)
 
 # Secret key for CSRF protection (use environment variable in production)
 app.config['SECRET_KEY'] = config.ANALYTICS_SECRET_KEY
-
-def _asset_version(filename):
-    """Return a cache-busting stamp from a static file's mtime.
-
-    base.css and components.css hard-depend on the custom properties in
-    tokens.css: if a browser serves a stale page that predates the tokens
-    link, every var() resolves to nothing and the dashboard renders
-    unstyled. Stamping the URLs makes a changed asset a different URL, so
-    that cannot happen silently.
-    """
-    try:
-        path = os.path.join(app.static_folder, filename)
-        return str(int(os.path.getmtime(path)))
-    except OSError:
-        return '0'
-
-
-@app.context_processor
-def _inject_asset_version():
-    return {'asset_version': _asset_version}
-
-
-@app.after_request
-def _no_store_html(response):
-    """Never let the browser reuse a stale page shell."""
-    if response.mimetype == 'text/html':
-        response.headers['Cache-Control'] = 'no-store, must-revalidate'
-    return response
-
 
 # CSRF Protection
 csrf = CSRFProtect(app)
@@ -163,22 +134,6 @@ def get_default_profile_id():
     except (ValueError, TypeError) as e:
         logger.error(f"Error parsing profile ID: {e}")
         return 1
-
-@app.route('/')
-def index():
-    """Render the main analytics page"""
-    return render_template(
-        'analytics_factdari.html',
-        # Not read by the current template; retained for Phase 6's AI cost
-        # view, which needs a rate source for format.js's convertCurrency().
-        analytics_web_config=config.ANALYTICS_WEB_CONFIG
-    )
-
-# No static resource route is needed; static assets (JS modules, CSS, the
-# Lucide sprite, vendored Chart.js) are served from static/ and referenced
-# with root-relative paths in the template - not CDN-only.
-
-# No favicon route; allow browser default or static hosting if desired
 
 
 def london_today(context):
@@ -305,9 +260,9 @@ def today_data():
         A DRIVER ERROR is deliberately NOT swallowed. Returning {} on failure
         meant a transient error on GamificationProfile rendered "Level 1 -
         0 / 100 XP" as though it were real data, with nothing to tell the
-        reader it was fiction. Letting it propagate 500s the route, which the
-        frontend already handles: Today's catch shows the whole view's error
-        state. An empty result set is a fact; a failed query is not.
+        reader it was fiction. Letting it propagate 500s the route, so a
+        client can show an error state instead of invented numbers. An empty
+        result set is a fact; a failed query is not.
         """
         rows = fetch_query(query, params)
         return rows[0] if rows else (default or {})
@@ -1160,9 +1115,9 @@ def ai_data():
         A DRIVER ERROR is deliberately NOT swallowed. Returning {} on failure
         meant a transient error on GamificationProfile rendered "Level 1 -
         0 / 100 XP" as though it were real data, with nothing to tell the
-        reader it was fiction. Letting it propagate 500s the route, which the
-        frontend already handles: AI's catch shows the whole view's error
-        state. An empty result set is a fact; a failed query is not.
+        reader it was fiction. Letting it propagate 500s the route, so a
+        client can show an error state instead of invented numbers. An empty
+        result set is a fact; a failed query is not.
         """
         rows = fetch_query(query, params)
         return rows[0] if rows else (default or {})

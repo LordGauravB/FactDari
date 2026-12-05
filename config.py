@@ -228,8 +228,6 @@ def get_openrouter_api_key():
         or os.environ.get('OPENROUTER_API_KEY')
     )
 
-# (no chart config helpers are needed; Chart.js is configured in the template)
-
 # Analytics configuration constants (extracted magic numbers)
 ANALYTICS_CONFIG = {
     # Time windows for analytics queries (in days)
@@ -251,12 +249,6 @@ ANALYTICS_CONFIG = {
     # Rate limiting
     'rate_limit_per_minute': int(os.environ.get('FACTDARI_RATE_LIMIT_PER_MINUTE', '60')),
     'rate_limit_per_second': int(os.environ.get('FACTDARI_RATE_LIMIT_PER_SECOND', '5')),
-}
-
-ANALYTICS_WEB_CONFIG = {
-    'auto_refresh_seconds': int(os.environ.get('FACTDARI_ANALYTICS_AUTO_REFRESH_SECONDS', '300')),
-    'default_currency': os.environ.get('FACTDARI_ANALYTICS_DEFAULT_CURRENCY', 'USD'),
-    'usd_to_gbp_rate': _get_float_env('FACTDARI_ANALYTICS_USD_TO_GBP_RATE', '0.79'),
 }
 
 ANALYTICS_APP_CONFIG = {

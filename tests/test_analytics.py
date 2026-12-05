@@ -28,21 +28,7 @@ class TestFlaskApp:
         with patch('pyodbc.connect'):
             from analytics_factdari import app
             rules = [rule.rule for rule in app.url_map.iter_rules()]
-            assert '/' in rules
             assert '/api/today' in rules
-
-
-class TestIndexRoute:
-    """Tests for the index route."""
-
-    def test_index_returns_html(self):
-        """Test index route returns HTML."""
-        with patch('pyodbc.connect'):
-            from analytics_factdari import app
-            client = app.test_client()
-            response = client.get('/')
-            assert response.status_code == 200
-            assert response.content_type.startswith('text/html')
 
 
 class TestFetchQuery:
@@ -380,8 +366,8 @@ class TestCategoryAggregatesAreNotInflated:
 
 class TestTodayStreakMatchesProgress:
     def test_today_streak_comes_from_the_review_derived_source(self):
-        """Spec 9.1: one definition across the app. The switch lives in
-        today_data, not views/today.js.
+        """Spec 9.1: one definition across the app. The switch lives
+        server-side in today_data, not in whatever renders it.
 
         Comments are stripped first: the block also MENTIONS
         calculate_review_streak in a comment, and a bare substring check would
@@ -1294,7 +1280,7 @@ class TestExploreTimingEndpoint:
 
     def test_actions_default_missing_action_types_to_zero(self):
         """Only one action type existing in the data must not silently drop
-        the other two keys the frontend's KPI strip depends on."""
+        the other two keys from the payload."""
         def side_effect(query, params=None):
             if 'Action' in query and 'IN (' in query:
                 return [{'Action': 'add', 'Cnt': 3}]
