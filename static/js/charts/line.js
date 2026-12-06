@@ -1,10 +1,9 @@
-// A step line on the same band axis as the column charts: one point per
-// band, drawn through band centres, so ticks, hover and keyboard reading
-// work exactly as they do on the columns. For running totals, which only
-// move in steps.
+// A step line on a band axis: one point per band (a day), drawn through
+// band centres, with hover and keyboard reading of each band. For running
+// totals, which only move in steps.
 import { h, s, nextId } from '../dom.js';
 import { formatNumber } from '../lib/format.js';
-import { niceMax, gridlines, tickRow } from './columns.js';
+import { niceMax, gridlines, tickRow } from './axis.js';
 
 /**
  * points: [{value, label, readout: [strong, ...lines]}]
@@ -14,7 +13,7 @@ export function stepLine(points, {
   label, height = 160, tone = 'known', ticks = [], yTicks = 2, formatValue = (v) => formatNumber(v),
 } = {}) {
   const n = points.length;
-  const max = niceMax(Math.max(0, ...points.map((p) => p.value || 0)));
+  const max = niceMax(Math.max(0, ...points.map((p) => p.value || 0)), yTicks);
   const columns = `repeat(${n}, minmax(0, 1fr))`;
   const y = (v) => 100 - (Math.max(0, v || 0) / max) * 100;
 

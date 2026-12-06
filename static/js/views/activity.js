@@ -1,17 +1,23 @@
-// Activity: am I keeping up? Runs and gaps, months, the weekly rhythm,
-// sessions and reading time.
-import { h } from '../dom.js';
-import { section, needs, withTable, limited, statusText, fig, pageTitle } from '../ui/sections.js';
+// Activity: am I keeping up? Four figure tiles, the review calendar, the
+// weekly rhythm, sessions and reading time. The page's own colour is the
+// warm Activity coral; a chart split by category wears the categories'
+// poster colours.
+import { h, gapGlyph, starGlyph } from '../dom.js';
+import { section, needs, withTable, pageTitle } from '../ui/sections.js';
 import { dataTable } from '../ui/table.js';
-import { columnChart } from '../charts/columns.js';
+import { figureTiles } from '../ui/figures.js';
 import { barList } from '../charts/bars.js';
-import { heatmap, heatmapTable } from '../charts/heatmap.js';
-import { historyStrip } from '../charts/history.js';
-import { byMonth, findGaps, findRuns } from '../lib/history.js';
-import { binValues, busiest, matrixTotals } from '../lib/collection.js';
-import { daysBetween, monthLabel, MONTH_SHORT } from '../lib/dates.js';
+import { beakerRow } from '../charts/beakers.js';
+import { unitColumns } from '../charts/units.js';
+import { heatmap, heatmapTable, partTotals } from '../charts/heatmap.js';
 import {
-  daysAgo, formatDate, formatDateTime, formatDuration, formatHour, formatNumber, formatPercent, plural,
+  reviewCalendar, calendarKey, calendarCategories, calendarTables,
+} from '../charts/calendar.js';
+import { historyTotals } from '../lib/history.js';
+import { binValues, busiest, categoryLookup, matrixTotals } from '../lib/collection.js';
+import { daysBetween, monthLabel } from '../lib/dates.js';
+import {
+  formatDate, formatDateTime, formatDuration, formatHour, formatNumber, formatPercent, plural,
 } from '../lib/format.js';
 
 const HISTORY = '/api/history';
@@ -21,114 +27,105 @@ const TIMING = '/api/explore/timing';
 
 const DAY_NAMES = ['Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday', 'Sunday'];
 const SESSION_EDGES = [0, 120, 300, 480, 600, 720, 900, 1200];
+const PART_PHRASE = { night: 'at night', morning: 'in the morning', afternoon: 'in the afternoon', evening: 'in the evening' };
 
 export default {
   title: 'Activity',
   endpoints: () => [HISTORY, PROGRESS, SESSIONS, TIMING],
   render(results, ctx) {
+    // Categories name and colour the calendar's days and the reading-time
+    // bars; without them the charts still draw, in navy.
+    const progressCats = results[PROGRESS]?.data?.categories || [];
     return h('div', { class: 'view-activity' },
-      pageTitle('Activity', { symbol: 'Ra', number: 88, tone: 'mark' }),
+      pageTitle('Activity', { symbol: 'Ra', number: 88, tone: 'activity' }),
       needs(results, [HISTORY], ctx.retry, (history) => {
         if (!history.firstDay) {
-          return h('p', { class: 'state-message', text: 'No reviews yet. Your runs, months and habits appear here after your first session in the widget.' });
+          return h('p', { class: 'state-message', text: 'No reviews yet. Your calendar, runs and habits appear here after your first session in the widget.' });
         }
-        return [headline(history), monthSection(history), runsSection(history)];
+        const cats = categoryLookup(progressCats, history.categories || []);
+        return [activityFigures(history), calendarSection(history, cats)];
       }),
       needs(results, [PROGRESS], ctx.retry, rhythmSection),
       needs(results, [SESSIONS], ctx.retry, sessionsSection),
-      needs(results, [TIMING], ctx.retry, readingSection));
+      needs(results, [TIMING], ctx.retry, (timing) => readingSection(timing, categoryLookup(progressCats))));
   },
 };
 
-// ---- Headline figures -------------------------------------------------------
+// ---- Figure tiles -------------------------------------------------------------
 
-function headline(history) {
+function activityFigures(history) {
   const s = history.streak || {};
-  const active = (history.days || []).filter((d) => d.views > 0).length;
-  const span = daysBetween(history.firstDay, history.today) + 1;
-  const run = s.current
-    ? [' You are on day ', fig(formatNumber(s.current)), ' of a run.']
-    : [' Your current run starts again with your next review.'];
-  const best = s.longestStart
-    ? [' Your best run is ', fig(plural(s.longest, 'day')), `, ${formatDate(s.longestStart)} to ${formatDate(s.longestEnd)}.`]
-    : [];
-  return statusText(
-    'Last review ', fig(formatDate(history.lastDay)), `, ${daysAgo(history.lastDay, history.today)}.`,
-    ...run, ...best,
-    ' You have reviewed on ', fig(formatNumber(active)), ` of the ${formatNumber(span)} days since ${formatDate(history.firstDay)}.`);
-}
-
-// ---- Month by month ---------------------------------------------------------
-
-function monthSection(history) {
-  const months = byMonth(history.days || [], history.firstDay, history.today);
-  const items = months.map((m) => ({
-    value: m.views,
-    label: monthLabel(m.month),
-    readout: m.views ? [`${plural(m.views, 'fact')} viewed`, monthLabel(m.month)] : ['No reviews', monthLabel(m.month)],
-  }));
-  const ticks = months.map((m, i) => {
-    const month = Number(m.month.slice(5, 7));
-    const label = i === 0 || month === 1 ? monthLabel(m.month) : MONTH_SHORT[month - 1];
-    return { index: i, label, align: 'center' };
-  });
-  const chart = columnChart(items, {
-    label: 'Facts viewed each month', height: 150, labels: true, ticks,
-  });
-  const peak = months.reduce((a, b) => (b.views > a.views ? b : a), months[0]);
-  const quiet = months.filter((m) => !m.views).length;
-  const { button, table } = withTable(chart, () => dataTable({
-    caption: 'Facts viewed each month',
-    columns: [
-      { key: 'month', label: 'Month', render: (m) => monthLabel(m.month) },
-      { key: 'views', label: 'Facts viewed', type: 'number', render: (m) => formatNumber(m.views) },
-    ],
-    rows: months,
-  }));
-  return section({
-    title: 'Month by month',
-    summary: peak?.views
-      ? `Busiest month: ${monthLabel(peak.month)}, with ${plural(peak.views, 'fact')} viewed.${quiet ? ` ${plural(quiet, 'month')} with no reviews.` : ''}`
-      : null,
-    actions: button,
-  }, chart, table);
-}
-
-// ---- Runs and gaps ----------------------------------------------------------
-
-function runsSection(history) {
-  const runs = findRuns(history.days || []);
-  const gaps = findGaps(runs, history.today);
-  const rows = [
-    ...runs.map((r) => ({ kind: 'Run', ...r })),
-    ...gaps.map((g) => ({ kind: g.ongoing ? 'Quiet, ongoing' : 'Quiet', views: 0, ...g })),
-  ].sort((a, b) => (a.start < b.start ? 1 : -1));
-  const longestGap = gaps.reduce((a, b) => (!a || b.days > a.days ? b : a), null);
-  const chart = historyStrip(history, { height: 140 });
-  const { button, table } = withTable(chart, () => dataTable({
-    caption: 'Runs and quiet gaps, newest first',
-    columns: [
-      { key: 'kind', label: 'Stretch' },
-      { key: 'start', label: 'From', render: (r) => formatDate(r.start) },
-      { key: 'end', label: 'To', render: (r) => formatDate(r.end) },
-      { key: 'days', label: 'Days', type: 'number', render: (r) => formatNumber(r.days) },
-      { key: 'views', label: 'Facts viewed', type: 'number', render: (r) => (r.kind === 'Run' ? formatNumber(r.views) : '—') },
-    ],
-    rows,
-  }));
-  let summary = `${plural(runs.length, 'run')} of consecutive review days.`;
-  if (longestGap) {
-    summary += ` The longest quiet gap is ${plural(longestGap.days, 'day')}${longestGap.ongoing ? ', and it is still going: one review ends it' : ''}.`;
+  const t = historyTotals(history);
+  const tiles = [];
+  if (s.current > 0) {
+    tiles.push({
+      label: 'Current run',
+      figure: formatNumber(s.current),
+      unit: s.current === 1 ? 'day so far' : 'days in a row so far',
+      note: history.lastDay === history.today ? 'You have reviewed today.' : 'Review today to keep it going.',
+      tone: history.lastDay === history.today ? 'activity' : 'next',
+      count: true,
+    });
+  } else {
+    const since = daysBetween(history.lastDay, history.today);
+    tiles.push({
+      label: 'Since your last review',
+      figure: formatNumber(since),
+      unit: since === 1 ? 'day' : 'days',
+      note: `Last review ${formatDate(history.lastDay)}. One review starts a new run.`,
+      tone: 'next',
+      glyph: gapGlyph(14),
+      count: true,
+    });
   }
-  return section({ title: 'Runs and gaps', summary, actions: button }, chart, table);
+  if (s.longest > 0) {
+    tiles.push({
+      label: 'Best run',
+      figure: formatNumber(s.longest),
+      unit: s.longest === 1 ? 'day' : 'days in a row',
+      note: s.longestStart ? `${formatDate(s.longestStart)} to ${formatDate(s.longestEnd)}` : null,
+      glyph: starGlyph(24),
+      count: true,
+    });
+  }
+  tiles.push({
+    label: 'Review days',
+    figure: formatNumber(t.reviewDays),
+    unit: `of ${plural(t.span, 'day')} since ${formatDate(history.firstDay)}`,
+    note: `A review on ${formatPercent(t.span ? t.reviewDays / t.span : 0)} of days`,
+    share: t.span ? t.reviewDays / t.span : 0,
+    count: true,
+  });
+  tiles.push({
+    label: 'Facts viewed',
+    figure: formatNumber(t.views),
+    unit: 'in all',
+    note: `About ${formatNumber(t.perReviewDay)} on each review day`,
+    count: true,
+  });
+  return figureTiles(tiles, { label: 'Activity at a glance' });
+}
+
+// ---- The calendar -------------------------------------------------------------
+
+function calendarSection(history, cats) {
+  const { calendar, model } = reviewCalendar(history, cats);
+  const sampleHue = model.mains.length ? cats.get(model.mains[0][0])?.hue : undefined;
+  const peak = model.months.reduce((a, m) => (m.views > (a?.views || 0) ? m : a), null);
+  const { button, table } = withTable(calendar, () => calendarTables(history, model, cats));
+  return section({
+    title: 'Your review calendar',
+    summary: `${peak ? `Busiest month: ${monthLabel(peak.key)}, with ${plural(peak.views, 'fact')} viewed on ${plural(peak.reviewDays, 'day')}. ` : ''}Hover a day, or move through the days with the arrow keys, to read it.`,
+    actions: button,
+    className: 'calendar-section',
+  }, calendarKey(model, { sampleHue }), calendar, calendarCategories(model, cats), table);
 }
 
 // ---- When you review ----------------------------------------------------------
 
 function rhythmSection(progress) {
   const matrix = progress.heatmap || [];
-  const peak = busiest(matrix);
-  if (!peak) {
+  if (!busiest(matrix)) {
     return section({ title: 'When you review' }, h('p', { class: 'state-message', text: 'Your weekly rhythm appears after a few sessions.' }));
   }
   const { byDay, byHour } = matrixTotals(matrix);
@@ -136,11 +133,14 @@ function rhythmSection(progress) {
   const topHour = byHour.indexOf(Math.max(...byHour));
   const topDay = byDay.indexOf(Math.max(...byDay));
   const weekend = byDay[5] + byDay[6];
+  const parts = byHour.length === 24 ? partTotals(byHour) : [];
+  const topPart = parts.reduce((a, b) => (!a || b.total > a.total ? b : a), null);
   const chart = heatmap(matrix, { label: 'Facts viewed by weekday and hour, all time' });
   const { button, table } = withTable(chart, () => heatmapTable(matrix, 'Facts viewed by weekday and hour'));
+  const lead = topPart ? `Mostly ${PART_PHRASE[topPart.key]}: ${formatPercent(topPart.total / total)} of views. ` : '';
   return section({
     title: 'When you review',
-    summary: `Your busiest hour is ${formatHour(topHour)} and your busiest day is ${DAY_NAMES[topDay]}. ${formatPercent(weekend / total)} of views fall at the weekend.`,
+    summary: `${lead}Your busiest hour is ${formatHour(topHour)} and your busiest day is ${DAY_NAMES[topDay]}. ${formatPercent(weekend / total)} of views fall at the weekend.`,
     actions: button,
   }, chart, table);
 }
@@ -154,49 +154,71 @@ function durationBinLabel(b) {
   return `${m(b.from)}–${m(b.to)} min`;
 }
 
+function sessionCard(r) {
+  const row = (term, value) => [h('dt', { text: term }), h('dd', { text: value })];
+  return h('div', { class: 'card-body' },
+    h('p', { class: 'card-title', text: `${formatDuration(r.durationSeconds)} session` }),
+    h('dl', { class: 'card-facts' },
+      row('Started', formatDateTime(r.startTime)),
+      row('Facts', formatNumber(r.uniqueFacts)),
+      row('Views', formatNumber(r.totalReviews)),
+      row('Facts a minute', formatNumber(r.factsPerMinute, 1)),
+      row('Ended', r.timedOut ? 'Timed out' : 'Closed')));
+}
+
+function inBin(seconds, b) {
+  return typeof seconds === 'number' && seconds >= b.from && (b.to === null || seconds < b.to);
+}
+
 function sessionsSection(data) {
   const sum = data.summary || {};
   const rows = data.rows || [];
   if (!sum.count) {
     return section({ title: 'Sessions' }, h('p', { class: 'state-message', text: 'No sessions yet. Each time you start reviewing in the widget, a session is recorded here.' }));
   }
-  const bins = binValues(rows.map((r) => r.durationSeconds), SESSION_EDGES);
-  const items = bins.map((b) => ({
-    value: b.count,
-    label: durationBinLabel(b),
-    readout: [plural(b.count, 'session'), durationBinLabel(b)],
+  const bins = binValues(rows.map((r) => r.durationSeconds), SESSION_EDGES).map((b) => ({
+    ...b,
+    rows: rows.filter((r) => inBin(r.durationSeconds, b)).sort((a, z) => a.durationSeconds - z.durationSeconds),
   }));
-  const chart = columnChart(items, {
-    label: 'Sessions by length', height: 120, labels: true,
-    ticks: bins.map((b, i) => ({ index: i, label: durationBinLabel(b), align: 'center' })),
-  });
   const timedOut = rows.filter((r) => r.timedOut).length;
+  const longest = rows.reduce((a, r) => (!a || r.durationSeconds > a.durationSeconds ? r : a), null);
+  const flat = bins.flatMap((b) => b.rows);
+  const chart = unitColumns(bins.map((b) => ({
+    label: durationBinLabel(b),
+    units: b.rows.map((r) => ({
+      name: `${formatDuration(r.durationSeconds)}, started ${formatDateTime(r.startTime)}: ${plural(r.uniqueFacts, 'fact')}${r.timedOut ? ', timed out' : ''}`,
+      hollow: r.timedOut,
+      card: () => sessionCard(r),
+    })),
+  })), { label: 'Every session, by how long it lasted', start: Math.max(0, flat.indexOf(longest)) });
+
   const columns = [
     { key: 'startTime', label: 'Started', render: (r) => formatDateTime(r.startTime), value: (r) => r.startTime },
     { key: 'durationSeconds', label: 'Length', type: 'number', render: (r) => formatDuration(r.durationSeconds) },
     { key: 'uniqueFacts', label: 'Facts', type: 'number', render: (r) => formatNumber(r.uniqueFacts) },
     { key: 'totalReviews', label: 'Views', type: 'number', render: (r) => formatNumber(r.totalReviews) },
     { key: 'factsPerMinute', label: 'Facts a minute', type: 'number', render: (r) => formatNumber(r.factsPerMinute, 1) },
+    { key: 'timedOut', label: 'Ended', render: (r) => (r.timedOut ? 'Timed out' : 'Closed'), value: (r) => (r.timedOut ? 1 : 0) },
   ];
-  // How a session ended only says something when some timed out.
-  if (timedOut) {
-    columns.push({ key: 'timedOut', label: 'Ended', render: (r) => (r.timedOut ? 'Timed out' : 'Closed'), value: (r) => (r.timedOut ? 1 : 0) });
-  }
-  const table = limited(rows, 10, (shown) => dataTable({
-    caption: 'Sessions, newest first', columns, rows: shown, className: 'session-table',
-  }), 'sessions');
-  const shown = rows.length < sum.count ? ` The log keeps the latest ${formatNumber(rows.length)}.` : '';
+  const { button, table } = withTable(chart, () => dataTable({ caption: 'Every session, newest first', columns, rows }));
+  const kept = rows.length < sum.count ? ` The log keeps the latest ${formatNumber(rows.length)}.` : '';
+  const key = h('ul', { class: 'units-key', 'aria-label': 'Key' },
+    h('li', {}, h('span', { class: 'unit', 'aria-hidden': 'true' }), 'One session'),
+    timedOut ? h('li', {}, h('span', { class: 'unit is-hollow', 'aria-hidden': 'true' }), 'Ended by timing out') : null);
+
   return section({
     title: 'Sessions',
-    summary: `${plural(sum.count, 'session')}, ${formatDuration(sum.totalSeconds)} in all.${timedOut ? ` ${plural(timedOut, 'session')} ended by timing out.` : ''}${shown}`,
+    summary: `${plural(sum.count, 'session')}, ${formatDuration(sum.totalSeconds)} in all.${timedOut ? ` ${plural(timedOut, 'session')} ended by timing out.` : ''}${kept}`,
+    actions: button,
   },
-  statusText(
-    'A typical session lasts ', fig(formatDuration(sum.medianSeconds)),
-    ' and covers ', fig(plural(sum.medianFacts, 'fact')),
-    '. The longest ran ', fig(formatDuration(sum.longestSeconds)), '.'),
-  h('h3', { class: 'sub-title', text: 'How long sessions last' }),
-  chart,
-  h('h3', { class: 'sub-title', text: 'Every session' }),
+  h('div', { class: 'sessions-layout' },
+    h('div', { class: 'sessions-chart' }, key, chart),
+    figureTiles([
+      { label: 'Typical session', figure: formatDuration(sum.medianSeconds), unit: 'half are shorter' },
+      { label: 'Typical haul', figure: formatNumber(sum.medianFacts), unit: sum.medianFacts === 1 ? 'fact a session' : 'facts a session' },
+      { label: 'Longest', figure: formatDuration(sum.longestSeconds), unit: longest ? `on ${formatDate(longest.startTime)}` : '' },
+      { label: 'Time in all', figure: formatDuration(sum.totalSeconds), unit: `over ${plural(sum.count, 'session')}` },
+    ], { label: 'Sessions at a glance', size: 's' })),
   table);
 }
 
@@ -207,22 +229,21 @@ function secondsBinLabel(b) {
   return `${formatNumber(b.from)}–${formatNumber(b.to)} s`;
 }
 
-function readingSection(timing) {
+function readingSection(timing, cats) {
   const spread = timing.readingSpread;
-  const cats = (timing.reviewTimeByCategory || []).filter((c) => c.samples > 0);
+  const catRows = (timing.reviewTimeByCategory || []).filter((c) => c.samples > 0);
   if (!spread || !spread.samples) {
     return section({ title: 'Reading time' }, h('p', { class: 'state-message', text: 'Reading times appear once you have viewed a few facts.' }));
   }
   const bins = spread.bins || [];
-  const items = bins.map((b) => ({
+  const medianBin = spread.median === null || spread.median === undefined ? -1
+    : bins.findIndex((b) => spread.median >= b.from && (b.to === null || b.to === undefined || spread.median < b.to));
+  const chart = beakerRow(bins.map((b, i) => ({
     value: b.count,
     label: secondsBinLabel(b),
-    readout: [plural(b.count, 'view'), `${secondsBinLabel(b)} on the fact`],
-  }));
-  const chart = columnChart(items, {
-    label: 'Views by seconds spent on the fact', height: 130, labels: true,
-    ticks: bins.map((b, i) => ({ index: i, label: secondsBinLabel(b), align: 'center' })),
-  });
+    readout: [plural(b.count, 'view'), `${secondsBinLabel(b)} on the fact`, `${formatPercent(b.count / spread.samples)} of views`],
+    flag: i === medianBin ? `Half: ${formatDuration(spread.median)} or less` : null,
+  })), { label: 'Views by seconds spent on the fact', tone: 'activity' });
   const { button, table } = withTable(chart, () => dataTable({
     caption: 'Views by seconds spent reading',
     columns: [
@@ -232,21 +253,35 @@ function readingSection(timing) {
     ],
     rows: bins,
   }));
-  const byMedian = cats
-    .map((c) => ({ ...c, typical: c.medianSeconds ?? c.avgSeconds }))
+
+  const byMedian = catRows
+    .map((c) => ({ ...c, typical: c.medianSeconds ?? c.avgSeconds, cat: c.id !== undefined ? cats.get(c.id) : null }))
     .sort((a, b) => b.typical - a.typical || a.category.localeCompare(b.category, 'en-GB'));
+  // Two columns of one ranked list, sharing one scale, so the bars fill the
+  // sheet's width instead of trailing down one side of it.
+  const top = Math.max(0, ...byMedian.map((c) => c.typical));
+  const half = byMedian.length > 6 ? Math.ceil(byMedian.length / 2) : byMedian.length;
+  const bars = (list, from) => barList(list.map((c) => ({
+    label: c.category,
+    value: c.typical,
+    display: formatDuration(c.typical),
+    note: `over ${plural(c.samples, 'view')}`,
+    hue: c.cat?.hue,
+    symbol: c.cat?.symbol,
+  })), {
+    label: half < byMedian.length
+      ? `Median reading time per fact, by category, ${formatNumber(from + 1)} to ${formatNumber(from + list.length)} of ${formatNumber(byMedian.length)}`
+      : 'Median reading time per fact, by category',
+    max: top,
+  });
+
   return section({
     title: 'Reading time',
     summary: `Your reading half-life: half of your ${plural(spread.samples, 'view')} took ${formatDuration(spread.median)} or less.`,
     actions: button,
   },
+  h('h3', { class: 'sub-title', text: 'How long you spend on a fact' }),
   chart, table,
   byMedian.length ? h('h3', { class: 'sub-title', text: 'Median seconds per fact, by category' }) : null,
-  byMedian.length ? barList(byMedian.map((c) => ({
-    label: c.category,
-    value: c.typical,
-    display: formatDuration(c.typical),
-    note: `over ${plural(c.samples, 'view')}`,
-  })), { label: 'Median reading time per fact, by category' }) : null);
+  byMedian.length ? h('div', { class: 'bar-columns' }, bars(byMedian.slice(0, half), 0), byMedian.length > half ? bars(byMedian.slice(half), half) : null) : null);
 }
-

@@ -1314,14 +1314,16 @@ class TestExploreTimingEndpoint:
     def test_reading_time_by_category_reports_sample_count(self):
         def side_effect(query, params=None):
             if 'CategoryName' in query and 'AvgSeconds' in query:
-                return [{'CategoryName': 'History', 'AvgSeconds': 5.0, 'Samples': 3}]
+                return [{'CategoryID': 4, 'CategoryName': 'History', 'AvgSeconds': 5.0,
+                         'Samples': 3}]
             return []
         payload = self._payload(side_effect)
         # medianSeconds comes from a separate per-value query this fake
         # leaves empty, so it is null here; tests/test_analytics_page_api.py
         # covers it.
         assert payload['reviewTimeByCategory'] == [
-            {'category': 'History', 'avgSeconds': 5.0, 'samples': 3, 'medianSeconds': None}
+            {'id': 4, 'category': 'History', 'avgSeconds': 5.0, 'samples': 3,
+             'medianSeconds': None}
         ]
 
     def test_category_query_filters_timed_out_and_active_categories(self):

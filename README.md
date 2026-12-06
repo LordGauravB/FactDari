@@ -40,16 +40,20 @@ filled up as you learn it, and the facts you have never seen show as dashed
 gaps. Achievements are a sticker chart of gold stars. It has five pages:
 
 - **Overview**: your last review and best run in one sentence, the category
-  tiles, your level and the next goals, and every day since your first review.
-- **Activity**: reviews by month, runs and gaps, the day-and-hour heatmap,
-  sessions, and how long a fact takes to read.
-- **Collection**: every fact as one square on a wall chart, the categories
-  table, how often facts come round, facts known over time, a searchable list
-  of every fact, and the latest adds, edits and deletions.
+  tiles, your level and the next goals, a calendar of every day since your
+  first review, your latest activity, and the questions and AI at a glance.
+- **Activity**: four headline figures, a wall calendar of every day (each
+  review day in the colour of the category you read most, the best run
+  outlined with a gold star), when in the week and the day you review, every
+  session as a square, and how long a fact takes to read.
+- **Collection**: every fact as one square on a wall chart, how often facts
+  come round, facts known over time, a searchable list of every fact, and the
+  latest adds, edits and deletions.
 - **Achievements**: every achievement as a grid of targets, and the next goal
   in every track.
 - **AI & app**: what the AI cost and did, cost by month, models and providers,
-  the questions it wrote, and the latest calls.
+  the questions it wrote and the facts closest to new ones, and the latest
+  calls.
 
 Every chart has a "Show as table" button, and its hover readout is also
 reachable with the keyboard. The page is plain HTML, CSS and JavaScript: no
@@ -187,13 +191,13 @@ Below are screenshots of the desktop widget and the analytics page. Image files 
 
   ![Analytics Overview](Resources/application_images/Analytics_Overview.png)
 
-  The last review and best run in one sentence, one element tile per category (filled to the share you know; the dashed count is facts never seen), a key tile explaining how to read them, the level and the four nearest goals, and every day since the first review with the best run and the longest gap marked.
+  The last review and best run in one sentence, one element tile per category (filled to the share you know; the dashed count is facts never seen), a key tile explaining how to read them, the level and the four nearest goals, and a calendar of every day since the first review, each review day in its main category's colour.
 
 - Activity
 
   ![Analytics Activity](Resources/application_images/Analytics_Activity.png)
 
-  Reviews by month, runs of review days and the gaps between them, and when in the week reviews happen.
+  Four headline figures, then a wall calendar of every day: each review day in the colour of the category read most that day, the best run outlined with a gold star on its last day, and the quiet stretch since the last review dashed. Further down: when in the week and the day reviews happen, every session as a square, and how long a fact takes to read.
 
 - Collection
 
@@ -211,7 +215,7 @@ Below are screenshots of the desktop widget and the analytics page. Image files 
 
   ![Analytics AI](Resources/application_images/Analytics_AI.png)
 
-  What the AI cost, how many calls failed, how long responses took, and what each task cost.
+  Four headline figures (spend, calls, typical response, tokens), what each task cost, the models and providers, and cost by month, a beaker per month filled to its share of the dearest. Further down: the questions it wrote, the facts closest to new questions, and the latest calls.
 
 ### Startup Configuration
 For Windows users, use the VBS script to configure automatic startup:

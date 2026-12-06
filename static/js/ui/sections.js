@@ -82,11 +82,6 @@ export function limited(rows, limit, build, noun) {
   return holder;
 }
 
-/** A figure inside a sentence: bold and never broken across lines. */
-export function fig(text) {
-  return h('strong', { class: 'nowrap', text });
-}
-
 /**
  * A page's heading with its element badge: the page drawn as one more tile
  * on the chart, with a real element's symbol and atomic number (Au, gold,
@@ -99,13 +94,4 @@ export function pageTitle(text, { symbol, number, tone }) {
       h('span', { class: 'title-badge-number', text: String(number) }),
       h('span', { class: 'title-badge-symbol', text: symbol })),
     h('span', { class: 'title-text', text }));
-}
-
-/**
- * A page's opening sentence, figures inline. Parts are strings (dates kept
- * whole) or nodes such as fig(). Pages open in Overview's voice, not with a
- * row of number tiles.
- */
-export function statusText(...parts) {
-  return h('p', { class: 'page-status' }, parts.map((part) => (typeof part === 'string' ? keepDates(part) : part)));
 }

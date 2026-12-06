@@ -1,14 +1,14 @@
-// Collection: what have I learned? Every fact on one wall, the categories
-// as a table, how often facts come round, known over time, the full list,
-// and the edits and deletions.
+// Collection: what have I learned? Every fact on one wall (its table twin
+// lists the categories), how often facts come round beside known over time,
+// the full list, and the edits and deletions.
 import { h } from '../dom.js';
 import { section, needs, withTable, limited, pageTitle } from '../ui/sections.js';
 import { dataTable } from '../ui/table.js';
 import { factList } from '../ui/factlist.js';
 import { wallChart } from '../charts/wall.js';
-import { columnChart } from '../charts/columns.js';
+import { beakerRow } from '../charts/beakers.js';
 import { stepLine } from '../charts/line.js';
-import { dayTicks } from '../charts/history.js';
+import { dayTicks } from '../charts/axis.js';
 import { tileModel } from './overview.js';
 import { reviewBins } from '../lib/collection.js';
 import {
@@ -34,19 +34,18 @@ export default {
           return h('p', { class: 'state-message', text: 'No facts yet. Add some in the widget and they will line up here, one square each.' });
         }
         const targetCat = model.find((c) => c.id === target) || null;
+        const known = knownSection(progress);
         return [
           lede(facts),
           wallSection(model, facts, targetCat),
-          categorySection(model),
-          frequencySection(facts),
-          knownSection(progress),
+          known ? h('div', { class: 'section-pair' }, frequencySection(facts), known) : frequencySection(facts),
           section({
             title: 'Every fact',
             summary: 'Search, filter and sort. Select a column heading to sort by it.',
           }, factList(model.slice().sort((a, b) => a.category.localeCompare(b.category, 'en-GB')).map((c) => c.category), {
             preset: targetCat ? targetCat.category : null,
           })),
-          changesSection(collection.changes || []),
+          changesSection(collection.changes || [], model),
         ];
       }));
   },
@@ -75,14 +74,17 @@ function wallSection(model, facts, target) {
     h('li', {}, h('span', { class: 'cell is-known', 'aria-hidden': 'true' }), 'Known: coloured in'),
     h('li', {}, h('span', { class: 'cell is-seen', 'aria-hidden': 'true' }), 'Seen, not yet known: outlined'),
     h('li', {}, h('span', { class: 'cell is-unseen', 'aria-hidden': 'true' }), 'Never seen: a gap'));
+  // The wall's table twin is the categories table: the same counts, by row.
+  const { button, table } = withTable(wall, () => categoryTable(model), 'Show categories as a table');
   const s = section({
     title: 'Every fact on one wall',
-    summary: "One square per fact, in its category's colour, largest category first. Hover a square or move through them with the arrow keys to read the fact. The category table below has the same counts.",
-    actions: favourites
-      ? h('label', { class: 'switch', for: 'show-favourites' }, toggle, `Outline my ${plural(favourites, 'favourite')}`)
-      : null,
+    summary: "One square per fact, in its category's colour, largest category first. Hover a square or move through them with the arrow keys to read the fact.",
+    actions: [
+      favourites ? h('label', { class: 'switch', for: 'show-favourites' }, toggle, `Outline my ${plural(favourites, 'favourite')}`) : null,
+      button,
+    ],
     className: 'wall-section',
-  }, legend, wall);
+  }, legend, wall, table);
   if (target) {
     // Opened from a tile: bring that category's block into view.
     requestAnimationFrame(() => wall.querySelector(`[data-category="${target.id}"]`)?.scrollIntoView({ block: 'center' }));
@@ -99,8 +101,8 @@ function knownCell(c) {
     h('span', { class: 'inline-bar', 'aria-hidden': 'true' }, h('span', { class: 'inline-bar-fill', style: { '--v': share } })));
 }
 
-function categorySection(model) {
-  const table = dataTable({
+function categoryTable(model) {
+  return dataTable({
     caption: 'Categories',
     columns: [
       {
@@ -122,29 +124,22 @@ function categorySection(model) {
     ],
     rows: model,
   });
-  const best = model.slice().sort((a, b) => (b.known / (b.facts || 1)) - (a.known / (a.facts || 1)))[0];
-  return section({
-    title: 'Categories',
-    summary: best ? `${best.category} is your most stable element, at ${formatPercent(best.known / (best.facts || 1))} known.` : null,
-  }, table);
 }
 
 // ---- How often facts come round ---------------------------------------------
 
+// A beaker per bin, in Collection green, filled to its share of the fullest.
+// Facts never seen are the dashed gap, as everywhere on the page.
 function frequencySection(facts) {
   const bins = reviewBins(facts);
   const top = bins.reduce((a, b) => (b.count > a.count ? b : a), bins[0]);
   const describe = (b) => (b.from === 0 ? 'never seen' : b.from === b.to ? 'seen once' : `seen ${b.label.replace('+', ' or more')} times`);
-  const items = bins.map((b) => ({
+  const chart = beakerRow(bins.map((b) => ({
     value: b.count,
     label: b.label,
-    readout: [plural(b.count, 'fact'), describe(b)],
-  }));
-  const chart = columnChart(items, {
-    label: 'Facts by how many times they have been reviewed',
-    height: 140, labels: true, yTicks: 2,
-    ticks: bins.map((b, i) => ({ index: i, label: b.label, align: 'center' })),
-  });
+    readout: [plural(b.count, 'fact'), describe(b), `${formatPercent(facts.length ? b.count / facts.length : 0)} of the collection`],
+    gap: b.from === 0,
+  })), { label: 'Facts by how many times they have been reviewed', tone: 'known' });
   const { button, table } = withTable(chart, () => dataTable({
     caption: 'Facts by number of reviews',
     columns: [
@@ -203,19 +198,27 @@ function knownSection(progress) {
 
 // ---- Changes ------------------------------------------------------------------
 
-function changesSection(changes) {
+function changeCategory(c, byName) {
+  const cat = byName.get(c.category);
+  return h('span', { class: 'feed-detail' },
+    cat ? h('span', { class: 'card-symbol', 'data-hue': cat.hue, 'aria-hidden': 'true', text: cat.symbol }) : null,
+    h('span', { class: 'feed-category', text: c.category }));
+}
+
+function changesSection(changes, model) {
   if (!changes.length) {
     return section({ title: 'Changes' }, h('p', { class: 'state-message', text: 'No facts added, edited or deleted yet.' }));
   }
+  const byName = new Map(model.map((c) => [c.category, c]));
   const counts = {};
   changes.forEach((c) => { counts[c.type] = (counts[c.type] || 0) + 1; });
   const parts = ['add', 'edit', 'delete'].filter((t) => counts[t]).map((t) => `${formatNumber(counts[t])} ${CHANGE_LABELS[t].toLowerCase()}`);
   return section({
     title: 'Changes',
     summary: `The latest ${plural(changes.length, 'change')}: ${parts.join(', ')}. Deleted facts show their text as it was.`,
-  }, limited(changes, 10, (shown) => h('ol', { class: 'feed-list change-list' }, shown.map((c) => h('li', { class: `feed-item is-${c.type}` },
+  }, limited(changes, 5, (shown) => h('ol', { class: 'feed-list change-list is-tagged' }, shown.map((c) => h('li', { class: `feed-item is-${c.type}` },
     h('span', { class: 'feed-time', text: formatDateTime(c.at) }),
-    h('span', { class: 'feed-type', text: CHANGE_LABELS[c.type] || c.type }),
+    h('span', { class: `feed-type is-${c.type}`, text: CHANGE_LABELS[c.type] || c.type }),
     h('span', { class: 'feed-title' }, c.text, c.gone && c.type !== 'delete' ? h('span', { class: 'muted', text: ' (since deleted)' }) : null),
-    h('span', { class: 'feed-detail', text: c.category })))), 'changes'));
+    c.category ? changeCategory(c, byName) : h('span', { class: 'feed-detail' })))), 'changes'));
 }
