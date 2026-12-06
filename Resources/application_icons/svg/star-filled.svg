@@ -1,0 +1,4 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="20" height="20" viewBox="0 0 20 20">
+  <!-- Star (on): the fact is a favourite. Drawn for FactDari; MIT licence, like the rest of the repository. -->
+  <path fill="currentColor" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" d="M10 2.49L12.2 7.77L17.89 8.23L13.55 11.95L14.88 17.51L10 14.53L5.12 17.51L6.45 11.95L2.11 8.23L7.8 7.77Z"/>
+</svg>

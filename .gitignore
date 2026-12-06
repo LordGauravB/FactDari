@@ -4,6 +4,9 @@ __pycache__/
 *.pyo
 *.pyd
 *.log
+# Rotated log backups (factdari.log.1 to .5) and the log folder itself
+*.log.*
+logs/
 
 # Virtual environments
 .venv/

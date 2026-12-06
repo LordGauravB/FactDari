@@ -66,7 +66,7 @@ Facts come to the owner in a small always-on-top widget during their day, not in
 ## Brand Commitments
 
 - The name is **FactDari**.
-- The widget's existing icon set lives in `Resources/application_icons/` (star, known/"easy", AI, graph, add, edit, delete, info, speaker, home).
+- The widget's icon set is drawn for FactDari: SVG sources in `Resources/application_icons/svg/`, rendered by `scripts/build_icons.py` to the PNGs the widget loads (star, known, AI, analytics, add, edit, delete, info, speaker, home). Solid and one colour each; an off state is an outline and its on state the same shape filled gold.
 - No logo, tagline or voice guide exists.
 
 ## Evidence on Hand
