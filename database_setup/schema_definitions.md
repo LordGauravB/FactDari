@@ -64,8 +64,8 @@ This is a comprehensive reference guide defining every table and column in your 
 | **`ProfileID`** | `INT (FK)` | **User Link.** Links this state to the active profile. |
 | **`FactID`** | `INT (FK)` | **Fact Link.** Links to the specific fact. **ON DELETE CASCADE**: If a Fact is deleted, this user state is automatically removed. |
 | **`PersonalReviewCount`** | `INT` | **Personal Stat.** How many times *this specific user* has viewed this fact. The analytics page counts a fact at 0 as never seen, and Collection's "How often facts come round" groups facts by it. |
-| **`IsFavorite`** | `BIT` | **UI State.** `1` = Gold Star icon, `0` = White Star icon. Filter used when "Favorites" is selected in dropdown. |
-| **`IsEasy`** | `BIT` | **UI State.** `1` = Gold checkmark (Known), `0` = Gray checkmark. Filter used when "Known" is selected in dropdown. |
+| **`IsFavorite`** | `BIT` | **UI State.** `1` = filled gold star, `0` = outline star. Filter used when "Favorites" is selected in dropdown. |
+| **`IsEasy`** | `BIT` | **UI State.** `1` = gold disc with a tick (Known), `0` = outline ring with a tick. Filter used when "Known" is selected in dropdown. |
 | **`LastViewedByUser`** | `DATETIME` | **Recency.** When this profile last saw the fact. The analytics API can sort facts by it. |
 | **`KnownSince`** | `DATETIME` | **Learning Velocity.** Timestamp of when the fact was first marked as "Known". Set only once via `COALESCE(KnownSince, dbo.LondonNow())` when toggling to known. `/api/progress` uses it for the median number of days from adding a fact to knowing it. |
 

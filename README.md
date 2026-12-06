@@ -298,6 +298,20 @@ background the widget uses.
 
 The desktop widget is dark, since it floats above other windows.
 
+The widget's icons are drawn for FactDari, as SVG in
+`Resources/application_icons/svg/`: one colour each, on the 20 by 20 grid the
+widget shows them at. After changing an icon, or the palette, regenerate the
+PNGs the widget loads:
+
+```bash
+python scripts/build_icons.py
+```
+
+It paints each icon from the dark palette (gold for a favourite or known fact)
+and needs Python 3.14 or later, whose Tk can read SVG. The PNGs are committed,
+so the widget itself runs on any Python. `tests/test_build_icons.py` fails if a
+PNG drifts from its SVG.
+
 The UI/UX guidance skill used to design the system is **not tracked in git**
 (`.claude/` is gitignored). To reinstall it:
 
