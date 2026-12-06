@@ -1,6 +1,6 @@
 {
   "schemaVersion": 2,
-  "generatedAt": "2026-12-05T17:10:06+00:00",
+  "generatedAt": "2026-12-06T07:35:08+00:00",
   "title": "Design System: FactDari analytics",
   "extensions": {
     "colorMeta": {
@@ -1429,7 +1429,7 @@
       "**Do** draw headline figures as figure tiles: a soft ground, a 2px edge, square corners, a sentence-case label, and a meter at the foot only when the figure is a share.",
       "**Do** let a row of figure tiles choose its columns by its count, so one tile never sits alone.",
       "**Do** order element tiles by fact count, largest first, and keep the key beneath them.",
-      "**Do** make a chart drawn as tiles one `listbox` (`ui/listbox.js`) with a keyboard readout identical to its hover readout.",
+      "**Do** make a chart drawn as tiles one `listbox` (`static/js/ui/listbox.js`) with a keyboard readout identical to its hover readout.",
       "**Do** put new motion under `prefers-reduced-motion: no-preference`, end it in the final state, and play opening moments only the first time a page opens in a tab.",
       "**Do** give every chart a \"Show as table\" twin.",
       "**Do** build accessible names from visible text plus `.visually-hidden` words on anything that has visible text.",
