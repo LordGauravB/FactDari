@@ -1,7 +1,9 @@
 /* FactDari analytics: components. One colour, one meaning:
-   each category wears its own poster colour, filled to the share known;
-   navy = structure and what happened, dashed = never seen or not yet,
-   yellow = next, a gold star = a sticker earned, violet = AI. */
+   each category wears its own poster colour, filled to the share known,
+   and wherever a chart is split by category; navy = structure and what
+   happened, warm coral = when and how long you reviewed (Activity),
+   dashed = never seen or not yet, yellow = next, a gold star = a sticker
+   earned or your best run, violet = AI. */
 
 /* ---- Status ---------------------------------------------------------------- */
 
@@ -489,28 +491,12 @@ a.tile:focus-visible {
   font-weight: 700;
 }
 
-/* ---- Column charts and the history strip ------------------------------- */
+/* ---- Step line axis: frame, gridlines, ticks, readout ---------------------- */
 
 .cc {
   position: relative;
   padding-inline-start: 2.25rem;
   padding-block-start: var(--space-5);
-  container-type: inline-size;
-}
-
-/* On a narrow chart the month labels between the two end dates collide;
-   the end dates stay, and every day is still in the readout and table. */
-@container (width < 36rem) {
-  .cc-tick:not(.is-start, .is-end, .is-center) {
-    visibility: hidden;
-  }
-
-  /* Thirteen month names cannot share a phone's width at a readable size,
-     so a dense row shows every other one. The readout and the table still
-     name every month. */
-  .cc-ticks.is-dense .cc-tick.is-center:nth-child(even) {
-    visibility: hidden;
-  }
 }
 
 .cc:focus-visible {
@@ -548,48 +534,7 @@ a.tile:focus-visible {
   white-space: nowrap;
 }
 
-.cc-plot {
-  position: absolute;
-  inset: 0;
-  display: grid;
-}
-
-.cc-band {
-  position: relative;
-  display: flex;
-  align-items: flex-end;
-  justify-content: center;
-  min-inline-size: 0;
-}
-
-.cc-bar {
-  inline-size: 70%;
-  max-inline-size: 24px;
-  min-block-size: 2px;
-  block-size: calc(var(--v) * 100%);
-  background: var(--mark);
-}
-
-.cc-plot.is-dense .cc-bar {
-  inline-size: calc(100% - 1px);
-  min-inline-size: 1px;
-}
-
-.tone-ai .cc-bar { background: var(--ai); }
-.tone-known .cc-bar { background: var(--known); }
-
-.cc-band.is-active::before {
-  content: "";
-  position: absolute;
-  inset-block: 0;
-  inset-inline-start: 50%;
-  border-inline-start: 1px solid var(--text-muted);
-}
-
-.cc-band.is-active .cc-bar {
-  background: var(--text);
-}
-
+/* The readout over a chart: the step line's, and the heat map's. */
 .cc-tooltip {
   position: absolute;
   inset-block-start: 0;
@@ -609,15 +554,11 @@ a.tile:focus-visible {
   font-weight: 700;
 }
 
-.cc-ticks,
-.cc-spans {
+.cc-ticks {
   display: grid;
+  margin-block-start: 0.35rem;
   font-size: var(--step--2);
   color: var(--text-muted);
-}
-
-.cc-ticks {
-  margin-block-start: 0.35rem;
 }
 
 .cc-tick {
@@ -635,39 +576,10 @@ a.tile:focus-visible {
   translate: 0 0;
 }
 
-.cc-spans {
-  margin-block-start: var(--space-2);
-  block-size: 1.6rem;
-}
-
-.cc-span {
-  grid-row: 1;
-  position: relative;
-  padding-block-start: 0.55rem;
-  border: 1px solid var(--text);
-  border-block-end: 0;
-  block-size: 0.4rem;
-  min-inline-size: 1px;
-  overflow: visible;
-}
-
-.cc-span span {
-  position: absolute;
-  inset-block-start: 0.55rem;
-  inset-inline-start: 0;
-  white-space: nowrap;
-  color: var(--text);
-  font-weight: 600;
-}
-
-.cc-span.is-quiet {
-  border-style: dashed;
-  border-color: var(--gap);
-}
-
-.cc-span.is-quiet span {
-  inset-inline: auto 0;
-  color: var(--text-muted);
+/* A label that would touch its neighbour gives way (charts/axis.js); the
+   readout and the table still name every day. */
+.cc-tick.is-crowded {
+  visibility: hidden;
 }
 
 /* ---- Hover card ------------------------------------------------------------ */
@@ -817,9 +729,72 @@ a.tile:focus-visible {
   }
 }
 
-.ai-line {
-  font-size: var(--step-1);
-  max-width: 60ch;
+/* A tagged feed (Overview's recent activity, Collection's changes) names
+   each event's kind in a tag of its colour: a view in Activity coral, a
+   question in AI violet, an unlock with its gold star, adds and edits in
+   navy, a deletion in red. Navy ink on every ground. The plain feed above
+   is the sticker list on Achievements, which stays as it was. These rules
+   come before .change-list's, which set that list's own columns. */
+.is-tagged .feed-item {
+  grid-template-columns: 4.25rem 8.25rem minmax(0, 1fr) minmax(0, 11.5rem);
+  gap: var(--space-3);
+  padding-block: 0.4rem;
+  align-items: center;
+}
+
+.is-tagged .feed-item .feed-type {
+  --tag-ground: var(--surface-sunken);
+  --tag-edge: var(--text);
+  justify-self: start;
+  display: inline-flex;
+  align-items: center;
+  gap: 0.3rem;
+  padding: 0.05rem 0.45rem;
+  background: var(--tag-ground);
+  border: 1.5px solid var(--tag-edge);
+  color: var(--text);
+  font-size: var(--step--2);
+  font-weight: 700;
+  white-space: nowrap;
+}
+
+.is-tagged .feed-type .glyph-star {
+  margin: 0;
+}
+
+.is-tagged .feed-type.is-view { --tag-ground: var(--activity-soft); --tag-edge: var(--activity); }
+.is-tagged .feed-type.is-question { --tag-ground: var(--ai-soft); --tag-edge: var(--ai); }
+.is-tagged .feed-type.is-achievement { --tag-ground: var(--surface); --tag-edge: var(--sticker-edge); }
+.is-tagged .feed-type.is-delete { --tag-ground: var(--danger-soft); --tag-edge: var(--danger); }
+
+/* The category: its element's symbol in its own colour, then its name. */
+.is-tagged .feed-detail {
+  display: flex;
+  align-items: center;
+  gap: 0.45rem;
+  min-inline-size: 0;
+  text-align: start;
+}
+
+/* Every symbol takes the same width, so the names after them line up. */
+.feed-detail .card-symbol {
+  flex: none;
+  inline-size: 2rem;
+  padding: 0;
+  font-size: var(--step--2);
+}
+
+.feed-category {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+@media (max-width: 48rem) {
+  .is-tagged .feed-item {
+    grid-template-columns: 4.25rem minmax(0, 1fr);
+    gap: 0.3rem var(--space-3);
+  }
 }
 
 /* ---- Data tables ------------------------------------------------------------ */
@@ -881,8 +856,11 @@ a.tile:focus-visible {
   cursor: pointer;
 }
 
+/* A figures column keeps its arrow on the left, so the heading ends on the
+   same edge as the figures under it. */
 .num > .sort-button {
-  justify-content: flex-end;
+  flex-direction: row-reverse;
+  justify-content: flex-start;
 }
 
 .sort-button:hover {
@@ -920,55 +898,6 @@ th[aria-sort="ascending"] .sort-icon {
   max-inline-size: 44rem;
 }
 
-/* ---- Column chart extras ------------------------------------------------- */
-
-.cc-tick.is-center {
-  justify-self: center;
-  translate: 0 0;
-  text-align: center;
-  white-space: normal;
-  line-height: 1.2;
-  padding-inline: 1px;
-}
-
-.cc-plot:not(.is-dense) .cc-bar {
-  max-inline-size: 56px;
-}
-
-.cc-value {
-  position: absolute;
-  inset-block-end: calc(var(--v) * 100% + 0.25rem);
-  inset-inline: 0;
-  text-align: center;
-  font-size: var(--step--2);
-  font-weight: 600;
-  color: var(--text);
-  font-variant-numeric: tabular-nums;
-  white-space: nowrap;
-}
-
-/* ---- Page status sentences ------------------------------------------------
-   Each page opens like Overview: a sentence with its figures inline, never a
-   row of big-number tiles. */
-
-.page-status {
-  margin-block: var(--space-3) var(--space-2);
-  max-width: 54ch; /* about 78 characters of this face at this size */
-  font-size: var(--step-1);
-  line-height: 1.5;
-  color: var(--text-muted);
-}
-
-.page-status strong {
-  color: var(--text);
-  font-weight: 700;
-}
-
-.section > .page-status {
-  margin-block-start: 0;
-  font-size: var(--step-0);
-}
-
 .limited-toggle {
   margin-block-start: var(--space-3);
 }
@@ -988,7 +917,7 @@ th[aria-sort="ascending"] .sort-icon {
 
 .bar-list {
   display: grid;
-  grid-template-columns: minmax(8rem, max-content) minmax(8rem, 1fr) auto;
+  grid-template-columns: minmax(8rem, max-content) minmax(5rem, 1fr) auto;
   gap: var(--space-2) var(--space-4);
   align-items: center;
   font-size: var(--step--1);
@@ -1003,10 +932,18 @@ th[aria-sort="ascending"] .sort-icon {
 }
 
 .bar-label {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+  min-inline-size: 0;
   max-inline-size: 28rem;
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
+}
+
+/* A name is never cut short: where the column is narrow it takes two lines. */
+.bar-name {
+  min-inline-size: 0;
+  overflow-wrap: break-word;
+  text-wrap: balance;
 }
 
 .bar-track {
@@ -1024,6 +961,65 @@ th[aria-sort="ascending"] .sort-icon {
 
 .tone-ai .bar-fill { background: var(--ai); }
 .tone-known .bar-fill { background: var(--known); }
+.tone-activity .bar-fill { background: var(--activity); }
+
+/* A category's row wears its poster colour: the bar in its strong shade on
+   a track of its soft one, and its symbol as a chip. */
+.bar-row[data-hue] .bar-track {
+  block-size: 1rem;
+  background: var(--hue-soft);
+}
+
+.bar-row[data-hue] .bar-fill {
+  background: var(--hue);
+}
+
+.bar-row[data-hue] .card-symbol {
+  flex: none;
+  background: var(--hue-soft);
+  color: var(--text);
+  border: 1.5px solid var(--hue);
+}
+
+/* One ranked list in two halves on a wide sheet, down the first half and
+   then the second, on one shared scale. The halves share one grid, and only
+   the bars stretch, equally: a value draws the same length in either half
+   whatever the names beside it. Narrower, the halves stack in the same
+   columns and read as one list. */
+.bar-columns {
+  display: grid;
+  grid-template-columns: max-content minmax(5rem, 1fr) max-content;
+  gap: var(--space-2) var(--space-4);
+  align-items: start;
+  max-inline-size: 60rem;
+}
+
+.bar-columns > .bar-list {
+  grid-column: 1 / -1;
+  grid-template-columns: subgrid;
+  max-inline-size: none;
+}
+
+/* Two halves side by side; the empty middle column and the gaps either side
+   of it make the space between them. */
+@media (min-width: 64rem) {
+  .bar-columns:has(> .bar-list + .bar-list) {
+    grid-template-columns:
+      max-content minmax(5rem, 1fr) max-content
+      var(--space-4)
+      max-content minmax(5rem, 1fr) max-content;
+    max-inline-size: none;
+  }
+
+  .bar-columns > .bar-list:not(:only-child) {
+    grid-row: 1;
+    grid-column: span 3;
+  }
+
+  .bar-columns > .bar-list + .bar-list {
+    grid-column: 5 / span 3;
+  }
+}
 
 .bar-value {
   font-weight: 600;
@@ -1037,8 +1033,12 @@ th[aria-sort="ascending"] .sort-icon {
 }
 
 @media (max-width: 40rem) {
-  .bar-list {
+  .bar-list,
+  .bar-columns {
     grid-template-columns: minmax(0, 1fr) auto;
+  }
+
+  .bar-list {
     row-gap: var(--space-1);
   }
 
@@ -1054,10 +1054,13 @@ th[aria-sort="ascending"] .sort-icon {
   }
 }
 
-/* ---- Heatmap ---------------------------------------------------------------- */
+/* ---- Heatmap ----------------------------------------------------------------
+   The whole sheet's width: the parts of the day along the top, the warm
+   ramp in the cells, each weekday's total on the right and each hour's
+   total underneath. */
 
 .hm {
-  max-inline-size: 60rem;
+  container: heatmap / inline-size;
 }
 
 .hm:focus-visible {
@@ -1070,10 +1073,34 @@ th[aria-sort="ascending"] .sort-icon {
 
 .hm-grid {
   display: grid;
-  grid-template-columns: 2.5rem repeat(24, minmax(0, 1fr));
-  gap: 2px;
+  grid-template-columns: 2.75rem repeat(24, minmax(0, 1fr)) minmax(6rem, 9rem);
+  gap: 3px;
   font-size: var(--step--2);
   color: var(--text-muted);
+}
+
+.hm-part {
+  display: flex;
+  align-items: center;
+  gap: 0.35rem;
+  margin-block-end: 0.3rem;
+  padding: 0.2rem 0.4rem;
+  border-block-end: 2px solid var(--activity);
+  color: var(--text);
+  font-weight: 700;
+  white-space: nowrap;
+  overflow: hidden;
+}
+
+.hm-part .glyph {
+  stroke: var(--activity);
+  flex: none;
+}
+
+.hm-part-total {
+  margin-inline-start: auto;
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
 }
 
 .hm-hour {
@@ -1084,17 +1111,75 @@ th[aria-sort="ascending"] .sort-icon {
 
 .hm-day {
   align-self: center;
+  font-weight: 600;
+  color: var(--text);
+}
+
+.hm-hours-head {
+  align-self: start;
+  font-weight: 400;
+  color: var(--text-muted);
+  line-height: 1.2;
+}
+
+.hm-total-head {
+  align-self: end;
+  padding-inline-start: 0.5rem;
+  padding-block-end: 0.2rem;
 }
 
 .hm-cell {
-  aspect-ratio: 1.4;
+  aspect-ratio: 1.35;
   min-block-size: 0.9rem;
   background: var(--hm-fill);
+}
+
+/* A hair more room before each new part of the day. */
+.hm-cell.is-part-start {
+  margin-inline-start: 2px;
 }
 
 .hm-cell.is-active {
   outline: 2px solid var(--text);
   outline-offset: 1px;
+}
+
+/* The margins: each weekday's total as a bar with its figure, and each
+   hour's as a small column under it. */
+.hm-total {
+  display: flex;
+  align-items: center;
+  gap: 0.4rem;
+  padding-inline-start: 0.5rem;
+}
+
+.hm-total-bar {
+  flex: none;
+  inline-size: calc(var(--v) * 4.5rem);
+  min-inline-size: 2px;
+  block-size: 0.6rem;
+  background: var(--activity);
+}
+
+.hm-total-n {
+  color: var(--text);
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+}
+
+.hm-col {
+  display: flex;
+  align-items: flex-start;
+  block-size: 2.25rem;
+  margin-block-start: 0.2rem;
+  border-block-start: 1px solid var(--axis);
+}
+
+.hm-col-bar {
+  inline-size: 100%;
+  block-size: calc(var(--v) * 100%);
+  min-block-size: 1px;
+  background: var(--activity);
 }
 
 .heat-1 { --hm-fill: var(--heat-1); }
@@ -1114,9 +1199,69 @@ th[aria-sort="ascending"] .sort-icon {
   align-items: center;
   gap: var(--space-1);
   margin-block-start: var(--space-3);
-  margin-inline-start: calc(2.5rem + 2px);
+  margin-inline-start: calc(2.75rem + 3px);
   font-size: var(--step--2);
   color: var(--text-muted);
+}
+
+/* A narrower chart: six hours are too narrow for a part's mark, name and
+   total on one line, so the name goes under the other two, and nothing is
+   cut short. */
+@container heatmap (width < 48rem) {
+  .hm-part {
+    display: grid;
+    grid-template-columns: auto auto;
+    justify-content: center;
+    align-items: center;
+    gap: 0.1rem 0.3rem;
+    padding: 0.15rem 0;
+    overflow: visible;
+  }
+
+  /* Scaled to the chart, so the longest name, "Afternoon", still fits its
+     six hours on the narrowest phone. */
+  .hm-part-name {
+    grid-row: 2;
+    grid-column: 1 / -1;
+    justify-self: center;
+    font-size: clamp(0.5625rem, 3.4cqi, 0.6875rem);
+    font-weight: 600;
+  }
+
+  .hm-part-total {
+    margin-inline-start: 0;
+  }
+}
+
+/* A phone: the hour labels thin out to each part's first hour, and the
+   day's totals take only the room their widest figure needs. Every number
+   is also in the readout and the table. */
+@container heatmap (width < 40rem) {
+  .hm-grid {
+    grid-template-columns: 1.75rem repeat(24, minmax(0, 1fr)) auto;
+    gap: 2px;
+  }
+
+  .hm-hour:not(.is-major) {
+    visibility: hidden;
+  }
+
+  .hm-total,
+  .hm-total-head {
+    padding-inline-start: 0.25rem;
+  }
+
+  .hm-total {
+    gap: 0.3rem;
+  }
+
+  .hm-total-bar {
+    inline-size: calc(var(--v) * 1.25rem);
+  }
+
+  .hm-legend {
+    margin-inline-start: calc(1.75rem + 2px);
+  }
 }
 
 .hm-swatch {
@@ -1177,6 +1322,18 @@ th[aria-sort="ascending"] .sort-icon {
 }
 
 /* ---- Wall chart -------------------------------------------------------------- */
+
+/* The wall's heading carries two controls, the favourites switch and its
+   table. Its summary gives way to them, so all three keep one line, and
+   the buttons hang from the heading's top rather than ride its baseline,
+   which would push the wall down; the wall starts where it always has. */
+.wall-section .section-head .summary {
+  flex: 1 1 24rem;
+}
+
+.wall-section .section-head .head-actions {
+  align-self: flex-start;
+}
 
 .wall-legend,
 .ach-legend {
@@ -1662,11 +1819,979 @@ th[aria-sort="ascending"] .sort-icon {
   gap: var(--space-5) var(--space-7);
 }
 
-/* Overview keeps the history strip's brackets above a 900px fold. */
-.view-overview > .section {
+.view-overview > .section,
+.overview-lower > .section {
   padding-block-start: var(--space-5);
 }
 
-.view-overview .cc {
-  padding-block-start: var(--space-3);
+/* The feed and the AI figures side by side, the figures in the level
+   panel's column, so the sheet's two columns run top to bottom. */
+.overview-lower {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(16rem, 20rem);
+  gap: 0 var(--space-7);
+  align-items: start;
+  margin-block-start: var(--space-6);
+  border-block-start: 1px solid var(--border);
+}
+
+.overview-lower > .section {
+  min-inline-size: 0;
+  margin-block-start: 0;
+  border-block-start: 0;
+}
+
+@media (max-width: 68rem) {
+  .overview-lower {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .overview-lower > .section + .section {
+    margin-block-start: var(--space-6);
+    border-block-start: 1px solid var(--border);
+  }
+}
+
+/* ---- Figure tiles ------------------------------------------------------------
+   A page's headline numbers, drawn as elements: a poster-colour ground, a
+   strong border, square corners, and where the figure is a share, a meter on
+   its own line at the foot, filled exactly to it. A fill rising through the
+   tile would run through the words; the meter never does. The figure stands
+   where a tile's symbol would. Navy ink throughout. */
+
+/* The frame is what the list measures: the list picks its columns by its
+   tile count against the frame's width (below), and the figures size to it. */
+.figures-frame {
+  container: figures-l / inline-size;
+}
+
+.figures-frame.size-s {
+  container-name: figures-s;
+}
+
+/* The list is one grid, and each tile takes three of its rows as a
+   subgrid: the label, the figure, and the tile's foot. The tiles in a row
+   share those rows, so a label that wraps, or a glyph taller than a line,
+   moves every figure in the row down together, and the figures and their
+   units line up. The foot is each tile's own: the unit, then the small
+   print settling at the bottom, above the meter where there is one. */
+.figures {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 14rem), 1fr));
+  column-gap: 0.5rem;
+  /* The rows are the tiles' own, so the space between two rows of tiles is
+     each tile's margin; the list takes the last row's back. */
+  margin-block-end: -0.5rem;
+}
+
+.page-title + .figures-frame {
+  margin-block: var(--space-5) var(--space-1);
+}
+
+.figure {
+  --fig-soft: var(--activity-soft);
+  --fig-edge: var(--activity);
+  display: grid;
+  grid-row: span 3;
+  grid-template-columns: minmax(0, 1fr) auto;
+  grid-template-rows: subgrid;
+  margin-block-end: 0.5rem;
+  padding: 0.55rem 0.75rem 0.65rem;
+  background: var(--fig-soft);
+  border: 2px solid var(--fig-edge);
+  color: var(--text);
+}
+
+/* The foot stretches to the row's tallest, and its middle row takes the
+   slack, so the small print and the meter settle at the bottom. */
+.figure-foot {
+  grid-row: 3;
+  grid-column: 1 / -1;
+  display: grid;
+  grid-template-rows: auto 1fr auto;
+}
+
+/* The share, exactly: a white glass in the tile's edge colour, filled from
+   the left. The words beside it carry the same figure. */
+.figure-meter {
+  grid-row: 3;
+  display: block;
+  block-size: 0.6rem;
+  margin-block-start: 0.6rem;
+  background: var(--surface);
+  border: 1px solid var(--fig-edge);
+}
+
+.figure-meter-fill {
+  display: block;
+  inline-size: calc(var(--share, 0) * 100%);
+  block-size: 100%;
+  background: var(--fig-edge);
+  transform-origin: 0 50%;
+}
+
+.figure.tone-next { --fig-soft: var(--next-soft); --fig-edge: var(--next); }
+.figure.tone-ai { --fig-soft: var(--ai-soft); --fig-edge: var(--ai); }
+.figure.tone-known { --fig-soft: var(--known-1); --fig-edge: var(--known); }
+
+.figure-label {
+  grid-row: 1;
+  grid-column: 1;
+  font-size: var(--step--1);
+  font-weight: 700;
+  overflow-wrap: anywhere;
+}
+
+.figure-glyph {
+  grid-row: 1;
+  grid-column: 2;
+  line-height: 0;
+}
+
+.figure-glyph .glyph-gap {
+  stroke: var(--text);
+}
+
+/* The figure is the tile's symbol: big, heavy, proportional figures. */
+.figure-value {
+  grid-row: 2;
+  grid-column: 1 / -1;
+  padding-block: 0.45rem 0.25rem;
+  font-size: clamp(2.5rem, 5cqi, 3.5rem);
+  font-weight: 800;
+  letter-spacing: -0.035em;
+  line-height: 1;
+  font-variant-numeric: proportional-nums;
+  white-space: nowrap;
+}
+
+.figure-unit {
+  grid-row: 1;
+  font-size: var(--step--1);
+  font-weight: 600;
+  line-height: 1.3;
+}
+
+.figure-note {
+  grid-row: 2;
+  align-self: end;
+  margin-block-start: 0.35rem;
+  font-size: var(--step--2);
+  line-height: 1.35;
+}
+
+.figures.size-s {
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 9rem), 1fr));
+}
+
+.figures.size-s .figure {
+  padding: 0.45rem 0.6rem 0.5rem;
+}
+
+.figures.size-s .figure-value {
+  font-size: clamp(1.5rem, 3.4cqi, 2.1rem);
+}
+
+.figures.size-s .figure-meter {
+  block-size: 0.5rem;
+  margin-block-start: 0.45rem;
+}
+
+/* No row ends with one tile alone. Four go four across or two by two, on a
+   phone too, where the tiles take the small tile's type rather than stack
+   into a tower; three go in a row or one above another. Each width is the
+   count times the least tile width (14rem, or 9rem small) plus the gaps. */
+.figures.count-4 {
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+}
+
+.figures.count-3 {
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+}
+
+@container figures-l (width < 57.5rem) {
+  .figures.count-4 {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+
+@container figures-l (width < 43rem) {
+  .figures.count-3 {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
+
+@container figures-l (width < 28.5rem) {
+  .figures.count-4 .figure {
+    padding: 0.45rem 0.6rem 0.5rem;
+  }
+
+  .figures.count-4 .figure-value {
+    font-size: clamp(1.5rem, 8.5cqi, 2rem);
+  }
+
+  .figures.count-4 .figure-meter {
+    block-size: 0.5rem;
+    margin-block-start: 0.45rem;
+  }
+}
+
+@container figures-s (width < 37.5rem) {
+  .figures.count-4 {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+
+@container figures-s (width < 28rem) {
+  .figures.count-3 {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
+
+@container figures-s (width < 18.5rem) {
+  .figures.count-4 {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
+
+/* Things fill up: when a page opens, each figure tile's meter fills to its
+   share, the way the element tiles fill. */
+@media (prefers-reduced-motion: no-preference) {
+  .is-opening .figure-meter-fill {
+    animation: meter-grow 0.8s var(--ease-out) both;
+    animation-delay: calc(0.15s + var(--i, 0) * 60ms);
+  }
+}
+
+/* ---- The review calendar -----------------------------------------------------
+   A wall calendar, a page per month. A reviewed day is filled in its main
+   category's poster colour; a quiet day is a blank square; the quiet
+   stretch still going is dashed; today waits in yellow; the best run is
+   framed in gold with a gold-star sticker on its last day. */
+
+.cal {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(9.5rem, 1fr));
+  gap: var(--space-5) var(--space-5);
+  padding: var(--space-2);
+  margin: calc(var(--space-2) * -1);
+}
+
+.cal:focus-visible {
+  outline-offset: 2px;
+}
+
+.cal-month {
+  min-inline-size: 0;
+}
+
+.cal-head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 0 var(--space-2);
+  font-size: var(--step--1);
+  line-height: 1.3;
+}
+
+.cal-name {
+  font-weight: 800;
+  white-space: nowrap;
+}
+
+.cal-year {
+  font-weight: 500;
+  color: var(--text-muted);
+}
+
+.cal-views {
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
+}
+
+/* How the month compares with your busiest, in the Activity colour. A past
+   month with no reviews has an empty meter, outlined; in the quiet stretch
+   still going the outline is dashed, like its days. */
+.cal-meter {
+  display: block;
+  block-size: 0.3rem;
+  margin-block: 0.3rem 0.5rem;
+  background: var(--activity-soft);
+}
+
+.cal-meter-fill {
+  display: block;
+  inline-size: calc(var(--v) * 100%);
+  block-size: 100%;
+  background: var(--activity);
+}
+
+.cal-month.is-empty .cal-meter {
+  background: none;
+  border: 1px solid var(--border);
+}
+
+.cal-month.is-ongoing .cal-meter {
+  border: 1px dashed var(--gap);
+}
+
+.cal-month.is-empty .cal-meter-fill {
+  display: none;
+}
+
+.cal-days {
+  display: grid;
+  grid-template-columns: repeat(7, minmax(0, 1fr));
+  gap: 3px;
+}
+
+.cal-dow {
+  font-size: var(--step--2);
+  line-height: 1.1;
+  text-align: center;
+  color: var(--text-muted);
+  padding-block-end: 0.1rem;
+}
+
+.cal-day {
+  position: relative;
+  aspect-ratio: 1;
+  background: var(--surface-sunken);
+}
+
+/* Before the first review, after today: the calendar page's empty slots,
+   drawn faintly so the days that count stand forward. */
+.cal-day.is-out {
+  background: none;
+  border: 1px solid var(--surface-sunken);
+}
+
+.cal-day.is-reviewed {
+  background: var(--hue, var(--mark));
+}
+
+.cal-day.is-ongoing {
+  background: none;
+  border: 1px dashed var(--gap);
+}
+
+/* Today, ringed in navy; yellow until it has its review. */
+.cal-day.is-today {
+  background: var(--next-soft);
+  box-shadow: inset 0 0 0 2px var(--text);
+}
+
+.cal-day.is-today.is-reviewed {
+  background: var(--hue, var(--mark));
+}
+
+/* The best run, framed in gold: neighbouring frames meet across the gap,
+   so the run reads as one shape even where it turns a week. */
+.cal-day.is-best {
+  outline: 2px solid var(--sticker-edge);
+  outline-offset: 0;
+}
+
+.cal-star {
+  position: absolute;
+  inset-block-start: -55%;
+  inset-inline-end: -55%;
+  z-index: 2;
+  rotate: var(--tilt, 0deg);
+  line-height: 0;
+  pointer-events: none;
+  filter: drop-shadow(0 1px 1px color-mix(in srgb, var(--text) 35%, transparent));
+}
+
+.cal [role="option"]:hover,
+.cal .cal-day.is-active {
+  z-index: 1;
+  outline: 2px solid var(--text);
+  outline-offset: 1px;
+}
+
+.cal:not(:focus-visible) .cal-day.is-active:not(:hover) {
+  outline: 0;
+  z-index: auto;
+}
+
+.cal:not(:focus-visible) .cal-day.is-best.is-active:not(:hover) {
+  outline: 2px solid var(--sticker-edge);
+  outline-offset: 0;
+}
+
+/* A phone holds three pages a row, not one: a year stays a few screens
+   long, and the squares stay big enough to tell apart. */
+@media (max-width: 40rem) {
+  .cal:not(.is-compact) {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    gap: var(--space-4) var(--space-3);
+  }
+
+  .cal:not(.is-compact) .cal-days {
+    gap: 2px;
+  }
+
+  .cal:not(.is-compact) .cal-head {
+    font-size: var(--step--2);
+  }
+}
+
+/* Overview's calendar: the same pages, small, in one row on a wide sheet. */
+.cal.is-compact {
+  grid-template-columns: repeat(auto-fit, minmax(4.25rem, 1fr));
+  gap: var(--space-4) var(--space-3);
+}
+
+/* Each small page names its month on one line and its total on the next,
+   the line kept even when empty, so every page's days start level. */
+.cal.is-compact .cal-head {
+  display: grid;
+  justify-content: start;
+  margin-block-end: 0.3rem;
+  font-size: var(--step--2);
+}
+
+.cal.is-compact .cal-views {
+  min-block-size: 1.3em;
+}
+
+.cal.is-compact .cal-days {
+  gap: 2px;
+}
+
+.cal.is-compact .cal-day.is-best {
+  outline-width: 1.5px;
+}
+
+.cal-key {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-2) var(--space-5);
+  margin-block-end: var(--space-4);
+  font-size: var(--step--1);
+  color: var(--text-muted);
+}
+
+.cal-key li {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-2);
+}
+
+.cal-key .cal-day {
+  flex: none;
+  inline-size: 0.95rem;
+}
+
+.cal-key .cal-day.is-today {
+  box-shadow: inset 0 0 0 1.5px var(--text);
+}
+
+.cal-key-best {
+  color: var(--text);
+  font-weight: 600;
+}
+
+/* The colour key: which categories led which days. */
+.cal-cats {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-2) var(--space-4);
+  margin-block-start: var(--space-5);
+  font-size: var(--step--1);
+}
+
+.cal-cats-title {
+  font-weight: 700;
+}
+
+.cal-cats-list {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-2);
+}
+
+.cal-cat {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.4rem;
+  padding: 0.15rem 0.5rem 0.15rem 0.25rem;
+  background: var(--hue-soft);
+  border: 1.5px solid var(--hue);
+}
+
+.cal-cat-swatch {
+  flex: none;
+  inline-size: 0.8rem;
+  aspect-ratio: 1;
+  background: var(--hue);
+}
+
+.cal-cat-symbol {
+  font-weight: 800;
+}
+
+.cal-cat-days {
+  font-variant-numeric: tabular-nums;
+}
+
+.cal-card-figure {
+  font-weight: 700;
+  margin-block-end: var(--space-2);
+}
+
+.cal-card-figure.is-quiet {
+  font-weight: 600;
+  color: var(--text-muted);
+  margin-block-end: 0;
+}
+
+.cal-card-cats {
+  display: grid;
+  gap: 0.3rem;
+  margin-block-start: var(--space-3);
+}
+
+.cal-card-cats li {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr) auto;
+  gap: var(--space-2);
+  align-items: center;
+}
+
+.cal-card-n {
+  font-variant-numeric: tabular-nums;
+  font-weight: 600;
+}
+
+.cal-card-best {
+  display: flex;
+  align-items: center;
+  gap: 0.35rem;
+  margin-block-start: var(--space-3);
+  font-weight: 600;
+}
+
+.card-title .chip-next {
+  margin-inline-start: auto;
+}
+
+/* ---- Beakers ------------------------------------------------------------------
+   A row of tiles, each filled from the bottom to its share of the fullest,
+   its figure printed inside. An empty one is an empty glass, outlined in a
+   hairline; only facts never seen are a dashed gap. */
+
+.beakers {
+  --b-soft: var(--activity-soft);
+  --b-mid: var(--activity-mid);
+  --b-edge: var(--activity);
+  display: grid;
+  grid-template-columns: repeat(var(--n), minmax(0, 1fr));
+  gap: 0.4rem;
+  /* The padding gives the focus ring room round the glasses; the matching
+     negative margin keeps the glasses on the column's edges, so the ring
+     reaches no further up than the heading's own margin. */
+  padding: var(--space-2);
+  margin: calc(var(--space-2) * -1);
+}
+
+/* A flag over one beaker needs headroom inside the row, not above it. */
+.beakers:has(.beaker-flag) {
+  padding-block-start: 2rem;
+}
+
+.beakers.tone-ai { --b-soft: var(--ai-soft); --b-mid: var(--ai-mid); --b-edge: var(--ai); }
+.beakers.tone-known { --b-soft: var(--known-1); --b-mid: var(--known-2); --b-edge: var(--known); }
+
+.beakers:focus-visible {
+  outline-offset: -2px;
+}
+
+.beaker {
+  position: relative;
+  display: grid;
+  gap: 0.35rem;
+  min-inline-size: 0;
+}
+
+.beaker-glass {
+  position: relative;
+  isolation: isolate;
+  display: flex;
+  justify-content: center;
+  block-size: 8.5rem;
+  padding-block-start: 0.35rem;
+  background: var(--b-soft);
+  border: 2px solid var(--b-edge);
+}
+
+.beaker-glass::before {
+  content: "";
+  position: absolute;
+  inset-inline: 0;
+  inset-block-end: 0;
+  z-index: -1;
+  block-size: calc(var(--v) * 100%);
+  background: var(--b-mid);
+}
+
+.beaker-value {
+  font-size: var(--step--1);
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+
+.beaker-label {
+  font-size: var(--step--2);
+  text-align: center;
+  color: var(--text-muted);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.beaker.is-empty .beaker-glass {
+  background: none;
+  border: 1px solid var(--border);
+}
+
+.beaker.is-empty .beaker-value {
+  font-weight: 500;
+  color: var(--text-muted);
+}
+
+/* Facts never seen: a gap, so dashed and never filled, though it holds a
+   count. A dashed level line marks how full it would be. */
+.beaker.is-gap .beaker-glass {
+  background: var(--surface);
+  border: 1.5px dashed var(--gap);
+}
+
+.beaker.is-gap .beaker-glass::before {
+  background: none;
+  border-block-start: 1.5px dashed var(--gap);
+}
+
+.beakers.is-lying .beaker.is-gap .beaker-glass::before {
+  border-block-start: 0;
+  border-inline-end: 1.5px dashed var(--gap);
+}
+
+.beaker-flag {
+  position: absolute;
+  inset-block-end: calc(100% + 0.4rem);
+  inset-inline-start: 50%;
+  translate: -50% 0;
+  z-index: 1;
+  padding: 0.05rem 0.45rem;
+  background: var(--text);
+  color: var(--surface);
+  font-size: var(--step--2);
+  font-weight: 700;
+  white-space: nowrap;
+}
+
+.beaker-flag::after {
+  content: "";
+  position: absolute;
+  inset-block-start: 100%;
+  inset-inline-start: 50%;
+  translate: -50% 0;
+  border: 0.3rem solid transparent;
+  border-block-start-color: var(--text);
+  border-block-end: 0;
+}
+
+.beaker.is-flagged {
+  position: relative;
+}
+
+.beakers [role="option"]:hover .beaker-glass,
+.beaker.is-active .beaker-glass {
+  outline: 2px solid var(--text);
+  outline-offset: 2px;
+}
+
+.beakers:not(:focus-visible) .beaker.is-active:not(:hover) .beaker-glass {
+  outline: 0;
+}
+
+/* Too narrow to stand (charts/beakers.js measures): the beakers lie down,
+   one bar a line, the label on the left and the fill running right. */
+.beakers.is-lying {
+  grid-template-columns: minmax(0, 1fr);
+  gap: 0.3rem;
+  padding-block-start: var(--space-2);
+  margin-block-start: calc(var(--space-2) * -1);
+}
+
+.beakers.is-lying .beaker {
+  grid-template-columns: 4.75rem minmax(0, 1fr);
+  align-items: center;
+  gap: 0.25rem var(--space-2);
+}
+
+.beakers.is-lying .beaker-label {
+  grid-row: 1;
+  grid-column: 1;
+  text-align: start;
+}
+
+.beakers.is-lying .beaker-glass {
+  grid-row: 1;
+  grid-column: 2;
+  align-items: center;
+  justify-content: flex-start;
+  block-size: 1.75rem;
+  padding: 0 0.5rem;
+}
+
+.beakers.is-lying .beaker-glass::before {
+  inset-block: 0;
+  inset-inline: 0 auto;
+  inline-size: calc(var(--v) * 100%);
+  block-size: auto;
+}
+
+.beakers.is-lying .beaker.is-flagged .beaker-label,
+.beakers.is-lying .beaker.is-flagged .beaker-glass {
+  grid-row: 2;
+}
+
+.beakers.is-lying .beaker-flag {
+  position: static;
+  grid-row: 1;
+  grid-column: 2;
+  justify-self: start;
+  translate: none;
+}
+
+.beakers.is-lying .beaker-flag::after {
+  display: none;
+}
+
+/* ---- Unit columns: one square per session ----------------------------------
+   Each column measures itself, and its squares shrink to fit it, so the
+   columns keep a clear gap between them at any width. */
+
+.units {
+  --unit-max: 1.4rem;
+  --unit-gap: 3px;
+  --unit-cols: 3;
+  display: grid;
+  grid-template-columns: repeat(var(--n), minmax(0, 1fr));
+  gap: var(--space-4);
+  align-items: end;
+  padding: var(--space-2);
+  margin: calc(var(--space-2) * -1);
+}
+
+.units:focus-visible {
+  outline-offset: -2px;
+}
+
+.units-bin {
+  container-type: inline-size;
+  display: grid;
+  justify-items: center;
+  align-content: end;
+  gap: 0.35rem;
+  min-inline-size: 0;
+}
+
+.units-stack {
+  --unit: min(var(--unit-max), (100cqi - (var(--unit-cols) - 1) * var(--unit-gap)) / var(--unit-cols));
+  display: flex;
+  flex-wrap: wrap-reverse;
+  justify-content: center;
+  align-content: flex-start;
+  gap: var(--unit-gap);
+  inline-size: calc(var(--unit-cols) * var(--unit) + (var(--unit-cols) - 1) * var(--unit-gap));
+  min-block-size: 1.4rem;
+  border-block-end: 1px solid var(--axis);
+  padding-block-end: 3px;
+}
+
+.unit {
+  flex: none;
+  inline-size: var(--unit, 1.4rem);
+  aspect-ratio: 1;
+  background: var(--activity);
+}
+
+.unit.is-hollow {
+  background: var(--activity-soft);
+  border: 2px solid var(--activity);
+}
+
+.units-count {
+  font-size: var(--step--1);
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
+}
+
+.units-label {
+  font-size: var(--step--2);
+  color: var(--text-muted);
+  text-align: center;
+  line-height: 1.2;
+}
+
+.units [role="option"]:hover,
+.units .unit.is-active {
+  outline: 2px solid var(--text);
+  outline-offset: 1px;
+}
+
+.units:not(:focus-visible) .unit.is-active:not(:hover) {
+  outline: 0;
+}
+
+.units-key {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-2) var(--space-5);
+  margin-block-end: var(--space-4);
+  font-size: var(--step--1);
+  color: var(--text-muted);
+}
+
+.units-key li {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-2);
+}
+
+.units-key .unit {
+  inline-size: 0.95rem;
+}
+
+.sessions-layout {
+  display: grid;
+  grid-template-columns: minmax(0, 1.7fr) minmax(18rem, 1fr);
+  gap: var(--space-5) var(--space-7);
+  align-items: end;
+}
+
+.sessions-layout .figures {
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+}
+
+@media (max-width: 60rem) {
+  .sessions-layout {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
+
+/* A phone's columns are narrow: smaller squares, two to a row. */
+@media (max-width: 40rem) {
+  .units {
+    --unit-max: 0.8rem;
+    --unit-gap: 2px;
+    --unit-cols: 2;
+    gap: var(--space-2);
+  }
+}
+
+/* ---- Facts closest to new questions -------------------------------------------
+   Each with its category's symbol, the reviews still to go in yellow (what
+   comes next), and a violet meter of the reviews done since its last set. */
+
+.due-list {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(min(100%, 28rem), 1fr));
+  gap: var(--space-4) var(--space-7);
+}
+
+.due-row {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr) auto;
+  grid-template-areas:
+    "symbol fact chip"
+    "meter meter meter";
+  gap: 0.35rem var(--space-2);
+  align-items: start;
+  font-size: var(--step--1);
+}
+
+/* One width for every chip, so the facts beside them start on one line. */
+.due-row .card-symbol,
+.due-no-symbol {
+  grid-area: symbol;
+  inline-size: 2rem;
+  padding: 0;
+  font-size: var(--step--2);
+}
+
+.due-fact {
+  grid-area: fact;
+  display: -webkit-box;
+  -webkit-line-clamp: 2;
+  -webkit-box-orient: vertical;
+  overflow: hidden;
+}
+
+.due-row .chip-next {
+  grid-area: chip;
+  white-space: nowrap;
+}
+
+.due-row .meter {
+  grid-area: meter;
+}
+
+.figures-frame + .sub-title {
+  margin-block-start: var(--space-6);
+}
+
+/* ---- Table twins with more than one table ------------------------------------ */
+
+.twin-stack {
+  display: grid;
+  gap: var(--space-6);
+}
+
+.twin-stack caption {
+  padding-block-end: var(--space-2);
+  text-align: start;
+  font-size: var(--step-0);
+  font-weight: 700;
+}
+
+/* ---- Two sections side by side ---------------------------------------------- */
+
+.section-pair {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 28rem), 1fr));
+  gap: 0 var(--space-7);
+  margin-block-start: var(--space-6);
+  border-block-start: 1px solid var(--border);
+}
+
+.section-pair > .section {
+  margin-block-start: 0;
+  border-block-start: 0;
+  min-inline-size: 0;
+}
+
+/* Both headings take one shape, title and switch on the first line and the
+   summary under them, so the two charts start level. */
+.section-pair .section-head {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+}
+
+.section-pair .section-head .summary {
+  grid-column: 1 / -1;
+  grid-row: 2;
+}
+
+.section-pair .section-head .head-actions {
+  grid-column: 2;
+  grid-row: 1;
+  align-self: center;
 }

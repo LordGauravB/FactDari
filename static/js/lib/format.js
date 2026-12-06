@@ -67,22 +67,22 @@ export function formatPercent(share) {
 }
 
 /**
- * US dollars, which is what the AI providers bill in. Two decimals from one
- * cent up; below that, two significant figures, so a fraction-of-a-cent call
- * never shows as US$0.00. Pass `decimals` for a fixed number of places, so
- * neighbouring values line up.
+ * US dollars, which is what the AI providers bill in, by one rule everywhere
+ * on the page: under a dollar, two significant figures with the trailing
+ * zero kept (US$0.12, US$0.077, US$0.0087, US$0.00050). Figures read side by
+ * side then keep the same precision, one cost reads the same wherever it
+ * appears, and a fraction of a cent never shows as US$0.00. From a dollar
+ * up, and for nothing at all, it is dollars and cents (US$12.50, US$0.00).
  */
-export function formatUSD(value, decimals = null) {
+export function formatUSD(value) {
   const n = toNumberOrNull(value);
   if (n === null) return DASH;
-  if (decimals !== null) {
-    // Fixed places, for values read side by side (a chart's labels).
-    return numberFormat({ style: 'currency', currency: 'USD', minimumFractionDigits: decimals, maximumFractionDigits: decimals }).format(n);
-  }
-  if (n === 0 || Math.abs(n) >= 0.01) {
+  // From 0.995 two significant figures would round to "1.0", which is not
+  // how money is written.
+  if (n === 0 || Math.abs(n) >= 0.995) {
     return numberFormat({ style: 'currency', currency: 'USD', minimumFractionDigits: 2, maximumFractionDigits: 2 }).format(n);
   }
-  return numberFormat({ style: 'currency', currency: 'USD', maximumSignificantDigits: 2 }).format(n);
+  return numberFormat({ style: 'currency', currency: 'USD', minimumSignificantDigits: 2, maximumSignificantDigits: 2 }).format(n);
 }
 
 /** Human-scale durations: '5.6 s', '45 s', '9 min 2 s', '24 min', '1 h 4 min'. */

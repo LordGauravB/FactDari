@@ -1,9 +1,11 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 
-import { fillDays, findRuns, findGaps, byMonth } from '../../static/js/lib/history.js';
 import {
-  assignSymbols, hueOf, knownShare, nearestGoals, stickerTilt, CATEGORY_HUES,
+  fillDays, findRuns, findGaps, byMonth, historyTotals, calendarModel, calendarStep,
+} from '../../static/js/lib/history.js';
+import {
+  assignSymbols, categoryLookup, hueOf, knownShare, nearestGoals, stickerTilt, CATEGORY_HUES,
 } from '../../static/js/lib/collection.js';
 import { countParts } from '../../static/js/ui/motion.js';
 
@@ -58,6 +60,98 @@ test('byMonth includes empty months', () => {
     { month: '2026-02', views: 0 },
     { month: '2026-03', views: 0 },
   ]);
+});
+
+// The real shape: first review 22-12-2025, best run 22-12-2025 to
+// 24-12-2025 here, last review 02-01-2026, today 05-01-2026.
+const HISTORY = {
+  firstDay: '2025-12-22',
+  lastDay: '2026-01-02',
+  today: '2026-01-05',
+  days: [
+    { date: '2025-12-22', views: 9, sessions: 2, seconds: 90, categories: [[4, 6], [12, 3]] },
+    { date: '2025-12-23', views: 5, sessions: 1, seconds: 40, categories: [[12, 5]] },
+    { date: '2025-12-24', views: 2, sessions: 1, seconds: 15, categories: [] },
+    { date: '2026-01-02', views: 4, sessions: 1, seconds: 30, categories: [[12, 4]] },
+  ],
+  streak: { current: 0, longest: 3, longestStart: '2025-12-22', longestEnd: '2025-12-24', lastReview: '2026-01-02' },
+};
+
+test('historyTotals counts review days across the whole span', () => {
+  assert.deepEqual(historyTotals(HISTORY), {
+    reviewDays: 4, span: 15, views: 20, sessions: 5, seconds: 175, perReviewDay: 5,
+  });
+  assert.deepEqual(historyTotals({ days: [] }), {
+    reviewDays: 0, span: 0, views: 0, sessions: 0, seconds: 0, perReviewDay: 0,
+  });
+});
+
+test('calendarModel lays out whole months, Monday first', () => {
+  const cal = calendarModel(HISTORY);
+  assert.deepEqual(cal.months.map((m) => m.key), ['2025-12', '2026-01']);
+  const [dec, jan] = cal.months;
+  assert.equal(dec.days.length, 31);
+  assert.equal(dec.lead, 0, '01-12-2025 was a Monday');
+  assert.equal(jan.lead, 3, '01-01-2026 was a Thursday');
+  assert.deepEqual([dec.views, dec.reviewDays, dec.sessions, dec.seconds], [16, 3, 4, 145]);
+  assert.deepEqual([jan.views, jan.reviewDays], [4, 1]);
+  assert.equal(cal.peak, 16);
+});
+
+test('calendarModel marks range, review days, the best run and the quiet stretch', () => {
+  const { months, best, quietSince } = calendarModel(HISTORY);
+  const day = (date) => months.flatMap((m) => m.days).find((d) => d.date === date);
+  assert.equal(day('2025-12-21').inRange, false, 'before the first review');
+  assert.equal(day('2026-01-06').inRange, false, 'after today');
+  assert.equal(day('2025-12-22').main, 4, 'the most viewed category of the day');
+  assert.equal(day('2025-12-24').reviewed, true);
+  assert.equal(day('2025-12-24').main, null, 'reviewed, but only facts since deleted');
+  assert.equal(day('2025-12-25').reviewed, false);
+  assert.equal(day('2025-12-25').ongoing, false, 'a quiet day between runs is not the ongoing stretch');
+  assert.deepEqual(best, { start: '2025-12-22', end: '2025-12-24', days: 3 });
+  assert.deepEqual([day('2025-12-23').bestDay, day('2025-12-24').bestEnd], [2, true]);
+  assert.equal(day('2025-12-25').best, false);
+  assert.equal(quietSince, '2026-01-03');
+  assert.deepEqual(['2026-01-02', '2026-01-03', '2026-01-05'].map((d) => day(d).ongoing), [false, true, true]);
+  assert.equal(day('2026-01-05').today, true);
+});
+
+test('calendarModel counts the days each category led', () => {
+  assert.deepEqual(calendarModel(HISTORY).mains, [[12, 2], [4, 1]]);
+});
+
+test('calendarModel: no best run under two days, no history, no calendar', () => {
+  const single = { ...HISTORY, streak: { longest: 1, longestStart: '2025-12-22', longestEnd: '2025-12-22' } };
+  assert.equal(calendarModel(single).best, null);
+  assert.deepEqual(calendarModel({ days: [] }).months, []);
+  assert.deepEqual(calendarModel(null).months, []);
+  const reviewedToday = { ...HISTORY, lastDay: '2026-01-05' };
+  assert.equal(calendarModel(reviewedToday).quietSince, null);
+});
+
+test('calendarStep moves by day, week and month inside the range', () => {
+  const [first, today] = ['2025-12-22', '2026-03-10'];
+  assert.equal(calendarStep('2025-12-31', 'day', 1, first, today), '2026-01-01');
+  assert.equal(calendarStep('2026-01-01', 'week', -1, first, today), '2025-12-25');
+  assert.equal(calendarStep('2026-01-31', 'month', 1, first, today), '2026-02-28', 'clamped to February');
+  assert.equal(calendarStep('2026-02-15', 'month', 1, first, today), '2026-03-10', 'clamped to today');
+  assert.equal(calendarStep('2026-01-10', 'month', -1, first, today), '2025-12-22', 'clamped to the first day');
+  // Nothing that way: the key keeps its native job (scrolling).
+  assert.equal(calendarStep('2025-12-22', 'day', -1, first, today), null);
+  assert.equal(calendarStep('2026-03-08', 'week', 1, first, today), null);
+  assert.equal(calendarStep('2025-12-22', 'month', -1, first, today), null);
+  assert.equal(calendarStep('2026-03-10', 'month', 1, first, today), null);
+});
+
+test('categoryLookup matches the tiles\' symbols and names a switched-off category', () => {
+  const lookup = categoryLookup(
+    [{ id: 12, category: 'Animals' }, { id: 3, category: 'History' }],
+    [{ id: 3, name: 'History' }, { id: 7, name: 'Hiking' }],
+  );
+  assert.deepEqual(lookup.get(3), { id: 3, category: 'History', symbol: 'Hi', hue: 3 });
+  assert.deepEqual(lookup.get(12), { id: 12, category: 'Animals', symbol: 'An', hue: 12 });
+  assert.deepEqual(lookup.get(7), { id: 7, category: 'Hiking', symbol: 'Hk', hue: 7 });
+  assert.equal(categoryLookup().size, 0);
 });
 
 test('symbols for today\'s 16 categories follow the fixed rule', () => {

@@ -87,6 +87,9 @@ def test_web_text_contrast_meets_aa(text, ground):
     ("text", "next"),
     ("text", "next_soft"),
     ("text", "ai_soft"),
+    ("text", "ai_mid"),
+    ("text", "activity_soft"),
+    ("text", "activity_mid"),
     ("danger", "danger_soft"),
     ("text_on_fill", "mark"),
     ("text_on_fill", "ai"),
@@ -104,12 +107,19 @@ def test_web_ramps_darken_step_by_step(ramp):
     assert lum == sorted(lum, reverse=True), f"{ramp} is not monotone: {lum}"
 
 
-@pytest.mark.parametrize("mark", ["mark", "known", "ai", "gap"])
+@pytest.mark.parametrize("mark", ["mark", "known", "ai", "gap", "activity"])
 def test_web_graphical_marks_clear_3_to_1(mark):
     """WCAG 1.4.11: marks that carry meaning need 3:1 against the chart
     surface."""
     ratio = bt.contrast_ratio(WEB[mark], WEB["surface"])
     assert ratio >= 3.0, f"web {mark} ({WEB[mark]}) on surface is {ratio:.2f}:1"
+
+
+def test_heat_ramp_top_step_stands_out_on_the_sheet():
+    """The busiest hour is the cell a reader looks for first; it must read
+    as a mark against the white sheet, not as a tint."""
+    top = WEB_RAMPS["heat"][-1]
+    assert bt.contrast_ratio(top, WEB["surface"]) >= 3.0
 
 
 @pytest.mark.parametrize("ring, ground", [("focus", "bg"), ("focus", "surface"), ("focus_on_bar", "bar")])

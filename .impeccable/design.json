@@ -1,6 +1,6 @@
 {
   "schemaVersion": 2,
-  "generatedAt": "2026-12-05T10:01:54+00:00",
+  "generatedAt": "2026-12-05T17:10:06+00:00",
   "title": "Design System: FactDari analytics",
   "extensions": {
     "colorMeta": {
@@ -199,7 +199,9 @@
         "canonical": "#2E9C80",
         "tonalRamp": [
           "#1B6E59",
-          "#2E9C80",
+          "#45AD90",
+          "#6FC6A6",
+          "#ABDFC9",
           "#DDF1E8"
         ]
       },
@@ -246,6 +248,51 @@
           "#ADA587",
           "#D3C9A5",
           "#F6EFD5"
+        ]
+      },
+      "activity": {
+        "role": "secondary",
+        "displayName": "Activity Coral",
+        "canonical": "#E0592A",
+        "tonalRamp": [
+          "#3A1405",
+          "#5E220B",
+          "#8A3412",
+          "#B5461C",
+          "#E0592A",
+          "#F08A5A",
+          "#FDB38D",
+          "#FFE3D3"
+        ]
+      },
+      "activity-mid": {
+        "role": "secondary",
+        "displayName": "Activity Coral Mid",
+        "canonical": "#FDB38D",
+        "tonalRamp": [
+          "#3A1405",
+          "#5E220B",
+          "#8A3412",
+          "#B5461C",
+          "#E0592A",
+          "#F08A5A",
+          "#FDB38D",
+          "#FFE3D3"
+        ]
+      },
+      "activity-soft": {
+        "role": "secondary",
+        "displayName": "Activity Coral Soft",
+        "canonical": "#FFE3D3",
+        "tonalRamp": [
+          "#3A1405",
+          "#5E220B",
+          "#8A3412",
+          "#B5461C",
+          "#E0592A",
+          "#F08A5A",
+          "#FDB38D",
+          "#FFE3D3"
         ]
       },
       "sticker": {
@@ -306,6 +353,21 @@
           "#A5A3B0",
           "#C9C7D6",
           "#EFEDF8"
+        ]
+      },
+      "ai-mid": {
+        "role": "tertiary",
+        "displayName": "AI Violet Mid",
+        "canonical": "#C9BFF5",
+        "tonalRamp": [
+          "#1E1640",
+          "#2F2468",
+          "#45379A",
+          "#6A57D2",
+          "#8F80E0",
+          "#C9BFF5",
+          "#DDD7F8",
+          "#ECE9FB"
         ]
       },
       "danger": {
@@ -372,86 +434,100 @@
         "canonical": "#DDF1E8",
         "tonalRamp": [
           "#1B6E59",
-          "#2E9C80",
+          "#45AD90",
+          "#6FC6A6",
+          "#ABDFC9",
+          "#DDF1E8"
+        ]
+      },
+      "known-2": {
+        "role": "secondary",
+        "displayName": "Known Fill",
+        "canonical": "#ABDFC9",
+        "tonalRamp": [
+          "#1B6E59",
+          "#45AD90",
+          "#6FC6A6",
+          "#ABDFC9",
           "#DDF1E8"
         ]
       },
       "heat-1": {
         "role": "neutral",
-        "displayName": "Heat Step 1",
-        "canonical": "#E6EBF4",
+        "displayName": "Heat Step 1 (zero)",
+        "canonical": "#E8ECF2",
         "tonalRamp": [
-          "#1D2B4F",
-          "#364C85",
-          "#5D73A8",
-          "#91A2C9",
-          "#C3CDE3",
-          "#E6EBF4"
+          "#9A3D14",
+          "#D45F2C",
+          "#F08A5A",
+          "#FBB38E",
+          "#FDD9C4",
+          "#E8ECF2"
         ]
       },
       "heat-2": {
         "role": "neutral",
         "displayName": "Heat Step 2",
-        "canonical": "#C3CDE3",
+        "canonical": "#FDD9C4",
         "tonalRamp": [
-          "#1D2B4F",
-          "#364C85",
-          "#5D73A8",
-          "#91A2C9",
-          "#C3CDE3",
-          "#E6EBF4"
+          "#9A3D14",
+          "#D45F2C",
+          "#F08A5A",
+          "#FBB38E",
+          "#FDD9C4",
+          "#E8ECF2"
         ]
       },
       "heat-3": {
         "role": "neutral",
         "displayName": "Heat Step 3",
-        "canonical": "#91A2C9",
+        "canonical": "#FBB38E",
         "tonalRamp": [
-          "#1D2B4F",
-          "#364C85",
-          "#5D73A8",
-          "#91A2C9",
-          "#C3CDE3",
-          "#E6EBF4"
+          "#9A3D14",
+          "#D45F2C",
+          "#F08A5A",
+          "#FBB38E",
+          "#FDD9C4",
+          "#E8ECF2"
         ]
       },
       "heat-4": {
         "role": "neutral",
         "displayName": "Heat Step 4",
-        "canonical": "#5D73A8",
+        "canonical": "#F08A5A",
         "tonalRamp": [
-          "#1D2B4F",
-          "#364C85",
-          "#5D73A8",
-          "#91A2C9",
-          "#C3CDE3",
-          "#E6EBF4"
+          "#9A3D14",
+          "#D45F2C",
+          "#F08A5A",
+          "#FBB38E",
+          "#FDD9C4",
+          "#E8ECF2"
         ]
       },
       "heat-5": {
         "role": "neutral",
         "displayName": "Heat Step 5",
-        "canonical": "#364C85",
+        "canonical": "#D45F2C",
         "tonalRamp": [
-          "#1D2B4F",
-          "#364C85",
-          "#5D73A8",
-          "#91A2C9",
-          "#C3CDE3",
-          "#E6EBF4"
+          "#9A3D14",
+          "#D45F2C",
+          "#F08A5A",
+          "#FBB38E",
+          "#FDD9C4",
+          "#E8ECF2"
         ]
       },
       "heat-6": {
         "role": "neutral",
         "displayName": "Heat Step 6",
-        "canonical": "#1D2B4F",
+        "canonical": "#9A3D14",
         "tonalRamp": [
-          "#1D2B4F",
-          "#364C85",
-          "#5D73A8",
-          "#91A2C9",
-          "#C3CDE3",
-          "#E6EBF4"
+          "#9A3D14",
+          "#D45F2C",
+          "#F08A5A",
+          "#FBB38E",
+          "#FDD9C4",
+          "#E8ECF2"
         ]
       },
       "cat-1-soft": {
@@ -948,6 +1024,22 @@
         "displayName": "Key Symbol",
         "purpose": "Enlarged symbol on the key's sample tile only (enlarged-element convention); deliberate one-off."
       },
+      "figure": {
+        "displayName": "Figure",
+        "purpose": "The figure on a figure tile, sized to its frame (cqi); proportional numerals; stands where a symbol would."
+      },
+      "figure-s": {
+        "displayName": "Figure S",
+        "purpose": "The figure on a small figure tile inside a section."
+      },
+      "figure-narrow": {
+        "displayName": "Figure Narrow",
+        "purpose": "A four-tile row kept two by two in a frame under 28.5rem (a phone)."
+      },
+      "heat-part": {
+        "displayName": "Heat Part",
+        "purpose": "Part-of-day names on a heat map under 48rem, so \"Afternoon\" fits six hours at 360px; deliberate one-off, the only text below Small."
+      },
       "wordmark": {
         "displayName": "Wordmark",
         "purpose": "\"FactDari\" in the navy bar only; deliberate one-off."
@@ -962,7 +1054,7 @@
       },
       "section": {
         "displayName": "Section Heading",
-        "purpose": "Section headings at 800; at 400 in Slate for ledes and page status sentences."
+        "purpose": "Section headings at 800; at 400 in Slate for ledes (Collection)."
       },
       "body": {
         "displayName": "Body",
@@ -970,11 +1062,11 @@
       },
       "label": {
         "displayName": "Label",
-        "purpose": "Tables, captions, feed rows, buttons, axis and legend labels."
+        "purpose": "Tables, captions, feed rows, buttons, axis and legend labels, calendar month heads, figure-tile labels and unit lines."
       },
       "small": {
         "displayName": "Small Print",
-        "purpose": "Tile small print, chips, tick labels, tags, key callouts."
+        "purpose": "Tile small print, chips, feed tags, tick labels, tags, key callouts, figure-tile notes."
       }
     },
     "shadows": [
@@ -986,7 +1078,7 @@
       {
         "name": "sticker-contact",
         "value": "drop-shadow(0 1px 1px color-mix(in srgb, var(--text) 35%, transparent))",
-        "purpose": "filter on each gold star on the sticker chart, seating it on its slot."
+        "purpose": "filter on each gold star on the sticker chart and on the calendar best run, seating it."
       }
     ],
     "motion": [
@@ -1003,12 +1095,12 @@
       {
         "name": "meter-grow",
         "value": "scale 0 1 -> 1 1 from the left, 0.8s ease-out, 0.2s delay",
-        "purpose": "Overview meters grow with the tiles, first open only."
+        "purpose": "Overview meters grow with the tiles (0.2s delay); every figure-tile meter grows the same way after 0.15s + 60ms per tile. First open only."
       },
       {
         "name": "count-up",
         "value": "0 -> final over 650ms, quartic ease-out (requestAnimationFrame)",
-        "purpose": "Collection's known figure ([data-count]) on first open; whole numbers of 10 or more only; width held, final figure kept for screen readers."
+        "purpose": "Every [data-count] figure on first open: Collection's known figure and figure tiles marked count; whole numbers of 10 or more only; width held, final figure kept for screen readers."
       },
       {
         "name": "sticker-stick",
@@ -1022,7 +1114,7 @@
       },
       {
         "name": "hovercard-intent",
-        "value": "200ms pointer rest to open; immediate on keyboard focus or when already open; 120ms grace to close",
+        "value": "200ms pointer rest to open; immediate on keyboard focus, on a listbox chart's active move, or when already open; 120ms grace to close",
         "purpose": "The shared hover card never flashes on a sweep."
       },
       {
@@ -1064,6 +1156,46 @@
       {
         "name": "tiles-2-across (container)",
         "value": "15rem"
+      },
+      {
+        "name": "bar-halves-side-by-side",
+        "value": "64rem"
+      },
+      {
+        "name": "sessions-layout-stacks",
+        "value": "60rem"
+      },
+      {
+        "name": "calendar-three-pages-a-row / units-small",
+        "value": "40rem"
+      },
+      {
+        "name": "figures-4-to-2x2 (container figures-l)",
+        "value": "57.5rem"
+      },
+      {
+        "name": "figures-3-stack (container figures-l)",
+        "value": "43rem"
+      },
+      {
+        "name": "figures-4-narrow-type (container figures-l)",
+        "value": "28.5rem"
+      },
+      {
+        "name": "figures-s 4-to-2x2 / 3-stack / 4-stack (container figures-s)",
+        "value": "37.5rem / 28rem / 18.5rem"
+      },
+      {
+        "name": "heatmap-part-name-wraps (container heatmap)",
+        "value": "48rem"
+      },
+      {
+        "name": "heatmap-hours-thin (container heatmap)",
+        "value": "40rem"
+      },
+      {
+        "name": "beakers-lie-down (measured)",
+        "value": "72px per beaker"
       }
     ],
     "layout": {
@@ -1071,7 +1203,7 @@
       "gutter": "clamp(1rem, 3vw, 2.5rem)",
       "source": "static/css/base.css :root"
     },
-    "tokenAuthority": "Colours and font family: tokens.json -> web (palette, ramps, categories), generated into static/css/tokens.css by scripts/build_tokens.py, including the [data-hue] rules. Type and spacing steps: static/css/base.css :root. Never edit these values here."
+    "tokenAuthority": "Colours and font family: tokens.json -> web (palette, ramps, categories), generated into static/css/tokens.css by scripts/build_tokens.py, including the [data-hue] rules. Type and spacing steps: static/css/base.css :root; figure, heat-part and tile sizes: static/css/components.css. Never edit these values here."
   },
   "components": [
     {
@@ -1086,9 +1218,9 @@
       "name": "Element Badge",
       "kind": "custom",
       "refersTo": "title-badge-achievements",
-      "description": "A page title with its element square: Ra 88 Activity, Co 27 Collection, Au 79 Achievements, Si 14 AI & app.",
-      "html": "<h1 class=\"ds-title\"><span class=\"ds-badge ds-au\" aria-hidden=\"true\"><span class=\"ds-num\">79</span><span class=\"ds-sym\">Au</span></span>Achievements</h1><h1 class=\"ds-title\"><span class=\"ds-badge ds-si\" aria-hidden=\"true\"><span class=\"ds-num\">14</span><span class=\"ds-sym\">Si</span></span>AI &amp; app</h1>",
-      "css": ".ds-title{display:flex;align-items:center;gap:.75rem;margin:0 0 .75rem;font-family:var(--font-ui);font-size:1.5rem;font-weight:800;letter-spacing:-.01em;color:var(--text)}.ds-badge{flex:none;display:grid;grid-template-rows:auto 1fr;inline-size:3rem;block-size:3rem;padding:.2rem .3rem .25rem;background:var(--badge-ground);border:2px solid var(--badge-edge);line-height:1;box-sizing:border-box}.ds-num{font-size:.75rem;font-weight:700;letter-spacing:0;font-variant-numeric:tabular-nums}.ds-sym{align-self:end;justify-self:center;font-size:1.5rem;letter-spacing:-.03em}.ds-au{--badge-ground:var(--sticker);--badge-edge:var(--sticker-edge)}.ds-si{--badge-ground:var(--ai-soft);--badge-edge:var(--ai)}"
+      "description": "A page title with its element square: Ra 88 Activity (coral), Co 27 Collection, Au 79 Achievements, Si 14 AI & app.",
+      "html": "<h1 class=\"ds-title\"><span class=\"ds-badge ds-ra\" aria-hidden=\"true\"><span class=\"ds-num\">88</span><span class=\"ds-sym\">Ra</span></span>Activity</h1><h1 class=\"ds-title\"><span class=\"ds-badge ds-au\" aria-hidden=\"true\"><span class=\"ds-num\">79</span><span class=\"ds-sym\">Au</span></span>Achievements</h1><h1 class=\"ds-title\"><span class=\"ds-badge ds-si\" aria-hidden=\"true\"><span class=\"ds-num\">14</span><span class=\"ds-sym\">Si</span></span>AI &amp; app</h1>",
+      "css": ".ds-title{display:flex;align-items:center;gap:.75rem;margin:0 0 .75rem;font-family:var(--font-ui);font-size:1.5rem;font-weight:800;letter-spacing:-.01em;color:var(--text)}.ds-badge{flex:none;display:grid;grid-template-rows:auto 1fr;inline-size:3rem;block-size:3rem;padding:.2rem .3rem .25rem;background:var(--badge-ground);border:2px solid var(--badge-edge);line-height:1;box-sizing:border-box}.ds-num{font-size:.75rem;font-weight:700;letter-spacing:0;font-variant-numeric:tabular-nums}.ds-sym{align-self:end;justify-self:center;font-size:1.5rem;letter-spacing:-.03em}.ds-au{--badge-ground:var(--sticker);--badge-edge:var(--sticker-edge)}.ds-si{--badge-ground:var(--ai-soft);--badge-edge:var(--ai)}.ds-ra{--badge-ground:var(--activity-soft);--badge-edge:var(--activity)}"
     },
     {
       "name": "To-go Chip",
@@ -1102,7 +1234,7 @@
       "name": "Symbol Chip",
       "kind": "chip",
       "refersTo": "symbol-chip",
-      "description": "A category symbol on its soft poster ground with a strong edge; heads hover cards, wall blocks and table rows.",
+      "description": "A category symbol on its soft poster ground with a strong edge; heads hover cards, wall blocks, table rows and category bars; a fixed 2rem width in the tagged feed and due list.",
       "html": "<span class=\"ds-sym-chip ds-h3\">Hi</span> <span class=\"ds-sym-chip ds-h10\">Sc</span>",
       "css": ".ds-sym-chip{display:inline-grid;place-items:center;min-inline-size:1.75rem;padding:.1rem .3rem;background:var(--hue-soft);color:var(--text);border:1.5px solid var(--hue);font-family:var(--font-ui);font-weight:800;font-size:.8125rem}.ds-h3{--hue-soft:var(--cat-3-soft);--hue:var(--cat-3)}.ds-h10{--hue-soft:var(--cat-10-soft);--hue:var(--cat-10)}"
     },
@@ -1161,61 +1293,102 @@
       "description": "Earned: navy-bordered slot with a tilted gold star. Next: pale yellow with a yellow rim and progress. Locked: dashed.",
       "html": "<div class=\"ds-ach\"><span class=\"ds-slot ds-earned\" tabindex=\"0\"><span class=\"ds-star\" style=\"--tilt:-6deg\"><svg width=\"30\" height=\"30\" viewBox=\"0 0 24 24\" aria-hidden=\"true\"><path d=\"M12 1.9 15.1 8.2 22 9.2 17 14.1 18.2 21 12 17.7 5.8 21 7 14.1 2 9.2 8.9 8.2Z\" fill=\"var(--sticker)\" stroke=\"var(--sticker-edge)\" stroke-width=\"1.3\" stroke-linejoin=\"round\"/></svg></span>10</span><span class=\"ds-slot ds-earned\" tabindex=\"0\"><span class=\"ds-star\" style=\"--tilt:4deg\"><svg width=\"30\" height=\"30\" viewBox=\"0 0 24 24\" aria-hidden=\"true\"><path d=\"M12 1.9 15.1 8.2 22 9.2 17 14.1 18.2 21 12 17.7 5.8 21 7 14.1 2 9.2 8.9 8.2Z\" fill=\"var(--sticker)\" stroke=\"var(--sticker-edge)\" stroke-width=\"1.3\" stroke-linejoin=\"round\"/></svg></span>50</span><span class=\"ds-slot ds-next\" tabindex=\"0\">100<i class=\"ds-prog\"><b></b></i></span><span class=\"ds-slot ds-locked\" tabindex=\"0\">250</span></div>",
       "css": ".ds-ach{display:flex;gap:3px;font-family:var(--font-ui);font-size:.8125rem}.ds-slot{position:relative;display:flex;align-items:flex-end;justify-content:center;box-sizing:border-box;width:3.6rem;height:3.75rem;padding-bottom:.5rem;font-weight:700;font-variant-numeric:tabular-nums;color:var(--text)}.ds-earned{border:1px solid var(--rule)}.ds-star{position:absolute;top:.25rem;left:50%;translate:-50% 0;rotate:var(--tilt,0deg);line-height:0;filter:drop-shadow(0 1px 1px color-mix(in srgb,var(--text) 35%,transparent))}.ds-next{background:var(--next-soft);border:2px solid var(--next)}.ds-locked{border:1px dashed var(--gap);color:var(--text-muted);font-weight:500}.ds-prog{position:absolute;inset-inline:.35rem;bottom:.25rem;height:.25rem;background:color-mix(in srgb,var(--text) 18%,transparent)}.ds-prog b{display:block;width:60%;height:100%;background:var(--text)}.ds-slot:focus-visible{outline:3px solid var(--focus);outline-offset:2px}"
+    },
+    {
+      "name": "Figure Tiles",
+      "kind": "card",
+      "refersTo": "figure-tile",
+      "description": "Headline figures drawn as element tiles: soft ground, 2px edge, square corners; label, optional glyph, figure, then a foot of unit, note and a meter (only for a share). The tiles in a row share their label, figure and foot rows (subgrid), so the figures line up. Tones activity (default), next, ai, known.",
+      "html": "<ul class=\"ds-figs\" aria-label=\"Activity at a glance\"><li class=\"ds-fig ds-next\"><span class=\"ds-label\">Since your last review</span><span class=\"ds-glyph\"><svg width=\"14\" height=\"14\" viewBox=\"0 0 10 10\" aria-hidden=\"true\"><rect x=\"0.5\" y=\"0.5\" width=\"9\" height=\"9\" fill=\"none\" stroke=\"var(--text)\" stroke-dasharray=\"2 1.5\"/></svg></span><span class=\"ds-value\">104</span><span class=\"ds-foot\"><span class=\"ds-unit\">days</span><span class=\"ds-note\">Last review 23-08-2026. One review starts a new run.</span></span></li><li class=\"ds-fig\"><span class=\"ds-label\">Best run</span><span class=\"ds-glyph\"><svg width=\"22\" height=\"22\" viewBox=\"0 0 24 24\" aria-hidden=\"true\"><path d=\"M12 2.5l2.9 6.1 6.6.8-4.9 4.6 1.3 6.6L12 17.3l-5.9 3.3 1.3-6.6-4.9-4.6 6.6-.8z\" fill=\"var(--sticker)\" stroke=\"var(--sticker-edge)\" stroke-width=\"1.5\" stroke-linejoin=\"round\"/></svg></span><span class=\"ds-value\">14</span><span class=\"ds-foot\"><span class=\"ds-unit\">days in a row</span><span class=\"ds-note\">22-12-2025 to 04-01-2026</span></span></li><li class=\"ds-fig\"><span class=\"ds-label\">Review days</span><span class=\"ds-value\">30</span><span class=\"ds-foot\"><span class=\"ds-unit\">of 349 days since 22-12-2025</span><span class=\"ds-note\">A review on 9% of days</span><span class=\"ds-fmeter\" aria-hidden=\"true\"><span></span></span></span></li><li class=\"ds-fig ds-ai\"><span class=\"ds-label\">Calls</span><span class=\"ds-value\">758</span><span class=\"ds-foot\"><span class=\"ds-unit\">757 succeeded, 1 failed</span><span class=\"ds-note\">Since Dec 2025</span></span></li></ul>",
+      "css": ".ds-figs{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));column-gap:.5rem;margin:0 0 -.5rem;padding:0;list-style:none;font-family:var(--font-ui);color:var(--text);max-width:34rem;container-type:inline-size}.ds-fig{--s:var(--activity-soft);--e:var(--activity);display:grid;grid-row:span 3;grid-template-columns:minmax(0,1fr) auto;grid-template-rows:subgrid;margin-bottom:.5rem;padding:.55rem .75rem .65rem;background:var(--s);border:2px solid var(--e)}.ds-fig.ds-next{--s:var(--next-soft);--e:var(--next)}.ds-fig.ds-ai{--s:var(--ai-soft);--e:var(--ai)}.ds-fig.ds-known{--s:var(--known-1);--e:var(--known)}.ds-foot{grid-row:3;grid-column:1/-1;display:grid;grid-template-rows:auto 1fr auto}.ds-label{grid-row:1;grid-column:1;font-size:.8125rem;font-weight:700}.ds-glyph{grid-row:1;grid-column:2;line-height:0}.ds-value{grid-row:2;grid-column:1/-1;padding:.45rem 0 .25rem;font-size:clamp(2.5rem,5cqi,3.5rem);font-weight:800;letter-spacing:-.035em;line-height:1;font-variant-numeric:proportional-nums;white-space:nowrap}.ds-unit{grid-row:1;font-size:.8125rem;font-weight:600;line-height:1.3}.ds-note{grid-row:2;align-self:end;margin-top:.35rem;font-size:.75rem;line-height:1.35}.ds-fmeter{grid-row:3;display:block;height:.6rem;margin-top:.6rem;background:var(--surface);border:1px solid var(--e)}.ds-fmeter>span{display:block;width:9%;height:100%;background:var(--e)}"
+    },
+    {
+      "name": "Review Calendar Month",
+      "kind": "custom",
+      "refersTo": "calendar-day-reviewed",
+      "description": "One month page: head with views, coral month meter, days filled in their main category, quiet days sunken, the ongoing quiet stretch dashed, today yellow with a navy ring, the best run framed in amber with one gold star on its last day.",
+      "html": "<div class=\"ds-cal\" role=\"img\" aria-label=\"A calendar month\"><p class=\"ds-cal-head\"><span><b>Jan</b> <span class=\"ds-yr\">2026</span></span><b>245</b></p><span class=\"ds-cal-meter\"><span></span></span><div class=\"ds-days\"><span class=\"ds-day ds-quiet\"></span><span class=\"ds-day ds-quiet\"></span><span class=\"ds-day ds-rev ds-best\"></span><span class=\"ds-day ds-rev ds-best\"></span><span class=\"ds-day ds-rev ds-best\"></span><span class=\"ds-day ds-rev ds-best ds-end\"><span class=\"ds-star\"><svg width=\"16\" height=\"16\" viewBox=\"0 0 24 24\" aria-hidden=\"true\"><path d=\"M12 2.5l2.9 6.1 6.6.8-4.9 4.6 1.3 6.6L12 17.3l-5.9 3.3 1.3-6.6-4.9-4.6 6.6-.8z\" fill=\"var(--sticker)\" stroke=\"var(--sticker-edge)\" stroke-width=\"1.5\" stroke-linejoin=\"round\"/></svg></span></span><span class=\"ds-day ds-quiet\"></span><span class=\"ds-day ds-quiet\"></span><span class=\"ds-day ds-quiet\"></span><span class=\"ds-day ds-rev\"></span><span class=\"ds-day ds-quiet\"></span><span class=\"ds-day ds-quiet\"></span><span class=\"ds-day ds-quiet\"></span><span class=\"ds-day ds-quiet\"></span><span class=\"ds-day ds-gap\"></span><span class=\"ds-day ds-gap\"></span><span class=\"ds-day ds-gap\"></span><span class=\"ds-day ds-gap\"></span><span class=\"ds-day ds-gap\"></span><span class=\"ds-day ds-gap\"></span><span class=\"ds-day ds-today\"></span></div></div>",
+      "css": ".ds-cal{width:11rem;font-family:var(--font-ui);color:var(--text)}.ds-cal-head{display:flex;justify-content:space-between;margin:0;font-size:.8125rem;font-variant-numeric:tabular-nums}.ds-cal-head b{font-weight:800}.ds-yr{font-weight:500;color:var(--text-muted)}.ds-cal-meter{display:block;height:.3rem;margin:.3rem 0 .5rem;background:var(--activity-soft)}.ds-cal-meter>span{display:block;width:29%;height:100%;background:var(--activity)}.ds-days{display:grid;grid-template-columns:repeat(7,1fr);gap:3px}.ds-day{position:relative;aspect-ratio:1;background:var(--surface-sunken)}.ds-rev{background:var(--cat-4)}.ds-gap{background:none;border:1px dashed var(--gap)}.ds-today{background:var(--next-soft);box-shadow:inset 0 0 0 2px var(--text)}.ds-best{outline:2px solid var(--sticker-edge)}.ds-star{position:absolute;top:-55%;right:-55%;z-index:2;rotate:-6deg;line-height:0;filter:drop-shadow(0 1px 1px color-mix(in srgb,var(--text) 35%,transparent))}.ds-day:hover{z-index:1;outline:2px solid var(--text);outline-offset:1px}"
+    },
+    {
+      "name": "Beakers",
+      "kind": "custom",
+      "refersTo": "beaker",
+      "description": "Bins as glasses filled from the bottom to their share of the fullest, figure inside; an empty glass is a hairline, never-seen facts a dashed gap; one flag with headroom. Tones activity, ai, known.",
+      "html": "<div class=\"ds-beakers\"><div class=\"ds-beaker \"><span class=\"ds-glass\" style=\"--v:0.07\"><span class=\"ds-bv\">31</span></span><span class=\"ds-bl\">0–2 s</span></div><div class=\"ds-beaker \"><span class=\"ds-glass\" style=\"--v:0.54\"><span class=\"ds-bv\">256</span></span><span class=\"ds-bl\">2–4 s</span></div><div class=\"ds-beaker\"><span class=\"ds-flag\">Half: 5 s or less</span><span class=\"ds-glass\" style=\"--v:1\"><span class=\"ds-bv\">475</span></span><span class=\"ds-bl\">4–6 s</span></div><div class=\"ds-beaker \"><span class=\"ds-glass\" style=\"--v:0.68\"><span class=\"ds-bv\">323</span></span><span class=\"ds-bl\">6–8 s</span></div><div class=\"ds-beaker ds-empty\"><span class=\"ds-glass\" style=\"--v:0\"><span class=\"ds-bv\">0</span></span><span class=\"ds-bl\">60 s +</span></div></div><div class=\"ds-beakers ds-k\"><div class=\"ds-beaker ds-gapb\"><span class=\"ds-glass\" style=\"--v:0.35\"><span class=\"ds-bv\">125</span></span><span class=\"ds-bl\">Never</span></div><div class=\"ds-beaker \"><span class=\"ds-glass\" style=\"--v:0.63\"><span class=\"ds-bv\">224</span></span><span class=\"ds-bl\">Once</span></div><div class=\"ds-beaker \"><span class=\"ds-glass\" style=\"--v:1\"><span class=\"ds-bv\">355</span></span><span class=\"ds-bl\">2–3</span></div></div>",
+      "css": ".ds-beakers{--bs:var(--activity-soft);--bm:var(--activity-mid);--be:var(--activity);display:grid;grid-template-columns:repeat(5,4.5rem);gap:.4rem;padding-top:2rem;font-family:var(--font-ui);color:var(--text)}.ds-beakers.ds-k{--bs:var(--known-1);--bm:var(--known-2);--be:var(--known);grid-template-columns:repeat(3,4.5rem)}.ds-beaker{position:relative;display:grid;gap:.35rem}.ds-glass{position:relative;isolation:isolate;display:flex;justify-content:center;height:8.5rem;padding-top:.35rem;background:var(--bs);border:2px solid var(--be);box-sizing:border-box}.ds-glass::before{content:\"\";position:absolute;inset:auto 0 0;z-index:-1;height:calc(var(--v)*100%);background:var(--bm)}.ds-bv{font-size:.8125rem;font-weight:700;font-variant-numeric:tabular-nums}.ds-bl{font-size:.75rem;text-align:center;color:var(--text-muted)}.ds-empty .ds-glass{background:none;border:1px solid var(--border)}.ds-empty .ds-bv{font-weight:500;color:var(--text-muted)}.ds-gapb .ds-glass{background:var(--surface);border:1.5px dashed var(--gap)}.ds-gapb .ds-glass::before{background:none;border-top:1.5px dashed var(--gap)}.ds-flag{position:absolute;bottom:calc(100% + .4rem);left:50%;translate:-50% 0;z-index:1;padding:.05rem .45rem;background:var(--text);color:var(--surface);font-size:.75rem;font-weight:700;white-space:nowrap}.ds-beaker:hover .ds-glass{outline:2px solid var(--text);outline-offset:2px}"
+    },
+    {
+      "name": "Unit Columns",
+      "kind": "custom",
+      "refersTo": "unit-square",
+      "description": "One coral square per session, sized from its column (a container); a hollow square ended by timing out.",
+      "html": "<div class=\"ds-units\"><div class=\"ds-bin\"><span class=\"ds-uc\">4</span><div class=\"ds-stack\"><span class=\"ds-unit\"></span><span class=\"ds-unit\"></span><span class=\"ds-unit\"></span><span class=\"ds-unit\"></span></div><span class=\"ds-ul\">Under 2 min</span></div><div class=\"ds-bin\"><span class=\"ds-uc\">10</span><div class=\"ds-stack\"><span class=\"ds-unit ds-hollow\"></span><span class=\"ds-unit\"></span><span class=\"ds-unit\"></span><span class=\"ds-unit\"></span><span class=\"ds-unit\"></span><span class=\"ds-unit\"></span><span class=\"ds-unit\"></span><span class=\"ds-unit\"></span><span class=\"ds-unit\"></span><span class=\"ds-unit\"></span></div><span class=\"ds-ul\">8–10 min</span></div><div class=\"ds-bin\"><span class=\"ds-uc\">13</span><div class=\"ds-stack\"><span class=\"ds-unit\"></span><span class=\"ds-unit\"></span><span class=\"ds-unit\"></span><span class=\"ds-unit\"></span><span class=\"ds-unit\"></span><span class=\"ds-unit\"></span><span class=\"ds-unit\"></span><span class=\"ds-unit\"></span><span class=\"ds-unit\"></span><span class=\"ds-unit\"></span><span class=\"ds-unit\"></span><span class=\"ds-unit\"></span><span class=\"ds-unit\"></span></div><span class=\"ds-ul\">10–12 min</span></div><div class=\"ds-bin\"><span class=\"ds-uc\">2</span><div class=\"ds-stack\"><span class=\"ds-unit\"></span><span class=\"ds-unit\"></span></div><span class=\"ds-ul\">15–20 min</span></div></div>",
+      "css": ".ds-units{display:grid;grid-template-columns:repeat(4,5rem);gap:1rem;align-items:end;font-family:var(--font-ui);color:var(--text)}.ds-bin{container-type:inline-size;display:grid;justify-items:center;align-content:end;gap:.35rem}.ds-stack{--u:min(1.4rem,(100cqi - 6px)/3);display:flex;flex-wrap:wrap-reverse;justify-content:center;gap:3px;width:calc(3*var(--u) + 6px);border-bottom:1px solid var(--axis);padding-bottom:3px}.ds-unit{flex:none;width:var(--u);aspect-ratio:1;background:var(--activity);box-sizing:border-box}.ds-hollow{background:var(--activity-soft);border:2px solid var(--activity)}.ds-unit:hover{outline:2px solid var(--text);outline-offset:1px}.ds-uc{font-size:.8125rem;font-weight:700;font-variant-numeric:tabular-nums}.ds-ul{font-size:.75rem;color:var(--text-muted);text-align:center}"
+    },
+    {
+      "name": "Tagged Feed",
+      "kind": "custom",
+      "refersTo": "feed-tag-view",
+      "description": "Overview Recent activity and Collection Changes only: each kind in a tag of its colour, the category as a 2rem symbol chip and its name.",
+      "html": "<ol class=\"ds-feed\"><li class=\"ds-fi\"><span class=\"ds-ft\">08:10:25</span><span class=\"ds-tag ds-view\">Viewed</span><span class=\"ds-ftitle\">Neptune has some of the fastest winds in the solar system.</span><span class=\"ds-fd\"><span class=\"ds-sym\" data-h=\"6\">Sa</span>Space &amp; Astronomy</span></li><li class=\"ds-fi\"><span class=\"ds-ft\">08:10:17</span><span class=\"ds-tag ds-question\">Question shown</span><span class=\"ds-ftitle\">Neptune has some of the fastest winds in the solar system.</span><span class=\"ds-fd\"><span class=\"ds-sym\" data-h=\"6\">Sa</span>Space &amp; Astronomy</span></li><li class=\"ds-fi\"><span class=\"ds-ft\">19:44:01</span><span class=\"ds-tag ds-delete\">Deleted</span><span class=\"ds-ftitle\">An HDD uses spinning magnetic platters.</span><span class=\"ds-fd\"><span class=\"ds-sym\" data-h=\"4\">Te</span>Technology</span></li><li class=\"ds-fi\"><span class=\"ds-ft\">08:14:11</span><span class=\"ds-tag ds-change\">Edited</span><span class=\"ds-ftitle\">Peregrine falcons can exceed 300 km/h in a dive.</span><span class=\"ds-fd\"><span class=\"ds-sym\" data-h=\"12\">An</span>Animals</span></li></ol>",
+      "css": ".ds-feed{display:grid;margin:0;padding:0;list-style:none;border-top:1px solid var(--border);font-family:var(--font-ui);font-size:.8125rem;color:var(--text);max-width:44rem}.ds-fi{display:grid;grid-template-columns:4.25rem 8.25rem minmax(0,1fr) minmax(0,11.5rem);gap:.75rem;padding:.4rem 0;border-bottom:1px solid var(--border);align-items:center}.ds-ft{color:var(--text-muted);font-variant-numeric:tabular-nums}.ds-tag{--g:var(--surface-sunken);--e:var(--text);justify-self:start;padding:.05rem .45rem;background:var(--g);border:1.5px solid var(--e);font-size:.75rem;font-weight:700;white-space:nowrap}.ds-view{--g:var(--activity-soft);--e:var(--activity)}.ds-question{--g:var(--ai-soft);--e:var(--ai)}.ds-delete{--g:var(--danger-soft);--e:var(--danger)}.ds-fd{display:flex;align-items:center;gap:.45rem}.ds-sym{flex:none;display:inline-grid;place-items:center;width:2rem;font-size:.75rem;font-weight:800;border:1.5px solid}.ds-sym[data-h=\"6\"]{background:var(--cat-6-soft);border-color:var(--cat-6)}.ds-sym[data-h=\"4\"]{background:var(--cat-4-soft);border-color:var(--cat-4)}.ds-sym[data-h=\"12\"]{background:var(--cat-12-soft);border-color:var(--cat-12)}"
     }
   ],
   "narrative": {
     "northStar": "The Classroom Periodic Table",
-    "overview": "The page is a classroom wall chart in poster colours, pinned to a light grey wall. One white sheet sits under an ink-navy top bar. Inside it, each category is an element tile in its own poster colour: a pale ground inside a strong 2px border, filled from the bottom with a deeper shade to the share of its facts known, like a beaker. Tiles stand apart with small gaps, as if laid on a table. Every fact in the collection appears as one square on the Collection wall chart, in its category's colour. Never-seen facts are Mendeleev's gaps: dashed empty outlines that show what is missing. Each inner page wears its own element badge beside its title, and achievements are a sticker chart of gold stars pressed on at a slight hand-placed tilt.\n\nThe intensity is playful but grown-up. The fun lives in colour and in a few well-placed moments, and the charts stay readable. Density is that of a reference chart rather than a dashboard. Each page opens with a sentence that has its figures written into it, then sections divided by thin rules, each headed by a heavy title and a muted one-line summary. The copy is warm, with light chemistry wordplay (\"Each element fills up as you learn it\", a reading \"half-life\", the \"most stable element\", \"Mendeleev left gaps in his table too\"); copy about money and AI stays factual.\n\nMotion has one idea: things fill up. When a page first opens in a tab, the tiles fill to their share known, Overview's meters grow, Collection's known count counts up, and a newly earned sticker sticks on when it first comes into view. A hovered tile is picked up off the table. Every moment is opt-in under `prefers-reduced-motion: no-preference` and ends in the final state. The system rejects the default analytics dashboard and anything that looks like a game: no sidebar, no row of KPI cards, no pies, no dual axes, no rounded cards, no confetti.",
+    "overview": "The page is a classroom wall chart in poster colours, pinned to a light grey wall. One white sheet sits under an ink-navy top bar. Inside it, each category is an element tile in its own poster colour: a pale ground inside a strong 2px border, filled from the bottom with a deeper shade to the share of its facts known, like a beaker. Tiles stand apart with small gaps, as if laid on a table. Every fact in the collection appears as one square on the Collection wall chart, in its category's colour. Never-seen facts are Mendeleev's gaps: dashed empty outlines that show what is missing. Each inner page wears its own element badge beside its title, and achievements are a sticker chart of gold stars pressed on at a slight hand-placed tilt.\n\nThe same vocabulary carries the numbers. Headline figures are figure tiles drawn like element tiles: a soft ground, a 2px edge, square corners, the figure where a symbol would stand. Review days hang on a wall calendar, a page per month, each reviewed day filled in the colour of its main category. Counts are beakers filled from the bottom, sessions are squares you can point at one by one, and the habit heat map is warm. The intensity is playful but grown-up: the fun lives in colour and in a few well-placed moments, and the charts stay readable. Density is that of a reference chart rather than a dashboard. Overview opens with a sentence that has its figures written into it, Collection with a lede in the same voice, and Activity and AI & app with a row of figure tiles; then sections divided by thin rules, each headed by a heavy title and a muted one-line summary. The copy is warm, with light chemistry wordplay (\"Each element fills up as you learn it\", a reading \"half-life\", \"Mendeleev left gaps in his table too\"); copy about money and AI stays factual.\n\nMotion has one idea: things fill up. When a page first opens in a tab, the tiles fill to their share known, meters and figure-tile meters grow, chosen figures count up, and a newly earned sticker sticks on when it first comes into view. A hovered tile is picked up off the table. Every moment is opt-in under `prefers-reduced-motion: no-preference` and ends in the final state. The system rejects the default analytics dashboard and anything that looks like a game: no sidebar, no pies, no dual axes, no rounded or shadowed cards, no confetti.",
     "keyCharacteristics": [
       "One white sheet under a navy bar, sections divided by 1px rules.",
       "Element tiles in poster colours, each filled from the bottom to its share known, with small gaps between them.",
-      "A category's colour follows its id everywhere it appears: tile, wall block, hover card chip, table row.",
-      "Dashed outlines for anything never seen or still locked.",
-      "Element badges on page titles; a gold-star sticker chart for achievements.",
-      "Status sentences with inline figures in place of metric cards.",
-      "Libre Franklin throughout: heavy symbols and headings, plain text, tabular numerals.",
-      "Every chart has a table twin and a keyboard readout.",
+      "A category's colour follows its id everywhere it appears: tile, wall block, calendar day, category bar, symbol chip, table row.",
+      "Figure tiles for headline numbers, in the element tile's own vocabulary.",
+      "Dashed outlines for anything never seen, still locked, or the quiet stretch still going.",
+      "Warm coral for when and how long you reviewed.",
+      "Element badges on page titles; a gold-star sticker chart for achievements, and gold for your best run.",
+      "Libre Franklin throughout: heavy symbols, figures and headings, plain text, tabular numerals in columns.",
+      "Every chart has a table twin and a keyboard readout identical to its hover.",
       "Motion fills things up, once per tab, and only when the visitor allows motion."
     ],
     "rules": [
       {
         "name": "The Identity By Id Rule",
-        "body": "A category's poster colour is picked by its id through `data-hue` and `hueOf()`, never by its rank, size or position on screen, so a colour stays with its category as counts change. Poster colours appear only on marks that are labelled with the category's name or symbol; identity never rests on colour alone.",
+        "body": "A category's poster colour is picked by its id through `data-hue` and `hueOf()`, never by its rank, size or position on screen, so a colour stays with its category as counts change. `categoryLookup()` gives every page the same symbol and colour for an id. Poster colours appear only on marks labelled with the category's name or symbol; identity never rests on colour alone.",
         "section": "colors"
       },
       {
         "name": "The One Meaning Rule",
-        "body": "Outside the poster colours, each hue means one thing everywhere: navy is structure and what happened, green is the share known across categories, a dashed outline is never seen or locked, yellow is what's next, a gold star is a sticker earned, violet is AI, red is a failure. A new chart takes a meaning from this list; it never picks a hue for variety.",
+        "body": "Outside the poster colours, each hue means one thing everywhere: navy is structure and what happened, coral is when and how long you reviewed, green is the share known across categories, a dashed outline is never seen, locked, or the quiet stretch still going, yellow is what's next, a gold star is a sticker earned and your best run, violet is AI, red is a failure. A split by category wears each category's own poster colour. A new chart takes a meaning from this list; it never picks a hue for variety.",
         "section": "colors"
       },
       {
         "name": "The One Series, One Colour Rule",
-        "body": "A chart draws one series in one colour, chosen by meaning (`tone-mark`, `tone-known` or `tone-ai`). The active bar or cell turns Ink Navy; nothing else changes hue. Poster colours are for category-labelled marks, never for a series.",
+        "body": "A chart that is not split by category draws its series in one colour family, chosen by meaning (`tone-mark`, `tone-activity`, `tone-known` or `tone-ai`). The active mark gains a 2px Ink Navy outline; nothing changes hue. Poster colours are for category-labelled marks, never for a series.",
         "section": "colors"
       },
       {
         "name": "The Mendeleev Gap Rule",
-        "body": "\"Not yet\" is drawn as a 1px dashed Gap Slate outline with no fill: never-seen wall cells, locked sticker slots, the gap glyph on tiles and the quiet stretch in the history strip. It is never drawn as a pale or grey fill.",
+        "body": "\"Not yet\" is drawn as a dashed Gap Slate outline with no fill: never-seen wall cells, locked sticker slots, the gap glyph on tiles and on the \"Since your last review\" figure tile, the never-seen beaker, and the calendar's days and month meters inside the quiet stretch still going. It is never a pale or grey fill. \"Nothing happened\" is different and stays solid: a quiet past day is a Sunken Paper square, and an empty beaker or an empty month's meter is a solid Hairline outline.",
         "section": "colors"
       },
       {
         "name": "The Star Not Yellow Rule",
-        "body": "Sticker Gold and Next Yellow sit close in hue, so form keeps them apart: gold only ever appears as a star with its amber rim, and Next Yellow is only ever a flat chip, rim, rule or highlight. Never draw a flat gold block for an earned item or a star in Next Yellow.",
+        "body": "Sticker Gold and Next Yellow sit close in hue, so form keeps them apart: gold appears as a star with its amber rim, and Next Yellow is only ever a flat chip, rim, ground, rule or highlight. Never draw a flat gold block for an earned item or a star in Next Yellow. One scoped exception: the calendar frames the days of your best run in a 2px amber (`sticker-edge`) outline, with a single gold star sticker on its last day. The star is what the user chose (a calendar option that promised \"the best run gets gold stars\"); the frame extends that choice and was not literally requested. It is an outline, never a gold fill, and it belongs to the best run alone.",
         "section": "colors"
       },
       {
         "name": "The Tabular Figures Rule",
-        "body": "Every figure that sits in a column or beside another figure (tables, tile counts, badge numbers, meter figures, axis labels, sticker targets, the \"Data as of\" stamp, a counting figure) uses `font-variant-numeric: tabular-nums`.",
+        "body": "Every figure that sits in a column or beside another figure (tables, tile counts, badge numbers, meter figures, axis labels, beaker and calendar figures, sticker targets, the \"Data as of\" stamp, a counting figure) uses `font-variant-numeric: tabular-nums`. The one exception is a figure tile's figure, which stands alone like a symbol and sets proportional numerals.",
         "section": "typography"
       },
       {
-        "name": "The Figures In The Sentence Rule",
-        "body": "Each page opens with a sentence whose figures are set bold in Ink Navy inside Slate or navy prose. The page never opens with a row of large isolated numbers.",
+        "name": "The Sentence Case Label Rule",
+        "body": "A figure tile's label, a section's title and a chart's key are written in sentence case at their normal tracking. Nothing on the page is set as an uppercase, letter-spaced kicker above a heading.",
         "section": "typography"
       },
       {
         "name": "The Table Top Rule",
-        "body": "Tiles are separate objects on a table: a 0.375rem gap between them, each with its own 2px border in its strong poster colour. They do not share rules.",
+        "body": "Tiles are separate objects on a table: a gap between them, each with its own 2px border. They do not share rules. Element tiles stand 0.375rem apart, figure tiles 0.5rem.",
         "section": "layout"
       },
       {
@@ -1224,8 +1397,13 @@
         "section": "layout"
       },
       {
+        "name": "The No Lone Tile Rule",
+        "body": "A row of figure tiles never leaves one tile alone on a line; the columns follow the count, not just the width.",
+        "section": "layout"
+      },
+      {
         "name": "The Lifted Tile Rule",
-        "body": "The only elevation shadow is a hovered tile lifted off the table. Cards, sections, the sheet, buttons and overlays never cast one; to stand forward they take a border, a heavier top edge or an inverted fill.",
+        "body": "The only elevation shadow is a hovered tile lifted off the table. Cards, figure tiles, sections, the sheet, buttons and overlays never cast one; to stand forward they take a border, a heavier top edge or an inverted fill.",
         "section": "elevation"
       },
       {
@@ -1235,34 +1413,39 @@
       },
       {
         "name": "The Hand-Placed Tilt Rule",
-        "body": "Tilt belongs to things that are picked up or pressed on: a hovered tile and an earned sticker. A sticker's angle comes from its name, never from chance, so it never changes between visits. Data marks never tilt.",
+        "body": "Tilt belongs to things that are picked up or pressed on: a hovered tile and a sticker. A sticker's angle comes from its name or date, never from chance, so it never changes between visits. Data marks never tilt.",
         "section": "shapes"
       }
     ],
     "dos": [
       "**Do** take every colour from `tokens.json` → `web` and regenerate with `python scripts/build_tokens.py`; reference colours in CSS as custom properties.",
       "**Do** pick a category's poster colour by its id with `hueOf()` and `data-hue`, then use `--hue-soft`, `--hue-mid` and `--hue`; keep each family's roles (soft ground, mid fill, strong edge and mark).",
-      "**Do** put poster colours only on marks labelled with the category's name or symbol.",
-      "**Do** give each chart one series in one colour, by meaning: Chart Navy for what happened, Known Green for share known across categories, AI Violet for AI.",
-      "**Do** draw never-seen and locked items as 1px dashed Gap Slate outlines with no fill.",
-      "**Do** keep Next Yellow for what comes next: \"to go\" chips, the next sticker slot, the targeted category highlight.",
-      "**Do** draw an earned achievement as a gold star with its amber rim, at the tilt `stickerTilt()` gives its name.",
-      "**Do** open each page with a status sentence whose figures are bold and inline, and give each inner page its element badge.",
+      "**Do** put poster colours only on marks labelled with the category's name or symbol, and wear them wherever a chart is split by category.",
+      "**Do** give each chart that is not split by category one colour family, by meaning: Activity Coral for when and how long, Known Green for share known across categories, AI Violet for AI, Chart Navy for any other count of what happened.",
+      "**Do** draw never-seen, locked and the ongoing quiet stretch as dashed Gap Slate outlines with no fill, and draw \"nothing happened\" solid: a Sunken Paper day, a Hairline empty beaker.",
+      "**Do** keep Next Yellow for what comes next: \"to go\" chips, the next sticker slot, today on the calendar, a figure tile about what to do next, the targeted category highlight.",
+      "**Do** draw an earned achievement or your best run's end as a gold star with its amber rim, at the tilt `stickerTilt()` gives its name or date.",
+      "**Do** open Overview with its status sentence, and open Activity and AI & app with figure tiles; give each inner page its element badge.",
+      "**Do** draw headline figures as figure tiles: a soft ground, a 2px edge, square corners, a sentence-case label, and a meter at the foot only when the figure is a share.",
+      "**Do** let a row of figure tiles choose its columns by its count, so one tile never sits alone.",
       "**Do** order element tiles by fact count, largest first, and keep the key beneath them.",
+      "**Do** make a chart drawn as tiles one `listbox` (`ui/listbox.js`) with a keyboard readout identical to its hover readout.",
       "**Do** put new motion under `prefers-reduced-motion: no-preference`, end it in the final state, and play opening moments only the first time a page opens in a tab.",
-      "**Do** give every chart a \"Show as table\" twin and a keyboard readout identical to its hover readout.",
+      "**Do** give every chart a \"Show as table\" twin.",
       "**Do** build accessible names from visible text plus `.visually-hidden` words on anything that has visible text.",
       "**Do** write UK English and show dates as DD-MM-YYYY (datetimes DD-MM-YYYY HH:MM:SS, 24-hour), built from integer day numbers, with `Intl` pinned to `en-GB`.",
+      "**Do** write dollars by one rule everywhere (`formatUSD`): under a dollar, two significant figures with the trailing zero kept (US$0.077, US$0.0087, US$0.00050); from a dollar up, and for zero, dollars and cents. Figures side by side then keep one precision, and a cost reads the same in a beaker, a table and a sentence.",
       "**Do** keep wordplay light and chemical in labels and summaries, and keep money and AI copy factual.",
-      "**Do** set dynamic values with `el.style.setProperty` (for example `--v`, `--i`, `--share`, `--tilt`) and insert database text as text nodes via `h()`.",
+      "**Do** set dynamic values with `el.style.setProperty` (for example `--v`, `--i`, `--share`, `--tilt`, `--n`) and insert database text as text nodes via `h()`.",
       "**Do** use tabular numerals for every figure in a column."
     ],
     "donts": [
-      "**Don't** pick a poster colour by rank, size or position, or use one for a chart series.",
-      "**Don't** add a shadow other than the hovered tile's lift and the sticker's contact shadow; no shadowed cards, no rounded cards, no rounded bar ends.",
+      "**Don't** pick a poster colour by rank, size or position, or use one for a series that is not split by category.",
+      "**Don't** use coral for anything but when and how long you reviewed, violet for anything that is not AI, or Next Yellow for anything already earned.",
+      "**Don't** draw gold as a flat block for an earned item; outside the Achievements badge, gold is a star, plus the amber frame round the calendar's best run.",
+      "**Don't** add a shadow other than the hovered tile's lift and the sticker's contact shadow; no shadowed or rounded cards, no rounded bar ends.",
       "**Don't** use pies, donuts, dual axes or a second colour within one series.",
-      "**Don't** build rows of KPI or hero-metric cards; put figures in sentences.",
-      "**Don't** use violet for anything that is not AI, Next Yellow for anything already earned, or gold in any shape but a star.",
+      "**Don't** set a figure tile's label as an uppercase, letter-spaced kicker, or leave one figure tile alone on a row.",
       "**Don't** order tiles by periodic-table position.",
       "**Don't** put an `aria-label` on a control that has visible text.",
       "**Don't** call bare `toLocaleString()` / `toLocaleDateString()` or `new Date(...)` on the page.",

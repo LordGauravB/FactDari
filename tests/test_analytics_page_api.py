@@ -266,9 +266,11 @@ class TestAsOf:
 # /api/history
 # --------------------------------------------------------------------------
 
-def _history_fake(day_rows, review_dates=None):
-    """review_dates feed calculate_review_streak (DESC, like its SQL)."""
+def _history_fake(day_rows, review_dates=None, split_rows=None):
+    """review_dates feed calculate_review_streak (DESC, like its SQL);
+    split_rows feed each day's per-category split."""
     return FakeDB(routes=[
+        ('AS SplitDay', split_rows or []),
         ('as ReviewDay', day_rows),
         ('as ReviewDate', review_dates or []),
     ])
@@ -283,11 +285,12 @@ class TestHistoryEndpoint:
 
     def test_shape_and_key_names(self):
         payload = _json('/api/history', _history_fake(self.DAYS))
-        assert set(payload) == {'asOf', 'today', 'firstDay', 'lastDay', 'days', 'streak'}
+        assert set(payload) == {'asOf', 'today', 'firstDay', 'lastDay', 'days', 'streak',
+                                'categories'}
         assert set(payload['streak']) == {'current', 'longest', 'longestStart',
                                           'longestEnd', 'lastReview'}
         for day in payload['days']:
-            assert set(day) == {'date', 'views', 'sessions', 'seconds'}
+            assert set(day) == {'date', 'views', 'sessions', 'seconds', 'categories'}
 
     def test_days_are_iso_dates_ascending_with_first_and_last(self):
         payload = _json('/api/history', _history_fake(self.DAYS))
@@ -300,7 +303,7 @@ class TestHistoryEndpoint:
         payload = _json('/api/history', _history_fake(self.DAYS))
         assert payload['days'][1]['seconds'] == 0
         assert payload['days'][0] == {'date': '2026-08-20', 'views': 5,
-                                      'sessions': 1, 'seconds': 40}
+                                      'sessions': 1, 'seconds': 40, 'categories': []}
 
     def test_today_is_the_sql_london_date_not_the_host_date(self):
         payload = _json('/api/history', _history_fake(self.DAYS))
@@ -373,6 +376,112 @@ class TestHistoryEndpoint:
 
     def test_no_getdate(self):
         assert 'GETDATE' not in _function_source(a.history_data).upper()
+
+
+class TestHistoryCategorySplit:
+    """Each day's views split by category, so the calendar can colour a day
+    by its main category."""
+    DAYS = [
+        {'ReviewDay': '2026-08-20', 'Views': 9, 'Sessions': 1, 'Seconds': 40},
+        {'ReviewDay': '2026-08-21', 'Views': 4, 'Sessions': 1, 'Seconds': 12},
+    ]
+    SPLIT = [
+        {'SplitDay': '2026-08-20', 'SplitCategoryID': 7, 'SplitCategoryName': 'Space',
+         'SplitViews': 2},
+        {'SplitDay': date(2026, 8, 20), 'SplitCategoryID': 3, 'SplitCategoryName': 'History',
+         'SplitViews': 5},
+        {'SplitDay': '2026-08-20', 'SplitCategoryID': 9, 'SplitCategoryName': 'Music',
+         'SplitViews': 2},
+    ]
+
+    def _payload(self, split=None, profile_id=1):
+        return _json('/api/history', _history_fake(self.DAYS, split_rows=split or self.SPLIT),
+                     profile_id=profile_id)
+
+    def test_a_day_lists_its_categories_most_viewed_first(self):
+        day = self._payload()['days'][0]
+        assert day['categories'] == [[3, 5], [7, 2], [9, 2]]
+
+    def test_ties_are_broken_by_id_so_the_main_category_never_flips(self):
+        reordered = list(reversed(self.SPLIT))
+        assert self._payload(reordered)['days'][0]['categories'] == [[3, 5], [7, 2], [9, 2]]
+
+    def test_a_day_with_no_live_facts_has_an_empty_split(self):
+        assert self._payload()['days'][1]['categories'] == []
+
+    def test_the_payload_names_every_category_in_id_order(self):
+        assert self._payload()['categories'] == [
+            {'id': 3, 'name': 'History'}, {'id': 7, 'name': 'Space'},
+            {'id': 9, 'name': 'Music'}]
+
+    def test_rows_without_a_category_or_views_are_dropped(self):
+        split = self.SPLIT + [
+            {'SplitDay': '2026-08-21', 'SplitCategoryID': None, 'SplitViews': 4},
+            {'SplitDay': '2026-08-21', 'SplitCategoryID': 5, 'SplitCategoryName': 'Art',
+             'SplitViews': 0},
+            {'SplitDay': None, 'SplitCategoryID': 6, 'SplitCategoryName': 'Maths',
+             'SplitViews': 3},
+        ]
+        payload = self._payload(split)
+        assert payload['days'][1]['categories'] == []
+        assert [c['id'] for c in payload['categories']] == [3, 7, 9]
+
+    def test_the_split_never_changes_the_day_totals(self):
+        """The split covers live facts only; the day's views stay the full
+        count, deleted facts included."""
+        day = self._payload()['days'][0]
+        assert day['views'] == 9
+        assert sum(v for _, v in day['categories']) == 9
+        assert self._payload([self.SPLIT[1]])['days'][0]['views'] == 9
+
+    def test_counted_and_scoped_like_the_views(self):
+        fake = _history_fake(self.DAYS, split_rows=self.SPLIT)
+        _json('/api/history', fake, profile_id=7)
+        (split_sql, params), = fake.queries_with('AS SplitDay')
+        (views_sql, _), = fake.queries_with('as ReviewDay')
+        for predicate in ("(rl.Action IS NULL OR rl.Action = 'view')",
+                          'COALESCE(rl.TimedOut, 0) = 0',
+                          'rs.ProfileID = ?',
+                          'JOIN ReviewSessions rs ON rs.SessionID = rl.SessionID'):
+            assert predicate in split_sql, predicate
+            assert predicate in views_sql, predicate
+        assert params == (7,)
+        assert 'GROUP BY CONVERT(date, rl.ReviewDate), c.CategoryID' in split_sql
+        assert 'ReviewDate >=' not in split_sql
+
+
+# --------------------------------------------------------------------------
+# /api/today: category ids on the feed and on questions due for refresh
+# --------------------------------------------------------------------------
+
+class TestTodayCategoryIds:
+    def _payload(self, routes):
+        with patch.object(a, 'calculate_review_streak', return_value={}):
+            return _json('/api/today', FakeDB(routes=routes))
+
+    def test_feed_rows_carry_their_category_id_or_null(self):
+        rows = [
+            {'EventAt': LONDON_NOW, 'EventType': 'view', 'Title': 'A fact',
+             'Detail': 'History', 'CategoryID': 3},
+            {'EventAt': LONDON_NOW, 'EventType': 'achievement', 'Title': 'First steps',
+             'Detail': 'reviews', 'CategoryID': None},
+        ]
+        feed = self._payload([('AS EventType', rows)])['feed']
+        assert [f['categoryId'] for f in feed] == [3, None]
+        assert set(feed[0]) == {'at', 'type', 'title', 'detail', 'categoryId'}
+
+    def test_every_feed_branch_selects_a_category_id(self):
+        """UNION ALL needs the same columns in every branch; achievements
+        have no category, so theirs is a typed NULL."""
+        assert a.FEED_QUERY.count('AS CategoryID') == 3
+        assert 'CAST(NULL AS INT) AS CategoryID' in a.FEED_QUERY
+
+    def test_questions_due_carry_their_category_id(self):
+        rows = [{'Content': 'A fact', 'QuestionsRefreshCountdown': 4,
+                 'CategoryName': 'Space', 'CategoryID': 7}]
+        due = self._payload([('QuestionsRefreshCountdown ASC', rows)])['dueForRefresh']
+        assert due == [{'content': 'A fact', 'category': 'Space', 'categoryId': 7,
+                        'countdown': 4}]
 
 
 # --------------------------------------------------------------------------
@@ -981,8 +1090,8 @@ class TestReadingSpread:
 
 
 class TestCategoryMedianSeconds:
-    AVG_ROWS = [{'CategoryName': 'History', 'AvgSeconds': 6.0, 'Samples': 4},
-                {'CategoryName': 'Science', 'AvgSeconds': 3.0, 'Samples': 1}]
+    AVG_ROWS = [{'CategoryID': 3, 'CategoryName': 'History', 'AvgSeconds': 6.0, 'Samples': 4},
+                {'CategoryID': 8, 'CategoryName': 'Science', 'AvgSeconds': 3.0, 'Samples': 1}]
     VALUE_ROWS = [{'CategoryName': 'History', 'Seconds': 2, 'N': 1},
                   {'CategoryName': 'History', 'Seconds': 4, 'N': 2},
                   {'CategoryName': 'History', 'Seconds': 14, 'N': 1},
@@ -992,8 +1101,10 @@ class TestCategoryMedianSeconds:
         rows = _json('/api/explore/timing', _timing_fake(
             category_avg=self.AVG_ROWS, category_values=self.VALUE_ROWS))['reviewTimeByCategory']
         assert rows == [
-            {'category': 'History', 'avgSeconds': 6.0, 'samples': 4, 'medianSeconds': 4.0},
-            {'category': 'Science', 'avgSeconds': 3.0, 'samples': 1, 'medianSeconds': 3.0},
+            {'id': 3, 'category': 'History', 'avgSeconds': 6.0, 'samples': 4,
+             'medianSeconds': 4.0},
+            {'id': 8, 'category': 'Science', 'avgSeconds': 3.0, 'samples': 1,
+             'medianSeconds': 3.0},
         ]
 
     def test_median_uses_exactly_the_rows_the_average_uses(self):

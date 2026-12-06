@@ -61,6 +61,31 @@ export function hueOf(id) {
   return ((n - 1) % CATEGORY_HUES) + 1;
 }
 
+/**
+ * Every category a page may need to name, by id: {id, category, symbol, hue}.
+ * Symbols are assigned over `categories` (the tiles' list) exactly as the
+ * tiles assign them, so a chip anywhere matches its tile. An id found only
+ * in `extra` (a category since switched off) gets a symbol that takes none
+ * of theirs.
+ *   categories  [{id, category}], as /api/progress lists them
+ *   extra       [{id, name}], as /api/history lists them
+ */
+export function categoryLookup(categories = [], extra = []) {
+  const known = categories.slice().sort((a, b) => a.id - b.id);
+  const symbols = assignSymbols(known.map((c) => c.category));
+  const out = new Map(known.map((c) => [c.id, {
+    id: c.id, category: c.category, symbol: symbols.get(c.category), hue: hueOf(c.id),
+  }]));
+  const missing = extra.filter((e) => !out.has(e.id)).sort((a, b) => a.id - b.id);
+  if (missing.length) {
+    const all = assignSymbols([...known.map((c) => c.category), ...missing.map((e) => e.name)]);
+    for (const e of missing) {
+      out.set(e.id, { id: e.id, category: e.name, symbol: all.get(e.name), hue: hueOf(e.id) });
+    }
+  }
+  return out;
+}
+
 /** The share of a category known, 0..1; an empty category is 0. */
 export function knownShare(known, facts) {
   if (!facts || !(known > 0)) return 0;

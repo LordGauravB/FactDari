@@ -2,12 +2,13 @@
 import { h, gapGlyph, tickGlyph, keepDates, starGlyph } from '../dom.js';
 import { section, needs, withTable, errorState } from '../ui/sections.js';
 import { attachCard } from '../ui/hovercard.js';
+import { figureTiles } from '../ui/figures.js';
 import { meter, meterList } from '../charts/meter.js';
-import { historyStrip, historyTable } from '../charts/history.js';
+import { reviewCalendar, calendarKey, calendarTables } from '../charts/calendar.js';
 import {
-  assignSymbols, hueOf, knownShare, nearestGoals, trackLabel,
+  assignSymbols, categoryLookup, hueOf, knownShare, nearestGoals, trackLabel,
 } from '../lib/collection.js';
-import { daysBetween } from '../lib/dates.js';
+import { historyTotals } from '../lib/history.js';
 import {
   formatDate, formatDateTime, formatNumber, formatPercent, formatUSD, plural, daysAgo,
 } from '../lib/format.js';
@@ -27,6 +28,9 @@ export default {
   endpoints: () => [HISTORY, PROGRESS, TODAY, AI],
   render(results, ctx) {
     const ok = (p) => results[p] && !results[p].error;
+    // One lookup names and colours a category everywhere below the tiles:
+    // the calendar's days and the feed's chips.
+    const cats = categoryLookup(results[PROGRESS]?.data?.categories || [], results[HISTORY]?.data?.categories || []);
     return h('div', { class: 'view-overview' },
       h('h1', { class: 'visually-hidden', tabindex: '-1', text: 'Overview' }),
       statusBlock(results, ctx),
@@ -35,10 +39,11 @@ export default {
           needs(results, [PROGRESS], ctx.retry, categoryTable)),
         h('aside', { class: 'overview-level', 'aria-label': 'Level and next goals' },
           needs(results, [TODAY, PROGRESS], ctx.retry, levelPanel))),
-      ok(HISTORY) ? historySection(results[HISTORY].data)
+      ok(HISTORY) ? historySection(results[HISTORY].data, cats)
         : section({ title: 'Every day since your first review' }, errorState(results[HISTORY].error, ctx.retry)),
-      needs(results, [TODAY], ctx.retry, recentActivity),
-      ok(AI) ? aiLine(results[AI].data) : null);
+      h('div', { class: 'overview-lower' },
+        needs(results, [TODAY], ctx.retry, (today) => recentActivity(today, cats)),
+        ok(AI) ? aiPanel(results[AI].data) : null));
   },
 };
 
@@ -198,26 +203,46 @@ function levelPanel(today, progress) {
       : null);
 }
 
-// ---- History --------------------------------------------------------------
+// ---- History ---------------------------------------------------------------
 
-function historySection(history) {
-  const active = (history.days || []).filter((d) => d.views > 0).length;
-  const span = history.firstDay ? daysBetween(history.firstDay, history.today) + 1 : 0;
+// The year at a glance: the review calendar, small. Activity has it large.
+function historySection(history, cats) {
   if (!history.firstDay) {
     return section({ title: 'Every day since your first review' },
       h('p', { class: 'state-message', text: 'Your history starts with your first review in the widget.' }));
   }
-  const { chart, button, table } = withTable(historyStrip(history, { height: 80 }), () => historyTable(history));
+  const t = historyTotals(history);
+  const { calendar, model } = reviewCalendar(history, cats, { compact: true });
+  const sampleHue = model.mains.length ? cats.get(model.mains[0][0])?.hue : undefined;
+  const { button, table } = withTable(calendar, () => calendarTables(history, model, cats));
   return section({
     title: 'Every day since your first review',
-    summary: `Reviews on ${plural(active, 'day')} out of ${formatNumber(span)}.`,
+    summary: `Reviews on ${plural(t.reviewDays, 'day')} out of ${formatNumber(t.span)}.`,
     actions: [button, h('a', { class: 'link-more', href: '/#/activity', text: 'More in Activity' })],
-  }, chart, table);
+    className: 'overview-history',
+  }, calendarKey(model, { sampleHue }), calendar, table);
 }
 
 // ---- Recent activity ------------------------------------------------------
 
-function recentActivity(today) {
+// Each event wears its kind's colour: a view is Activity coral, a question
+// AI violet, an unlock a gold-star sticker; adds and edits are navy, and a
+// deletion is red. The category is its element's symbol in its own colour.
+function feedType(item) {
+  return h('span', { class: `feed-type is-${item.type}` },
+    item.type === 'achievement' ? starGlyph(14) : null,
+    FEED_LABELS[item.type] || item.type);
+}
+
+function feedCategory(item, cats) {
+  if (!item.detail || item.type === 'achievement') return null;
+  const cat = item.categoryId !== null && item.categoryId !== undefined ? cats.get(item.categoryId) : null;
+  return h('span', { class: 'feed-detail' },
+    cat ? h('span', { class: 'card-symbol', 'data-hue': cat.hue, 'aria-hidden': 'true', text: cat.symbol }) : null,
+    h('span', { class: 'feed-category', text: item.detail }));
+}
+
+function recentActivity(today, cats) {
   const feed = (today.feed || []).slice(0, 10);
   if (!feed.length) {
     return section({ title: 'Recent activity' }, h('p', { class: 'state-message', text: 'Nothing yet. Views, edits and unlocks will appear here.' }));
@@ -231,22 +256,50 @@ function recentActivity(today) {
   return section({ title: 'Recent activity', summary: `The last ${plural(feed.length, 'event')}, newest first.` },
     h('div', { class: 'feed' }, [...groups].map(([day, items]) => h('div', { class: 'feed-day' },
       h('h3', { class: 'feed-date', text: day }),
-      h('ol', { class: 'feed-list' }, items.map((item) => h('li', { class: `feed-item is-${item.type}` },
+      h('ol', { class: 'feed-list is-tagged' }, items.map((item) => h('li', { class: `feed-item is-${item.type}` },
         h('span', { class: 'feed-time', text: formatDateTime(item.at).slice(11) }),
-        h('span', { class: 'feed-type' }, item.type === 'achievement' ? starGlyph(14) : null, FEED_LABELS[item.type] || item.type),
+        feedType(item),
         h('span', { class: 'feed-title', text: item.title }),
-        item.detail && item.type !== 'achievement' ? h('span', { class: 'feed-detail', text: item.detail }) : null)))))));
+        feedCategory(item, cats))))))));
 }
 
-// ---- AI line --------------------------------------------------------------
+// ---- Questions and AI -----------------------------------------------------
 
-function aiLine(ai) {
+function aiPanel(ai) {
   const q = ai.questions;
   const k = ai.kpis || {};
-  const parts = [];
-  if (q) parts.push(`${formatNumber(q.generated)} questions generated, shown ${plural(q.shown, 'time')}.`);
-  if (k.totalCost !== undefined) parts.push(`${formatUSD(k.totalCost)} spent on AI across ${plural(k.calls, 'call')}.`);
-  if (!parts.length) return null;
-  return section({ title: 'Questions and AI', actions: h('a', { class: 'link-more', href: '/#/ai', text: 'More in AI & app' }) },
-    h('p', { class: 'ai-line', text: parts.join(' ') }));
+  const tiles = [];
+  if (q && q.generated) {
+    const cameUp = Math.max(0, q.generated - (q.neverShown || 0));
+    tiles.push({
+      label: 'Questions written',
+      figure: formatNumber(q.generated),
+      unit: `for ${plural(q.factsCovered, 'fact')}`,
+      tone: 'ai',
+      count: true,
+    });
+    tiles.push({
+      label: 'Questions shown',
+      figure: formatNumber(q.shown),
+      unit: q.shown === 1 ? 'time in your reviews' : 'times in your reviews',
+      note: q.neverShown ? `${formatNumber(cameUp)} of ${formatNumber(q.generated)} have come up` : 'Every question has come up',
+      share: cameUp / q.generated,
+      tone: 'ai',
+      count: true,
+    });
+  }
+  if (k.calls) {
+    tiles.push({
+      label: 'Spent on AI',
+      figure: formatUSD(k.totalCost),
+      unit: `across ${plural(k.calls, 'call')}`,
+      tone: 'ai',
+    });
+  }
+  if (!tiles.length) return null;
+  return section({
+    title: 'Questions and AI',
+    actions: h('a', { class: 'link-more', href: '/#/ai', text: 'More in AI & app' }),
+    className: 'overview-ai',
+  }, figureTiles(tiles, { label: 'Questions and AI at a glance' }));
 }

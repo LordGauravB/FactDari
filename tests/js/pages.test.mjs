@@ -5,9 +5,12 @@ import assert from 'node:assert/strict';
 import {
   reviewBins, binValues, busiest, matrixTotals, trackLabel,
 } from '../../static/js/lib/collection.js';
-import { formatShortCount, formatMs, formatUSD } from '../../static/js/lib/format.js';
-import { heatStep, HEAT_STEPS } from '../../static/js/charts/heatmap.js';
-import { dayTicks } from '../../static/js/charts/history.js';
+import {
+  formatShortCount, formatMs, formatUSD,
+} from '../../static/js/lib/format.js';
+import { heatStep, HEAT_STEPS, partTotals } from '../../static/js/charts/heatmap.js';
+import { operationLabel, providerLabel } from '../../static/js/lib/ai.js';
+import { dayTicks, niceMax } from '../../static/js/charts/axis.js';
 import { addDays } from '../../static/js/lib/dates.js';
 
 test('reviewBins counts facts by how often they came round', () => {
@@ -67,12 +70,41 @@ test('formatMs reads at human scale', () => {
   assert.equal(formatMs(null), '—');
 });
 
-test('formatUSD with fixed places lines neighbouring values up', () => {
-  assert.equal(formatUSD(0.0812, 4), 'US$0.0812');
-  assert.equal(formatUSD(0.0087, 4), 'US$0.0087');
-  assert.equal(formatUSD(0.01, 4), 'US$0.0100');
-  assert.equal(formatUSD(0.1, 2), 'US$0.10');
+test('formatUSD: under a dollar, two significant figures everywhere', () => {
+  // One rule for every figure, so neighbours keep the same precision and one
+  // cost reads the same in a beaker, a table and a sentence.
+  assert.equal(formatUSD(0.0774), 'US$0.077');
+  assert.equal(formatUSD(0.0128), 'US$0.013');
+  assert.equal(formatUSD(0.0087), 'US$0.0087');
+  assert.equal(formatUSD(0.00036), 'US$0.00036');
   assert.equal(formatUSD(0.00014), 'US$0.00014');
+  assert.equal(formatUSD(0.5), 'US$0.50', 'the trailing zero is kept');
+  assert.equal(formatUSD(0.0005), 'US$0.00050', 'the trailing zero is kept');
+  assert.equal(formatUSD(0.00049), 'US$0.00049');
+});
+
+test('formatUSD: from a dollar up, and for nothing, dollars and cents', () => {
+  assert.equal(formatUSD(0.996), 'US$1.00', 'never "US$1.0"');
+  assert.equal(formatUSD(1.5), 'US$1.50');
+  assert.equal(formatUSD(12.5), 'US$12.50');
+  assert.equal(formatUSD(0), 'US$0.00');
+  assert.equal(formatUSD(null), '—');
+});
+
+test('niceMax tops an axis at a round number its labels split evenly', () => {
+  assert.equal(niceMax(104), 120);
+  assert.equal(niceMax(100), 100);
+  assert.equal(niceMax(15), 20, '15 would put 7.5 on the middle gridline');
+  assert.equal(niceMax(26), 30);
+  assert.equal(niceMax(240), 250);
+  assert.equal(niceMax(3), 4);
+  assert.equal(niceMax(0), 2);
+  assert.equal(niceMax(104, 4), 120);
+  for (let max = 1; max <= 2000; max += 1) {
+    const top = niceMax(max);
+    assert.ok(top >= max && Number.isInteger(top / 2), `max ${max} gave ${top}`);
+    assert.ok(top <= max * 2, `max ${max} gave ${top}, over twice the data`);
+  }
 });
 
 test('dayTicks pins both ends and keeps month labels clear of them', () => {
@@ -89,7 +121,7 @@ test('dayTicks pins both ends and keeps month labels clear of them', () => {
 });
 
 test('failed AI calls are counted, never rounded away', async () => {
-  const { failedCalls } = await import('../../static/js/views/ai.js');
+  const { failedCalls } = await import('../../static/js/lib/ai.js');
   const ai = {
     kpis: { calls: 758, successRate: 99.9 },
     byOperation: [{ calls: 683, successes: 683 }, { calls: 75, successes: 74 }],
@@ -98,4 +130,27 @@ test('failed AI calls are counted, never rounded away', async () => {
   // Without per-task successes it falls back to the rate.
   assert.equal(failedCalls({ kpis: { calls: 1000, successRate: 99.5 } }), 5);
   assert.equal(failedCalls({ kpis: { calls: 10, successRate: 100 }, byOperation: [] }), 0);
+});
+
+test('partTotals splits the day into four six-hour parts', () => {
+  const byHour = Array.from({ length: 24 }, (_, hour) => hour);
+  assert.deepEqual(partTotals(byHour).map((p) => [p.key, p.from, p.to, p.total]), [
+    ['night', 0, 6, 15], ['morning', 6, 12, 51], ['afternoon', 12, 18, 87], ['evening', 18, 24, 123],
+  ]);
+  assert.equal(partTotals(new Array(24).fill(0)).every((p) => p.total === 0), true);
+});
+
+test('operationLabel names the known tasks and tidies any other code', () => {
+  assert.equal(operationLabel('QUESTION_GENERATION'), 'Question generation');
+  assert.equal(operationLabel('EXPLANATION'), 'Explanations');
+  assert.equal(operationLabel('FACT_CHECK'), 'Fact check');
+  assert.equal(operationLabel(null), 'Other');
+});
+
+test('providerLabel names providers as people know them', () => {
+  assert.equal(providerLabel('together'), 'Together AI');
+  assert.equal(providerLabel('openrouter'), 'OpenRouter');
+  assert.equal(providerLabel('OpenRouter'), 'OpenRouter');
+  assert.equal(providerLabel('acme'), 'Acme');
+  assert.equal(providerLabel(null), 'An unknown provider');
 });

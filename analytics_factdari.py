@@ -64,7 +64,8 @@ SELECT TOP {top_n} * FROM (
             ELSE 'view'
         END AS EventType,
         COALESCE(f.Content, rl.FactContentSnapshot, 'Deleted fact') AS Title,
-        COALESCE(c.CategoryName, '') AS Detail
+        COALESCE(c.CategoryName, '') AS Detail,
+        c.CategoryID AS CategoryID
     FROM FactLogs rl
     JOIN ReviewSessions rs ON rs.SessionID = rl.SessionID
     LEFT JOIN Facts f ON f.FactID = rl.FactID
@@ -79,7 +80,8 @@ SELECT TOP {top_n} * FROM (
         au.UnlockDate AS EventAt,
         'achievement' AS EventType,
         a.Name AS Title,
-        COALESCE(a.Category, '') AS Detail
+        COALESCE(a.Category, '') AS Detail,
+        CAST(NULL AS INT) AS CategoryID
     FROM AchievementUnlocks au
     JOIN Achievements a ON a.AchievementID = au.AchievementID
     WHERE au.ProfileID = ?
@@ -90,7 +92,8 @@ SELECT TOP {top_n} * FROM (
         ql.QuestionShownAt AS EventAt,
         'question' AS EventType,
         COALESCE(f.Content, 'Question') AS Title,
-        COALESCE(c.CategoryName, '') AS Detail
+        COALESCE(c.CategoryName, '') AS Detail,
+        c.CategoryID AS CategoryID
     FROM QuestionLogs ql
     JOIN Questions q ON q.QuestionID = ql.QuestionID
     LEFT JOIN Facts f ON f.FactID = q.FactID
@@ -225,6 +228,17 @@ def iso_datetime(value):
     try:
         return datetime.fromisoformat(text[:19]).strftime('%Y-%m-%dT%H:%M:%S')
     except ValueError:
+        return None
+
+
+def optional_int(value):
+    """An id column that may be NULL (a deleted fact's category, an
+    achievement's absent one): int, or None rather than a made-up 0."""
+    if value is None:
+        return None
+    try:
+        return int(value)
+    except (TypeError, ValueError):
         return None
 
 
@@ -465,7 +479,7 @@ def today_data():
 
     due = fetch_query(f"""
         SELECT TOP {TOP_N_DEFAULT}
-            f.Content, f.QuestionsRefreshCountdown, c.CategoryName
+            f.Content, f.QuestionsRefreshCountdown, c.CategoryName, c.CategoryID
         FROM Facts f
         JOIN Categories c ON f.CategoryID = c.CategoryID
         WHERE f.CreatedBy = ? AND c.IsActive = 1
@@ -519,6 +533,7 @@ def today_data():
             {
                 'content': r.get('Content'),
                 'category': r.get('CategoryName'),
+                'categoryId': optional_int(r.get('CategoryID')),
                 'countdown': int(r.get('QuestionsRefreshCountdown') or 0),
             } for r in due
         ],
@@ -536,6 +551,7 @@ def today_data():
                 'type': r.get('EventType'),
                 'title': r.get('Title'),
                 'detail': r.get('Detail'),
+                'categoryId': optional_int(r.get('CategoryID')),
             } for r in feed_rows
         ],
     })
@@ -960,7 +976,7 @@ REFRESH_RECENT_DAYS = 30
 # ESCAPE so a literal %, _ or [ in a search term stays literal.
 ESCAPE_CHAR = '\\'
 
-FACTS_PAGE_SIZE = 50
+FACTS_PAGE_SIZE = 20
 
 
 @app.route('/api/explore/facts')
@@ -1216,11 +1232,12 @@ def explore_timing():
 
     category_rows = fetch_query(f"""
         SELECT
+            c.CategoryID,
             c.CategoryName,
             AVG(CAST(rl.FactReadingTime AS FLOAT)) as AvgSeconds,
             COUNT(*) as Samples
         {category_reading_from}
-        GROUP BY c.CategoryName
+        GROUP BY c.CategoryID, c.CategoryName
         ORDER BY AVG(CAST(rl.FactReadingTime AS FLOAT)) DESC
     """, (profile_id,)) or []
 
@@ -1332,6 +1349,7 @@ def explore_timing():
     return jsonify({
         'reviewTimeByCategory': [
             {
+                'id': optional_int(r.get('CategoryID')),
                 'category': r.get('CategoryName'),
                 'avgSeconds': float(r.get('AvgSeconds') or 0),
                 'samples': int(r.get('Samples') or 0),
@@ -1806,6 +1824,11 @@ def history_data():
     total, and a review of a fact since deleted (FactID NULL) still happened.
     ReviewDate is written via dbo.LondonNow(), so its date part is the London
     day.
+
+    Each day also carries `categories`, its views split by category, and the
+    payload a `categories` list naming every id that appears. That split is
+    for colour, not counting, so it covers live facts only and can sum to
+    less than the day's `views`.
     """
     profile_id = get_default_profile_id()
     today = london_today('history')
@@ -1825,6 +1848,37 @@ def history_data():
         ORDER BY CONVERT(date, rl.ReviewDate)
     """, (profile_id,)) or []
 
+    # Which categories each day's views went to, so the page can colour a
+    # day by its main category. Not a total, so unlike day_rows it joins
+    # Facts: a fact since deleted has no category left to colour by. Its
+    # views stay in day_rows' totals above and drop out of this split only.
+    split_rows = fetch_query("""
+        SELECT
+            CONVERT(date, rl.ReviewDate) AS SplitDay,
+            c.CategoryID AS SplitCategoryID,
+            c.CategoryName AS SplitCategoryName,
+            COUNT(*) AS SplitViews
+        FROM FactLogs rl
+        JOIN ReviewSessions rs ON rs.SessionID = rl.SessionID
+        JOIN Facts f ON f.FactID = rl.FactID
+        JOIN Categories c ON c.CategoryID = f.CategoryID
+        WHERE (rl.Action IS NULL OR rl.Action = 'view')
+          AND COALESCE(rl.TimedOut, 0) = 0
+          AND rs.ProfileID = ?
+        GROUP BY CONVERT(date, rl.ReviewDate), c.CategoryID, c.CategoryName
+    """, (profile_id,)) or []
+
+    split = {}
+    names = {}
+    for r in split_rows:
+        day = iso_date(r.get('SplitDay'))
+        category_id = optional_int(r.get('SplitCategoryID'))
+        views = int(r.get('SplitViews') or 0)
+        if day is None or category_id is None or views <= 0:
+            continue
+        split.setdefault(day, []).append([category_id, views])
+        names[category_id] = r.get('SplitCategoryName')
+
     days = []
     for r in day_rows:
         day = iso_date(r.get('ReviewDay'))
@@ -1835,6 +1889,9 @@ def history_data():
             'views': int(r.get('Views') or 0),
             'sessions': int(r.get('Sessions') or 0),
             'seconds': int(r.get('Seconds') or 0),
+            # [categoryId, views] pairs, most viewed first; ties by id so
+            # the main category of a day never flips between loads.
+            'categories': sorted(split.get(day, []), key=lambda p: (-p[1], p[0])),
         })
     days.sort(key=lambda d: d['date'])
 
@@ -1846,6 +1903,7 @@ def history_data():
         'firstDay': days[0]['date'] if days else None,
         'lastDay': days[-1]['date'] if days else None,
         'days': days,
+        'categories': [{'id': i, 'name': names[i]} for i in sorted(names)],
         'streak': {
             'current': int(streak.get('current_streak', 0) or 0),
             'longest': int(streak.get('longest_streak', 0) or 0),
