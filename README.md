@@ -70,7 +70,7 @@ endpoints (`/api/today`, `/api/progress`, `/api/explore/facts`,
    ```
    pip install -r util/requirements_factdari.txt
    ```
-3. Set up the SQL Server database using the script in `database_setup/factdari_setup.sql`
+3. Set up the database: run `database_setup/factdari_setup.sql` in SSMS or `sqlcmd`, on SQL Server 2016 or later (Express is fine). It creates the `FactDari` database with 16 categories, 818 starter facts and the 80 achievements. **It deletes any existing `FactDari` database first**, so run it once, or back the database up before running it again.
 4. Configure your database connection in `config.py`
 5. (Optional) Set your OpenRouter API key for AI explanations:
    ```
@@ -243,9 +243,11 @@ util/RunFactDari.vbs
 - **GamificationProfile**: Single-row profile for XP, level, streaks, lifetime counters, and AI usage totals
 - **Achievements**: Catalog of unlockable achievements (code, category, threshold, reward XP)
 - **AchievementUnlocks**: Records which achievements have been unlocked (with notification flag)
-- **AIUsageLogs**: Tracks AI explanation requests (tokens, cost, latency, status, model/provider, reading duration)
+- **AIUsageLogs**: Tracks every AI call, explanations and question generation (tokens, billed cost, latency, status, model/provider, reading duration)
 - **Questions**: Stores AI-generated questions for facts (question text, generation status, times shown, last shown timestamp)
 - **QuestionLogs**: Tracks when questions are displayed to users (session link, timing metrics, reading duration)
+
+Column-by-column reference: [database_setup/schema_definitions.md](database_setup/schema_definitions.md). Diagram: [database_setup/database_ERD.mmd](database_setup/database_ERD.mmd).
 
 ## Configuration
 

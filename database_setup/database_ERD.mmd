@@ -33,6 +33,7 @@ erDiagram
         int TotalViews
         int QuestionsRefreshCountdown "default 50"
         int CreatedBy FK "default 1"
+        nvarchar ContentKey "UNIQUE, computed from Content"
     }
 
     ProfileFacts {
@@ -89,6 +90,7 @@ erDiagram
         int LatencyMs
         int ReadingDurationSec
         datetime CreatedAt
+        nvarchar FactContentSnapshot
     }
 
     Questions {
@@ -130,6 +132,7 @@ erDiagram
         bit Notified
     }
 
+    %% |o--o{ marks a link that can be NULL: no session, or the fact was deleted.
     %% --- Core Relationships ---
     GamificationProfile ||--o{ ReviewSessions : owns
     GamificationProfile ||--o{ AchievementUnlocks : earns
@@ -145,18 +148,18 @@ erDiagram
     Facts ||--o{ ProfileFacts : "has state"
     
     %% --- Logging & History ---
-    Facts ||--o{ FactLogs : logs
-    ReviewSessions ||--o{ FactLogs : tracks
+    Facts |o--o{ FactLogs : logs
+    ReviewSessions |o--o{ FactLogs : tracks
     
     %% --- AI ---
-    Facts ||--o{ AIUsageLogs : "AI Context"
-    ReviewSessions ||--o{ AIUsageLogs : "AI Session"
+    Facts |o--o{ AIUsageLogs : "AI Context"
+    ReviewSessions |o--o{ AIUsageLogs : "AI Session"
 
     %% --- Questions ---
     Facts ||--o{ Questions : "has questions"
     Questions ||--o{ QuestionLogs : "logs usage"
     GamificationProfile ||--o{ QuestionLogs : "incurs"
-    ReviewSessions ||--o{ QuestionLogs : "tracks"
+    ReviewSessions |o--o{ QuestionLogs : "tracks"
 
     %% --- Gamification ---
     Achievements ||--o{ AchievementUnlocks : unlocks

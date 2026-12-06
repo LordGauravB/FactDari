@@ -28,7 +28,7 @@ node --test tests/js/*.test.mjs                     # the page's pure JS logic (
 
 Custom markers: `slow`, `integration` (needs DB), `ui` (needs tkinter). [tests/conftest.py](tests/conftest.py) auto-blocks external HTTP (localhost only) and disables Flask-Limiter during tests.
 
-Database setup: run [database_setup/factdari_setup.sql](database_setup/factdari_setup.sql) against SQL Server / SQL Server Express. Schema reference: [database_setup/schema_definitions.md](database_setup/schema_definitions.md).
+Database setup: run [database_setup/factdari_setup.sql](database_setup/factdari_setup.sql) against SQL Server 2016 or later (Express is fine; `AT TIME ZONE` needs 2016). It drops and recreates the `FactDari` database, so never run it against the live one; to test it, run a copy that renames the database. Schema reference: [database_setup/schema_definitions.md](database_setup/schema_definitions.md).
 
 ## Architecture
 
